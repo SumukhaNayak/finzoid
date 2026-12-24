@@ -3,16 +3,17 @@ import { h, panel, chartBox, kpis, select, seg, table, read, debounce } from '..
 import { draw, colors, bars, dots, line, withAlpha } from '../lib/chart.js';
 import { load } from '../lib/data.js';
 import * as M from '../lib/math.js';
+import { label } from './news2.js';
 import { fmt, pct, spct, int } from '../lib/format.js';
 
 export const meta = {
   title: 'News and Sentiment',
   sub: 'Latest Indian market headlines, the tone of each one scored by a finance language model, and how the market moved after it.',
-  tabs: [['feed', 'Latest news'], ['pulse', 'Sentiment pulse'], ['study', 'Does news move prices?'], ['analyse', 'Try the analyser']],
+  tabs: [['feed', 'Latest news'], ['pulse', 'Sentiment pulse'], ['study', 'Does news move prices?'], ['analyse', 'Try the analyser'], ['label', 'Test the models']],
 };
 
 export async function render(root, tab, params = {}) {
-  return { feed, pulse, study, analyse }[tab](root, params);
+  return { feed, pulse, study, analyse, label }[tab](root, params);
 }
 
 const CITE = 'Tone: FinBERT (Araci 2019; ProsusAI/finbert, trained on financial news) and the Loughran and McDonald (2011) finance word lists with a short market-headline extension. Reaction: event-study abnormal return, stock minus beta × NIFTY 50 (MacKinlay 1997). Headlines link to their publishers. Implementation: Sumukha K Nayak.';

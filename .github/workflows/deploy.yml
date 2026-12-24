@@ -24,7 +24,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
+    outputs:
+      stale: ${{ steps.check.outputs.stale }}
     env:
       FULL: ${{ github.event_name != 'schedule' || github.event.schedule == '30 14 * * 1-5' }}
     steps:
@@ -49,6 +51,14 @@ jobs:
             public/data/portal
           key: data-${{ github.run_id }}
           restore-keys: data-
+      - name: Restore analytics from the last run (IV history, forecast ledger, funds)
+        uses: actions/cache@v4
+        with:
+          path: |
+            public/data/insights
+            scripts/mf_codes.json
+          key: ins-${{ github.run_id }}
+          restore-keys: ins-
       - name: Install Python packages
         run: |
           pip install --index-url https://download.pytorch.org/whl/cpu torch
@@ -65,6 +75,14 @@ jobs:
       - name: News and sentiment
         run: python -X utf8 scripts/build_news.py
         continue-on-error: true
+      - name: Market Today analytics (risk report, forecasts, IV, positions, credit watch, funds)
+        if: env.FULL == 'true'
+        run: python -X utf8 scripts/build_insights.py
+        continue-on-error: true
+      - name: Check that the data is fresh
+        id: check
+        run: python -X utf8 scripts/check_data.py
+        continue-on-error: true
 
       - run: npm ci
       - run: npm run build
@@ -80,3 +98,12 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+  # Publishing never waits for this. If any data is stale, this job fails and GitHub emails the owner.
+  health:
+    needs: [build, deploy]
+    if: needs.build.outputs.stale == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "Some data did not update. Open the build job log, step 'Check that the data is fresh', for the list."
+          exit 1

@@ -20,6 +20,7 @@ const ICON = {
   invest: 'M12 3v18M3 12h18M5.5 5.5l13 13M18.5 5.5l-13 13',
   news: 'M4 5h13v14a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2zM17 9h3v10a2 2 0 0 1-2 2M8 9h5M8 13h5M8 17h3',
   data: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
+  today: 'M3 12h4l3-8 4 16 3-8h4',
   me: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm9 3-4.3-4.3',
   about: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 9a7 7 0 0 1 14 0',
@@ -34,6 +35,7 @@ const icon = (k) => {
 
 export const MODULES = [
   { id: '', label: 'Overview', icon: 'home', key: '1', code: 'HOME', load: () => import('./modules/overview.js') },
+  { id: 'today', label: 'Market Today', icon: 'today', code: 'TODAY', load: () => import('./modules/today.js') },
   { id: 'vol', label: 'Volatility Lab', icon: 'vol', key: '2', code: 'VOL', load: () => import('./modules/vol.js') },
   { id: 'credit', label: 'Credit Risk India', icon: 'credit', key: '3', code: 'CRDT', load: () => import('./modules/credit.js') },
   { id: 'risk', label: 'Market Risk Desk', icon: 'risk', key: '4', code: 'MRSK', load: () => import('./modules/risk.js') },
@@ -51,7 +53,7 @@ const view = document.getElementById('view');
 
 function buildSidebar() {
   const nav = h('nav', { class: 'nav' }, ...MODULES.filter((m) => !m.hidden).map((m) =>
-    h('a', { href: `#/${m.id}`, 'data-id': m.id }, icon(m.icon), h('span', { class: 't' }, m.label), h('span', { class: 'k' }, m.key))));
+    h('a', { href: `#/${m.id}`, 'data-id': m.id }, icon(m.icon), h('span', { class: 't' }, m.label), h('span', { class: 'k' }, m.key || 'T'))));
   const themeBtn = h('button', { class: 'theme-btn', type: 'button', title: 'Switch between dark and light theme' });
   const setLabel = () => { themeBtn.textContent = document.documentElement.dataset.theme === 'light' ? 'Dark theme' : 'Light theme'; };
   setLabel();
@@ -203,7 +205,7 @@ window.addEventListener('keydown', (e) => {
   if (e.target.matches('input, select, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === '/') { e.preventDefault(); openSearch(MODULES); return; }
   if (e.key === '?') { help(); return; }
-  const m = MODULES.find((x) => x.key && x.key === e.key);
+  const m = MODULES.find((x) => (x.key || (x.id === 'today' ? 't' : '')) === e.key.toLowerCase());
   if (m) location.hash = `#/${m.id}`;
 });
 route();

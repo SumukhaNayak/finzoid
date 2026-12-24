@@ -7,15 +7,16 @@ import * as M from '../lib/math.js';
 import { bsCall, bsPut } from '../lib/valuation.js';
 import { fmt, pct, spct, int } from '../lib/format.js';
 import { saveText } from '../lib/native.js';
+import { mf, capm, api } from './portal2.js';
 
 export const meta = {
   title: 'Data Portal',
   sub: 'Clean Indian market data in the shape you need: prices, returns, annualised statistics, modelled volatility, futures and option chains. Download as CSV or JSON.',
-  tabs: [['builder', 'Prices and returns'], ['stats', 'Summary statistics'], ['vol', 'Volatility models'], ['fo', 'Futures and options'], ['market', 'Full market today'], ['guide', 'Formulas and sources']],
+  tabs: [['builder', 'Prices and returns'], ['stats', 'Summary statistics'], ['vol', 'Volatility models'], ['fo', 'Futures and options'], ['market', 'Full market today'], ['mf', 'Mutual funds'], ['capm', 'Beta and alpha'], ['api', 'API and code'], ['guide', 'Formulas and sources']],
 };
 
 export async function render(root, tab, params = {}) {
-  return { builder, stats, vol, fo, market, guide }[tab](root, params);
+  return { builder, stats, vol, fo, market, guide, mf, capm, api }[tab](root, params);
 }
 
 // ------------------------------------------------------------------ data helpers
