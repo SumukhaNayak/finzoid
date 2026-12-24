@@ -1,0 +1,14 @@
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+.vite/
+BUILD_PROGRESS.md
+
+# App signing key: never share or upload
+android-signing/
+FinZoid.apk
+.cache-nse/
+dist/
+__pycache__/
+*.pyc

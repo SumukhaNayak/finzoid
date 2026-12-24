@@ -1,0 +1,106 @@
+# Deploying FinZoid for free
+
+FinZoid is a static website: after `npm run build` the folder `dist/` holds everything. Any free static host works. Pick one option.
+
+## Option 1: Netlify Drop (no account setup, about 2 minutes)
+
+1. Open https://app.netlify.com/drop and sign in (free).
+2. Drag the `dist` folder from this project onto the page.
+3. Netlify gives you a link such as `https://random-name.netlify.app`.
+4. To change the name: Site configuration → Change site name → for example `finzoid-sumukha`.
+
+To update later, run `npm run build` again and drag the new `dist` folder onto the site's Deploys page.
+
+## Option 2: GitHub Pages (updates itself on every push)
+
+1. Create a free GitHub account and a new **public** repository, for example `finzoid`.
+2. In this folder, run:
+   ```bash
+   git init
+   git add .
+   git commit -m "FinZoid"
+   git branch -M main
+   git remote add origin https://github.com/<your-username>/finzoid.git
+   git push -u origin main
+   ```
+3. On GitHub: repository → Settings → Pages → Source: **GitHub Actions**.
+4. The workflow in `.github/workflows/deploy.yml` builds and publishes the site. After about 2 minutes it is live at `https://<your-username>.github.io/finzoid/`.
+
+The site uses relative paths (`base: './'` in `vite.config.js`), so it works in a sub-folder like this without changes.
+
+## Option 3: Vercel
+
+1. Push the folder to GitHub (step 2 above).
+2. On https://vercel.com, choose Add New → Project → import the repository.
+3. Vercel reads `vercel.json` (build `npm run build`, output `dist`). Click Deploy.
+
+## Option 4: Cloudflare Pages
+
+1. Push to GitHub.
+2. Cloudflare dashboard → Workers & Pages → Create → Pages → connect the repository.
+3. Build command `npm run build`, output directory `dist`.
+
+## Updating the data
+
+| Data | Script | Needs |
+|---|---|---|
+| Ticker, Market Risk, Investments | `scripts/build_data.py` | the original project folders on this PC |
+| Data Portal (prices, F&O, full market) | `scripts/build_portal.py` | `pip install pandas numpy yfinance requests` |
+| News & Sentiment | `scripts/build_news.py` (run after the portal script) | `pip install feedparser transformers torch` |
+
+```bash
+python -X utf8 scripts/build_portal.py
+python -X utf8 scripts/build_news.py
+npm run build
+```
+
+Then deploy again as above.
+
+### Automatic updates (GitHub Pages, Option 2)
+
+Once the site is on GitHub Pages, `.github/workflows/deploy.yml` keeps it current with no PC and no manual work:
+
+| When | What updates |
+|---|---|
+| Every 3 hours | News headlines, FinBERT sentiment, stock reactions, tone index |
+| 8 pm IST, Monday to Friday | Everything: prices and returns of all 108 series, volatility models, futures, option chains, index option indicators, the full market, the market tape and the Market Risk and Investments data, plus news |
+
+Each run starts from the data of the run before (kept in GitHub's cache), so the news archive keeps growing for 180 days. To force a refresh: repository → Actions → "Refresh data and publish FinZoid" → Run workflow.
+
+If one source fails on a given day (NSE sometimes blocks cloud servers), that step is skipped and the site keeps the last good data for that part. A failed run shows a red cross in the Actions tab; the next run tries again by itself.
+
+The Volatility Lab, Credit Risk and Corporate Finance case pages show the results of the original projects and are meant to stay fixed.
+
+## The Android app (APK)
+
+The app is the same website packed into an Android app with Capacitor. It works offline with the data built into it.
+
+**Send it to people:** share `FinZoid.apk` (Google Drive, WhatsApp, email). On their phone: open the file → allow "Install unknown apps" for that app when asked → Install. Android shows a warning because the app is not from the Play Store; that is normal for any APK.
+
+**Make a new version after changing anything:**
+
+1. Change the code or text as usual and check it with `npm run dev`.
+2. In `android/app/build.gradle`, raise `versionCode` by 1 (and `versionName`, e.g. 1.2).
+3. In Git Bash, in this folder: `./build-apk.sh`
+4. Send the new `FinZoid.apk`. It installs over the old one and keeps the user's settings.
+
+**Keep `android-signing/` safe** (copy it to Google Drive). Android only accepts an update signed with the same key. If the key is lost, people must uninstall the old app before installing a new one. Never upload this folder publicly; `.gitignore` already leaves it out.
+
+**Fresh data inside the app:** after the site is hosted, put its address in `src/config.js` (for example `REMOTE_SITE = 'https://finzoid-sumukha.netlify.app/'`) and build the APK once more. From then on the app loads the latest data from the site whenever the phone is online, so new prices and news reach it without a new APK. Only changes to features or text need a new APK.
+
+The build tools live in `C:\Users\sumuk\AndroidBuild` (Java 21 and the Android SDK, about 1 GB). `build-apk.sh` finds them by itself.
+
+## iPhone
+
+Apple does not allow installing app files the way Android does. Any iPhone app must be built on a Mac with Xcode and signed with an Apple Developer account ($99 a year).
+
+The free route: open the hosted site in **Safari** → Share button → **Add to Home Screen**. FinZoid then opens full screen with its own icon, like an app, and keeps working offline after the first visit.
+
+If an App Store version is wanted later, the `ios/` folder is a ready Xcode project: on a Mac run `npx cap sync ios` and `npx cap open ios`.
+
+## Checklist before sharing
+
+- Open the site on a phone and check the menu and charts.
+- Try the light theme (button at the bottom of the sidebar).
+- Install the APK on your own phone and try the Data Portal download (it opens the share sheet).
+- Put the link on your resume and LinkedIn as "FinZoid: interactive finance terminal".

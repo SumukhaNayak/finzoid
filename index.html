@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>FinZoid by Sumukha | Quant and Corporate Finance Terminal</title>
+  <meta name="author" content="Sumukha K Nayak" />
+  <meta name="application-name" content="FinZoid" />
+  <meta name="description" content="FinZoid: interactive research dashboards on rough volatility, Indian credit risk, market risk and corporate finance. Made by Sumukha K Nayak." />
+  <meta property="og:title" content="FinZoid by Sumukha | Quant and Corporate Finance Terminal" />
+  <meta property="og:description" content="Rough volatility, credit risk, market risk and valuation tools built on real Indian market data. Made by Sumukha K Nayak." />
+  <meta property="og:type" content="website" />
+  <meta name="theme-color" content="#050608" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="FinZoid" />
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('skn-theme');
+        if (t) document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar"></aside>
+    <main id="main">
+      <div id="view"><div class="boot">Loading…</div></div>
+    </main>
+  </div>
+  <noscript>This dashboard needs JavaScript to run its models in your browser.</noscript>
+  <script type="module" src="/src/main.js"></script>
+  <script>
+    // Offline support for the installed web app. Skipped inside the Android/iOS app, which carries its files already.
+    if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.Capacitor) {
+      window.addEventListener('load', function () { navigator.serviceWorker.register('./sw.js').catch(function () {}); });
+    }
+  </script>
+</body>
+</html>

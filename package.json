@@ -1,0 +1,29 @@
+{
+  "name": "sumukha-finance-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Interactive quantitative and corporate finance dashboard by Sumukha K Nayak",
+  "author": "Sumukha K Nayak",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/browser": "^8.0.6",
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/filesystem": "^8.1.7",
+    "@capacitor/ios": "^8.7.2",
+    "@capacitor/share": "^8.0.4",
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "plotly.js-dist-min": "^4.4.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.7.2",
+    "vite": "^6.4.6"
+  }
+}
