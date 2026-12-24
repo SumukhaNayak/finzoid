@@ -36,7 +36,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          cache: pip
       # The latest data from the previous run (news archive, extended market history, portal files),
       # plus downloaded NSE files and the FinBERT model. Each run restores the newest copy and saves its own.
       - name: Restore data from the last run
