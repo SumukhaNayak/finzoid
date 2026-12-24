@@ -15,17 +15,21 @@ async function getJSON(url, ms) {
   } finally { if (t) clearTimeout(t); }
 }
 
+function fetchData(name) {
+  const local = () => getJSON(`${BASE}data/${name}.json`).catch((e) => { throw new Error(`Could not load ${name} (${e.message})`); });
+  // In the installed app, prefer the hosted site's fresher copy; use the built-in one if offline or slow.
+  return isApp() && REMOTE_SITE
+    ? getJSON(`${REMOTE_SITE.replace(/\/?$/, '/')}data/${name}.json`, 6000).catch(local)
+    : local();
+}
+
 export function load(name) {
-  if (!cache.has(name)) {
-    const local = () => getJSON(`${BASE}data/${name}.json`).catch((e) => { throw new Error(`Could not load ${name} (${e.message})`); });
-    // In the installed app, prefer the hosted site's fresher copy; use the built-in one if offline or slow.
-    const p = isApp() && REMOTE_SITE
-      ? getJSON(`${REMOTE_SITE.replace(/\/?$/, '/')}data/${name}.json`, 6000).catch(local)
-      : local();
-    cache.set(name, p);
-  }
+  if (!cache.has(name)) cache.set(name, fetchData(name));
   return cache.get(name);
 }
+
+// A fresh copy, skipping the in-page cache (used to spot new data while a page stays open).
+export const fresh = (name) => fetchData(name);
 
 // Convert {col: [..]} into an array of row objects.
 export function rows(cols) {

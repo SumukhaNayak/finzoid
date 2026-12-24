@@ -8,6 +8,8 @@ import './styles.css';
 import { h } from './lib/ui.js';
 import { purgeAll } from './lib/chart.js';
 import { wireExternalLinks } from './lib/native.js';
+import { openSearch } from './lib/search.js';
+import { addRecent } from './lib/store.js';
 
 const ICON = {
   home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
@@ -18,6 +20,8 @@ const ICON = {
   invest: 'M12 3v18M3 12h18M5.5 5.5l13 13M18.5 5.5l-13 13',
   news: 'M4 5h13v14a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2zM17 9h3v10a2 2 0 0 1-2 2M8 9h5M8 13h5M8 17h3',
   data: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
+  me: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm9 3-4.3-4.3',
   about: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 9a7 7 0 0 1 14 0',
 };
 const icon = (k) => {
@@ -37,14 +41,16 @@ export const MODULES = [
   { id: 'invest', label: 'Investments', icon: 'invest', key: '6', code: 'INVS', load: () => import('./modules/invest.js') },
   { id: 'news', label: 'News & Sentiment', icon: 'news', key: '7', code: 'NEWS', load: () => import('./modules/news.js') },
   { id: 'data', label: 'Data Portal', icon: 'data', key: '8', code: 'DATA', load: () => import('./modules/portal.js') },
+  { id: 'me', label: 'My FinZoid', icon: 'me', key: '0', code: 'ME', load: () => import('./modules/me.js') },
   { id: 'about', label: 'About', icon: 'about', key: '9', code: 'ABOUT', load: () => import('./modules/about.js') },
+  { id: 'legal', label: 'Disclaimer and privacy', hidden: true, code: 'LEGAL', load: () => import('./modules/legal.js') },
 ];
 
 const sidebar = document.getElementById('sidebar');
 const view = document.getElementById('view');
 
 function buildSidebar() {
-  const nav = h('nav', { class: 'nav' }, ...MODULES.map((m) =>
+  const nav = h('nav', { class: 'nav' }, ...MODULES.filter((m) => !m.hidden).map((m) =>
     h('a', { href: `#/${m.id}`, 'data-id': m.id }, icon(m.icon), h('span', { class: 't' }, m.label), h('span', { class: 'k' }, m.key))));
   const themeBtn = h('button', { class: 'theme-btn', type: 'button', title: 'Switch between dark and light theme' });
   const setLabel = () => { themeBtn.textContent = document.documentElement.dataset.theme === 'light' ? 'Dark theme' : 'Light theme'; };
@@ -59,9 +65,10 @@ function buildSidebar() {
   sidebar.append(
     h('a', { class: 'brand', href: '#/' }, h('div', { class: 'brand-mark' }, 'FZ'),
       h('div', {}, h('div', { class: 'brand-name', html: 'Fin<em>Zoid</em>' }), h('div', { class: 'brand-sub' }, 'by Sumukha'))),
+    h('button', { type: 'button', class: 'search-btn', onclick: () => openSearch(MODULES), title: 'Search pages, stocks and headlines' }, icon('search'), h('span', {}, 'Search'), h('kbd', {}, 'Ctrl K')),
     h('div', { class: 'nav-label' }, 'Modules'),
     nav,
-    h('div', { class: 'side-foot' }, themeBtn, h('div', { class: 'made' }, 'Made by ', h('b', {}, 'Sumukha K Nayak'))),
+    h('div', { class: 'side-foot' }, h('div', { class: 'fresh', id: 'fresh' }), themeBtn, h('div', { class: 'made' }, 'Made by ', h('b', {}, 'Sumukha K Nayak'))),
   );
 }
 
@@ -77,7 +84,8 @@ let current = { key: null, cleanup: null };
 
 async function route(force = false) {
   const { mod, tab, params } = parseHash();
-  const m = MODULES.find((x) => x.id === mod) || MODULES[0];
+  const found = MODULES.find((x) => x.id === mod);
+  const m = found || MODULES[0];
   const key = `${m.id}/${tab || ''}`;
   if (!force && key === current.key && !params._) return;
   current.key = key;
@@ -98,8 +106,15 @@ async function route(force = false) {
   const content = h('div', { class: 'content' });
   const foot = h('footer', { class: 'site-foot' },
     h('div', {}, h('b', {}, 'FinZoid'), ' · Made by ', h('b', {}, 'Sumukha K Nayak'), ' · BITS Pilani'),
-    h('div', {}, 'All models run in your browser. Labels show which numbers come from project outputs and which are simulated.'));
+    h('div', {}, 'All models run in your browser. Labels show which numbers come from project outputs and which are simulated. Not investment advice.'),
+    h('div', { class: 'foot-links' },
+      h('a', { href: '#/legal' }, 'Disclaimer and privacy'),
+      h('a', { href: 'https://github.com/SumukhaNayak/finzoid/issues', target: '_blank', rel: 'noopener' }, 'Report a problem'),
+      h('a', { href: '#', onclick: (e) => { e.preventDefault(); sharePage(meta.title); } }, 'Share this page'),
+      h('a', { href: '#', onclick: (e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); } }, 'Back to top')));
   view.append(head, content, foot);
+  if (!found && mod) content.append(h('div', { class: 'read' }, h('p', {}, `There is no page called "${mod}". Showing the overview instead. Press Ctrl+K to search.`)));
+  if (m.id !== '' || tab) addRecent({ href: `#/${m.id}${tabId && meta.tabs?.length > 1 ? '/' + tabId : ''}`, title: meta.title + (tabMeta && meta.tabs.length > 1 ? ' · ' + tabMeta[1] : '') });
   document.title = `${meta.title} | FinZoid by Sumukha`;
   window.scrollTo({ top: 0 });
   try {
@@ -129,13 +144,66 @@ async function buildTape() {
   } catch (e) { tape.remove(); }
 }
 
+function toast(text) {
+  const t = h('div', { class: 'toast', role: 'status' }, text);
+  document.body.append(t);
+  setTimeout(() => t.remove(), 2600);
+}
+async function sharePage(title) {
+  const url = location.href;
+  if (navigator.share) { try { await navigator.share({ title: title + ' | FinZoid', url }); return; } catch (e) { /* cancelled */ } }
+  try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch (e) { prompt('Copy this link', url); }
+}
+function help() {
+  if (document.querySelector('.sx-overlay')) return;
+  const rows = [['Ctrl K  or  /', 'Search pages, stocks, indices and headlines'], ['1 to 9, 0', 'Open a module (0 is My FinZoid)'], ['?', 'Show this help'], ['Esc', 'Close a window']];
+  const ov = h('div', { class: 'sx-overlay', onclick: (e) => { if (e.target === ov) ov.remove(); } },
+    h('div', { class: 'sx-box help' }, h('h3', {}, 'Keyboard shortcuts'),
+      h('table', { class: 'tbl' }, h('tbody', {}, ...rows.map(([k, v]) => h('tr', {}, h('td', {}, h('kbd', {}, k)), h('td', {}, v))))),
+      h('p', { class: 'sx-hint' }, 'Click outside or press Esc to close.')));
+  document.body.append(ov);
+  const esc = (e) => { if (e.key === 'Escape') { ov.remove(); window.removeEventListener('keydown', esc); } };
+  window.addEventListener('keydown', esc);
+}
+async function freshness() {
+  const el = document.getElementById('fresh');
+  try {
+    const { load } = await import('./lib/data.js');
+    const [cal, news] = await Promise.all([load('portal/cal').catch(() => null), load('news').catch(() => null)]);
+    const nb = news?.built ? new Date(news.built) : null;
+    const nt = nb && !isNaN(nb) ? nb.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' }) : null;
+    el.append(h('span', { class: 'dot' }), h('span', {}, 'Prices: close of ', h('b', {}, cal ? cal[cal.length - 1] : '–')), h('br'), h('span', { style: { paddingLeft: '14px' } }, 'News: ', h('b', {}, nt ? nt + ' IST' : '–')));
+    el.title = 'Prices, futures and options refresh every weekday evening. News refreshes every 3 hours.';
+    watchForNewData(news?.built, cal ? cal[cal.length - 1] : null);
+  } catch (e) { el.remove(); }
+}
+
+// While a page stays open, look for fresh data every 10 minutes and offer a refresh when it arrives.
+function watchForNewData(newsBuilt, lastDay) {
+  setInterval(async () => {
+    if (document.hidden || document.querySelector('.new-data')) return;
+    try {
+      const { fresh } = await import('./lib/data.js');
+      const [n, c] = await Promise.all([fresh('news'), fresh('portal/cal')]);
+      const changed = (n?.built && n.built !== newsBuilt) || (c && c[c.length - 1] !== lastDay);
+      if (!changed) return;
+      document.body.append(h('div', { class: 'toast new-data', role: 'status' }, 'New market data is available. ',
+        h('button', { type: 'button', class: 'btn sm primary', onclick: () => location.reload() }, 'Refresh')));
+    } catch (e) { /* offline */ }
+  }, 10 * 60 * 1000);
+}
+
 buildSidebar();
 buildTape();
+freshness();
 wireExternalLinks();
 window.addEventListener('hashchange', () => route());
 window.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(MODULES); return; }
   if (e.target.matches('input, select, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
-  const m = MODULES.find((x) => x.key === e.key);
+  if (e.key === '/') { e.preventDefault(); openSearch(MODULES); return; }
+  if (e.key === '?') { help(); return; }
+  const m = MODULES.find((x) => x.key && x.key === e.key);
   if (m) location.hash = `#/${m.id}`;
 });
 route();

@@ -78,7 +78,7 @@ export async function render(root) {
       h('p', { html: '<b>Real data, honest results.</b> NSE prices from 2010, 205,000 option quotes, balance sheets of 136 companies, 13 dated defaults, SEC and NSE filings. Negative results are shown too.' }),
       h('p', { html: '<b>Built to be questioned.</b> Every chart has a control. Change the noise variance, the default correlation, the plant return or the synergies and the conclusion updates.' }),
       h('p', { html: '<b>Beyond the papers.</b> New tools extend each project: a VaR backtester, a general reverse-DCF engine, an M&A lab, real options, a portfolio optimizer and a bond lab. Each tool names the authors of the theory it uses.' }),
-      h('p', { html: '<b>Keyboard:</b> press 1 to 9 to switch modules.' }))));
+      h('p', { html: '<b>Keyboard:</b> Ctrl+K or / to search, 1 to 9 and 0 to switch modules, ? for all shortcuts.' }))));
 
   root.append(h('div', { class: 'stack' }, hero, strip, h('div', { class: 'cards5' }, ...cards), h('div', { class: 'cards2' }, ...cards2), h('div', { class: 'grid' }, find, how)));
 

@@ -1,0 +1,35 @@
+// Disclaimer, privacy, data terms and contact.
+import { h, panel, read } from '../lib/ui.js';
+
+export const meta = { title: 'Disclaimer and privacy', sub: 'How FinZoid may be used, what it collects (nothing), and where its data comes from.', tabs: [['legal', 'Legal']] };
+
+const REPO = 'https://github.com/SumukhaNayak/finzoid';
+
+export async function render(root) {
+  const d = panel({ title: 'Not investment advice', span: 6 });
+  d.body.append(read(
+    'FinZoid is a student research and teaching project. Nothing on it is a recommendation to buy, sell or hold any security, and it is not investment, tax or legal advice.',
+    'Models are simplifications and can be wrong. Market data can be late, missing or contain errors from the source. Check any number against an official source before relying on it.',
+    'The author is not registered with SEBI as an investment adviser or research analyst. Use of the site is at your own risk.'));
+
+  const p = panel({ title: 'Privacy', span: 6 });
+  p.body.append(read(
+    'FinZoid has no accounts, no cookies, no analytics and no advertising. It does not collect or send any personal data.',
+    'Your watchlist, display name, theme and recently viewed pages are stored only in your own browser (local storage). You can export or delete them at any time on <a href="#/me/settings">My FinZoid → Profile and settings</a>.',
+    'The site is hosted on GitHub Pages, which keeps standard server logs (such as IP addresses) under <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">GitHub\'s privacy statement</a>. Headlines link to their publishers, whose own policies apply once you leave FinZoid.'));
+
+  const s = panel({ title: 'Data sources and terms', span: 6 });
+  s.body.append(read(
+    '<b>NSE India:</b> F&amp;O and cash-market bhavcopies from the public NSE archives. NSE data is the property of NSE and is shown here for education.',
+    '<b>Yahoo Finance:</b> daily prices for indices, stocks, gold and currencies.',
+    '<b>News:</b> public RSS feeds of Indian financial publishers and RBI press releases. Only headlines and links are shown; the articles stay with their publishers.',
+    '<b>Models:</b> FinBERT (ProsusAI), the Loughran–McDonald word lists, and the published methods credited on each page.',
+    'Downloads from the Data Portal are for study, assignments and research. Cite the original source (NSE or Yahoo Finance) and FinZoid. Do not resell the data.'));
+
+  const c = panel({ title: 'Contact and feedback', span: 6 });
+  c.body.append(read(
+    `Found a wrong number, a broken page or a missing feature? Open an issue on <a href="${REPO}/issues" target="_blank" rel="noopener">GitHub</a>. Please include the page address and what you expected to see.`,
+    `Source code: <a href="${REPO}" target="_blank" rel="noopener">github.com/SumukhaNayak/finzoid</a>.`,
+    'Made by <b>Sumukha K Nayak</b>, BITS Pilani.'));
+  root.append(h('div', { class: 'grid' }, d.el, p.el, s.el, c.el));
+}

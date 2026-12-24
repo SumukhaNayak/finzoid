@@ -11,8 +11,8 @@ export const meta = {
   tabs: [['feed', 'Latest news'], ['pulse', 'Sentiment pulse'], ['study', 'Does news move prices?'], ['analyse', 'Try the analyser']],
 };
 
-export async function render(root, tab) {
-  return { feed, pulse, study, analyse }[tab](root);
+export async function render(root, tab, params = {}) {
+  return { feed, pulse, study, analyse }[tab](root, params);
 }
 
 const CITE = 'Tone: FinBERT (Araci 2019; ProsusAI/finbert, trained on financial news) and the Loughran and McDonald (2011) finance word lists with a short market-headline extension. Reaction: event-study abnormal return, stock minus beta × NIFTY 50 (MacKinlay 1997). Headlines link to their publishers. Implementation: Sumukha K Nayak.';
@@ -37,7 +37,7 @@ function reaction(x, pxLast) {
 }
 
 // ------------------------------------------------------------------ Latest news
-async function feed(root) {
+async function feed(root, params) {
   const N = await load('news');
   const items = N.items;
   const now = new Date(N.built);
@@ -51,10 +51,10 @@ async function feed(root) {
     { l: 'Positive / negative (7 days)', v: `${d7.filter((x) => x.s > 0.25).length} / ${d7.filter((x) => x.s < -0.25).length}` },
     { l: 'Headlines collected', v: int(items.length), d: `updated ${fdt(N.built)}` },
   ]);
-  const st = { q: '', src: 'all', tag: 'all', tone: 'all', days: 7 };
+  const st = { q: (params?.q || '').toLowerCase(), src: 'all', tag: 'all', tone: 'all', days: params?.q ? 9999 : 7 };
   const srcs = [...new Set(items.map((x) => x.source))].sort();
   const tags = [...new Set(items.flatMap((x) => [...x.mac, ...x.sec]))].sort();
-  const q = h('input', { type: 'search', placeholder: 'Search headlines or a company…', 'aria-label': 'Search' });
+  const q = h('input', { type: 'search', placeholder: 'Search headlines or a company…', 'aria-label': 'Search', value: params?.q || '' });
   q.addEventListener('input', debounce(() => { st.q = q.value.trim().toLowerCase(); upd(); }, 100));
   const pF = panel({ title: 'Headlines', badge: 'live', span: 12, flush: true });
   const ctl = h('div', { class: 'controls row', style: { padding: '12px 14px' } },
@@ -62,7 +62,7 @@ async function feed(root) {
     select({ label: 'Theme or sector', options: [['all', 'All'], ...tags], value: st.tag, onChange: (v) => { st.tag = v; upd(); } }),
     select({ label: 'Tone', options: [['all', 'All'], ['pos', 'Positive'], ['neg', 'Negative'], ['neu', 'Neutral']], value: st.tone, onChange: (v) => { st.tone = v; upd(); } }),
     select({ label: 'Source', options: [['all', 'All'], ...srcs], value: st.src, onChange: (v) => { st.src = v; upd(); } }),
-    seg({ label: 'Period', options: [[1, '24 h'], [7, '7 days'], [35, 'All']], value: st.days, onChange: (v) => { st.days = +v; upd(); } }));
+    seg({ label: 'Period', options: [[1, '24 h'], [7, '7 days'], [9999, 'All']], value: st.days, onChange: (v) => { st.days = +v; upd(); } }));
   const list = h('div', { class: 'news-list' });
   pF.body.append(ctl, list);
   root.append(h('div', { class: 'stack' }, k, h('div', { class: 'grid' }, pF.el),

@@ -14,8 +14,8 @@ export const meta = {
   tabs: [['builder', 'Prices and returns'], ['stats', 'Summary statistics'], ['vol', 'Volatility models'], ['fo', 'Futures and options'], ['market', 'Full market today'], ['guide', 'Formulas and sources']],
 };
 
-export async function render(root, tab) {
-  return { builder, stats, vol, fo, market, guide }[tab](root);
+export async function render(root, tab, params = {}) {
+  return { builder, stats, vol, fo, market, guide }[tab](root, params);
 }
 
 // ------------------------------------------------------------------ data helpers
@@ -124,11 +124,12 @@ function dateInput(label, value, onChange) {
 }
 
 // ------------------------------------------------------------------ 1. Prices and returns builder
-async function builder(root) {
+async function builder(root, params = {}) {
   const [uni, cal] = await Promise.all([P('universe'), P('cal')]);
   const U = uni.series;
   const last = cal[cal.length - 1];
-  const st = { tick: ['NIFTY50', 'RELIANCE', 'HDFCBANK', 'INFY'], from: '2021-01-01', to: last, freq: 'D',
+  const want = params.t && U.some((u) => u.t === params.t) ? [...new Set([params.t, 'NIFTY50'])] : null;
+  const st = { tick: want || ['NIFTY50', 'RELIANCE', 'HDFCBANK', 'INFY'], from: '2021-01-01', to: last, freq: 'D',
     fields: { c: false, a: true, ohlc: false, v: false, r: true, lr: false, cum: false }, layout: 'wide', df: 'iso', dec: 6, dropNA: false };
   const k = kpis([]);
   const pPick = panel({ title: 'Choose series', sub: `${U.length} series · ${cal[0]} to ${last}`, badge: 'live', span: 4 });
@@ -335,10 +336,10 @@ function garchFit(r) {
   for (const z of e) { path.push(Math.sqrt(v)); v = w + a * z * z + b * v; }
   return { a, b, w, persist: a + b, halfLife: Math.log(0.5) / Math.log(a + b), longRun: Math.sqrt(s2), path, next: Math.sqrt(v) };
 }
-async function vol(root) {
+async function vol(root, params = {}) {
   const [uni, cal] = await Promise.all([P('universe'), P('cal')]);
   const U = uni.series.filter((u) => u.t !== 'INDIAVIX'), last = cal[cal.length - 1];
-  const st = { t: 'NIFTY50', from: '2019-01-01', to: last, w: 21, lam: 0.94, show: { cc: true, ewma: true, garch: true, pk: false, gk: false, rs: false, yz: true } };
+  const st = { t: params.t && U.some((u) => u.t === params.t) ? params.t : 'NIFTY50', from: '2019-01-01', to: last, w: 21, lam: 0.94, show: { cc: true, ewma: true, garch: true, pk: false, gk: false, rs: false, yz: true } };
   const k = kpis([]);
   const pPick = panel({ title: 'Choose one series', badge: 'live', span: 4 });
   pPick.body.append(picker(U, [st.t], (t) => { st.t = t[0]; upd(); }, { single: true }));
