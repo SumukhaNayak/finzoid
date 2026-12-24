@@ -102,6 +102,13 @@ def build_prices(univ):
     raw = raw[raw.index <= cutoff]
     nifty = raw["^NSEI"].dropna(subset=["Close"])
     cal = [d.strftime("%Y-%m-%d") for d in nifty.index]
+    # Yahoo sometimes leaves out the latest bar for a while; never replace good files with a shorter history
+    try:
+        old_last = json.loads((OUT / "cal.json").read_text())[-1]
+    except Exception:
+        old_last = None
+    if old_last and cal and cal[-1] < old_last:
+        raise RuntimeError(f"Yahoo returned data only to {cal[-1]}, older than the {old_last} already published")
     idx = pd.DatetimeIndex(nifty.index)
     out = []
     for u in univ:
@@ -270,9 +277,13 @@ if __name__ == "__main__":
         old = json.loads((OUT / "universe.json").read_text())["series"]
         yah = {t: y for t, y, _, _ in INDICES}
         univ = [dict(t=u["t"], y=yah.get(u["t"], u["t"] + ".NS"), n=u["n"], g=u["g"], s=u["s"]) for u in old]
-    print("prices"); uni, cal = build_prices(univ)
-    print(f"  {len(uni)} series, {len(cal)} days to {cal[-1]}")
-    dump(OUT / "universe.json", {"built": date.today().isoformat(), "series": uni})
+    print("prices")
+    try:
+        uni, cal = build_prices(univ)
+        print(f"  {len(uni)} series, {len(cal)} days to {cal[-1]}")
+        dump(OUT / "universe.json", {"built": date.today().isoformat(), "series": uni})
+    except Exception as e:
+        print("  price update failed, keeping the last files:", e)
     last = None
     try:
         print("F&O"); last = build_fo()

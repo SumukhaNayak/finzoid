@@ -24,6 +24,7 @@ const MODS = [
   { id: 'invest', code: 'INVS', title: 'Investments', text: 'Portfolio optimizer with out-of-sample tests and Black–Litterman, a bond lab (duration, convexity, Nelson–Siegel, immunisation), a market regime monitor and an investor planner.', tags: ['Markowitz', 'Bonds', 'Allocation'] },
 ];
 const MODS2 = [
+  { id: 'today', code: 'TODAY', title: 'Market Today', text: 'An evening risk report written from live NSE data, next-day volatility forecasts with a public track record, IV rank and skew for every F&O stock, FII and DII positions, and a daily credit early-warning list.', tags: ['VaR', 'Rough vol', 'Credit watch'] },
   { id: 'news', code: 'NEWS', title: 'News and Sentiment', text: 'Live Indian market headlines scored by FinBERT, a finance language model, with the stock\'s abnormal return after each story, a daily tone index and an event study of whether news moves prices.', tags: ['NLP', 'FinBERT', 'Event study'] },
   { id: 'data', code: 'DATA', title: 'Data Portal', text: 'Clean, ready-to-download NSE data: prices and returns in any frequency, annualised statistics, seven volatility models, futures, full option chains with implied vol, and the whole market each day.', tags: ['CSV / JSON', 'Bhavcopy', 'Volatility'] },
 ];
@@ -107,12 +108,16 @@ export async function render(root) {
     d.date.forEach((dt, i) => { if (g[i] == null || n[i] == null) return; if (g0 == null) { g0 = g[i]; n0 = n[i]; } x.push(dt); a.push(g[i] / g0); b.push(n[i] / n0); });
     draw(cards[4]._spark, [line(x, a, '', C.c[3], { line: { width: 1, color: C.c[3] } }), line(x, b, '', C.c[0], { line: { width: 1, color: C.c[0] } })], sparkLayout, cfg);
   });
+  load('insights/volfc').then((d) => {
+    const X = d.idx.NIFTY50;
+    draw(cards2[0]._spark, [line(X.d, X.rough, '', C.accent, { line: { width: 1, color: C.accent } }), line(X.d, X.act, '', C.faint, { line: { width: 0.8, color: C.faint } })], { ...sparkLayout, yaxis: { visible: false } }, cfg);
+  }).catch(() => {});
   load('news').then((d) => {
     const D = d.daily.filter((r) => r[2] >= 3);
-    draw(cards2[0]._spark, [{ type: 'bar', x: D.map((r) => r[0]), y: D.map((r) => r[1]), marker: { color: D.map((r) => (r[1] >= 0 ? withAlpha(C.pos, 0.8) : withAlpha(C.neg, 0.8))) } }], { ...sparkLayout, bargap: 0.2 }, cfg);
+    draw(cards2[1]._spark, [{ type: 'bar', x: D.map((r) => r[0]), y: D.map((r) => r[1]), marker: { color: D.map((r) => (r[1] >= 0 ? withAlpha(C.pos, 0.8) : withAlpha(C.neg, 0.8))) } }], { ...sparkLayout, bargap: 0.2 }, cfg);
   }).catch(() => {});
   load('portal/fo/idx_stats').then((d) => {
     const R = d.filter((r) => r[1] === 'NIFTY' && r[5] != null);
-    draw(cards2[1]._spark, [line(R.map((r) => r[0]), R.map((r) => r[5]), '', C.accent, { line: { width: 1, color: C.accent }, fill: 'tozeroy', fillcolor: withAlpha(C.accent, 0.08) })], { ...sparkLayout, yaxis: { visible: false, range: [5, 32] } }, cfg);
+    draw(cards2[2]._spark, [line(R.map((r) => r[0]), R.map((r) => r[5]), '', C.accent, { line: { width: 1, color: C.accent }, fill: 'tozeroy', fillcolor: withAlpha(C.accent, 0.08) })], { ...sparkLayout, yaxis: { visible: false, range: [5, 32] } }, cfg);
   }).catch(() => {});
 }

@@ -17,6 +17,7 @@ export async function render(root) {
     '<b>Market Risk Desk:</b> an extension built for FinZoid on daily NSE index data: VaR and ES backtests, correlation regimes, stress replay and an options lab.',
     '<b>Investments:</b> an extension built for FinZoid: a portfolio optimizer tested out of sample, a bond lab, a market regime monitor and an investor allocation planner. Each tool credits the researchers whose theory it uses; the implementation is mine.',
     '<b>News and Sentiment:</b> an extension built for FinZoid: Indian market headlines from public feeds, scored with FinBERT (Araci 2019) and the Loughran–McDonald (2011) word lists, tagged to companies and themes, with an event study of the price reaction.',
+    '<b>Market Today:</b> an extension that runs the projects every evening: a market risk report (filtered historical VaR, volatility regime, breadth), next-day volatility forecasts from EWMA, GARCH, HAR and the rough-volatility predictor of Gatheral, Jaisson and Rosenbaum (2018) with an out-of-sample scoreboard and a live record, IV rank and skew for all F&O underlyings, NSE participant-wise open interest, and a daily Merton early-warning list for the 122 companies of the credit project.',
     '<b>Data Portal:</b> an extension built for FinZoid: NSE bhavcopy and Yahoo Finance data cleaned into ready-to-use prices, returns, annualised statistics, volatility estimates, futures and option chains, free to download for study.',
   ));
   const data = panel({ title: 'Data', span: 6 });
