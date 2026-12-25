@@ -10,5 +10,5 @@ export const COUNTER_CODE = 'finzoid';
 // Optional sign-in to sync the watchlist and portfolio across devices (Supabase, free tier).
 // Paste the Project URL and the anon public key from Supabase → Project Settings → API. Leave '' to keep
 // everything on the device only. Setup steps are in DEPLOY.md.
-export const SUPABASE_URL = '';
-export const SUPABASE_ANON_KEY = '';
+export const SUPABASE_URL = 'https://biudikobmipaadagsvln.supabase.co';
+export const SUPABASE_ANON_KEY = 'sb_publishable_6gKXcQdQ7RQ_1W7bCr4L2A_AcSWbpT3';

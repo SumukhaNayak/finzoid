@@ -6,7 +6,7 @@ import { getMe, setMe } from './store.js';
 export const cloudOn = () => !!(SUPABASE_URL && SUPABASE_ANON_KEY);
 let clientP = null;
 function client() {
-  if (!clientP) clientP = import('@supabase/supabase-js').then(({ createClient }) => createClient(SUPABASE_URL, SUPABASE_ANON_KEY));
+  if (!clientP) clientP = import('@supabase/supabase-js').then(({ createClient }) => createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true } }));
   return clientP;
 }
 
@@ -14,12 +14,17 @@ export async function currentUser() {
   if (!cloudOn()) return null;
   const sb = await client();
   const { data } = await sb.auth.getSession();
+  // after the email link: drop ?code=... from the address and open My FinZoid
+  if (new URLSearchParams(location.search).has('code')) {
+    history.replaceState(null, '', location.pathname + (data.session ? '#/me/settings' : location.hash));
+    if (data.session) window.dispatchEvent(new HashChangeEvent('hashchange'));
+  }
   return data.session?.user || null;
 }
 
 export async function signIn(email) {
   const sb = await client();
-  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname + '#/me/settings' } });
+  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: (window.Capacitor ? 'https://sumukhanayak.github.io/finzoid/' : location.origin + location.pathname) } });
   if (error) throw error;
 }
 

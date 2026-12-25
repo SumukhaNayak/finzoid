@@ -47,6 +47,7 @@ export async function render(root, tab, params = {}) {
 const CHANGES = [
   ['25 Dec 2026', 'Market Today: an evening risk report, next-day volatility forecasts with a public track record, IV rank and skew for every F&O stock, FII and DII positions, and a daily credit early-warning list.'],
   ['25 Dec 2026', 'Data Portal: mutual funds (30 schemes, rolling returns), beta and alpha regressions, and an API page with Python, R and Excel code.'],
+  ['25 Dec 2026', 'Optional sign-in with an email link syncs the watchlist and portfolio across devices. Daily risk report on Telegram (t.me/FinZoidDaily).'],
   ['25 Dec 2026', 'My FinZoid: a portfolio tracker with profit and loss, VaR and beta. News: a page to test FinBERT against your own labels. Glossary and faster charts on phones.'],
   ['24 Dec 2026', 'Search (Ctrl+K), My FinZoid watchlist, disclaimer and privacy page, share links and a notice when new data arrives.'],
   ['24 Dec 2026', 'The site now refreshes itself: news every 3 hours, prices, futures, options and the full market every weekday evening.'],
