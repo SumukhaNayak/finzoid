@@ -32,7 +32,7 @@ let SYMS = null;
 export async function symbols() {
   if (SYMS) return SYMS;
   const [u, us] = await Promise.all([load('portal/universe'), load('us/index').catch(() => ({ rows: [] }))]);
-  SYMS = [...u.series.filter((x) => x.t !== 'USDINR').map((x) => ({ id: x.t, name: x.n, grp: x.g === 'NIFTY 100' ? 'India' : x.g })),
+  SYMS = [...u.series.filter((x) => x.t !== 'USDINR').map((x) => ({ id: x.t, name: x.n, grp: x.g === 'NIFTY 100' || x.g === 'NIFTY 500' ? 'India' : x.g })),
     ...us.rows.map((r) => ({ id: 'US:' + r.t, name: r.n, grp: 'US' }))];
   return SYMS;
 }
@@ -193,8 +193,8 @@ async function scan(root, c) {
   const pB = panel({ title: 'Market breadth', sub: 'Share of NIFTY 100 stocks above their averages', span: 12 }), cB = chartBox(); pB.body.append(cB);
   const opts = [['all', 'All'], ['up', 'Up trend'], ['down', 'Down trend'], ...Object.entries(SETUPS)];
   const fSel = select({ label: 'Show', options: opts, value: S.filt, onChange: (v) => { setT({ filt: v }); rerender(); } });
-  const gSel = seg({ label: 'Group', options: [['NIFTY 100', 'NIFTY 100'], ['other', 'Indices and gold']], value: S.grp, onChange: (v) => { setT({ grp: v }); rerender(); } });
-  let rows = D.rows.filter((r) => (S.grp === 'NIFTY 100' ? r.g === 'NIFTY 100' : r.g !== 'NIFTY 100'));
+  const gSel = seg({ label: 'Group', options: [['NIFTY 100', 'NIFTY 100'], ['NIFTY 500', 'Rest of NIFTY 500'], ['ETF', 'ETFs'], ['other', 'Indices and gold']], value: S.grp, onChange: (v) => { setT({ grp: v }); rerender(); } });
+  let rows = D.rows.filter((r) => (S.grp === 'other' ? !['NIFTY 100', 'NIFTY 500', 'ETF'].includes(r.g) : r.g === S.grp));
   rows = rows.filter((r) => S.filt === 'all' || (S.filt === 'up' && r.trend === 'up') || (S.filt === 'down' && r.trend === 'down') || r.setups.includes(S.filt));
   const pT = panel({ cls: 'wrapcells', title: `${rows.length} ${rows.length === 1 ? 'match' : 'matches'}`, sub: `Close of ${D.date} · click a row for its chart`, span: 12, flush: true,
     actions: [button('Download (CSV)', () => downloadCSV('finzoid-scan.csv', rows.map(({ spark, setups, ...r }) => ({ ...r, setups: setups.join(' ') }))), 'sm')] });

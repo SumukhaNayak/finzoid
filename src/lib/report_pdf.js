@@ -195,7 +195,7 @@ export async function renderPDF(doc) {
     const all = [...b.rows, ...(b.total ? [b.total] : []), ...(b.after || [])];
     const textW = (t, s) => { const ws = words(String(t ?? ''), F.reg); return ws.reduce((a, w) => a + wWidth(w, s), 0) + Math.max(0, ws.length - 1) * W(' ', F.reg, s); };
     const measure = (s) => {
-      const nat = cols.map((c, j) => Math.max(textW(c.h, s), ...all.map((r) => textW(r[j], s))) + 2 * sep);
+      const nat = cols.map((c, j) => Math.max(textW(c.h, s), ...all.map((r) => textW(r[j], s))) + 2 * sep + 1.5); // 1.5 pt slack: line breaking measures words a hair wider
       return cols.map((c, j) => (c.w ? c.w * TW : nat[j]));
     };
     let ws = measure(sz);
@@ -258,7 +258,13 @@ export async function renderPDF(doc) {
     const C = b.chart;
     const cw = TW * 0.9, ch = TW * (C.h || 0.4);
     const capLines = breakLines(words(`Figure ${b.n}: ${b.caption}`, F.reg), BODY, TW);
-    const H = 10 + ch + 34 + capLines.length * LEAD + 12;
+    // category labels turn by 50 degrees when they do not fit side by side
+    const labs = C.kind === 'bars' ? C.cats.map((c) => (c.length > 14 ? c.slice(0, 13) + '…' : c)) : [];
+    const lsz = labs.length > 8 ? 6.5 : 7.5;
+    const rot = labs.length && labs.reduce((a, t) => a + W(t, F.reg, lsz) + 4, 0) > (cw - 26) * 0.95;
+    const TH = (50 * Math.PI) / 180;
+    const drop = rot ? Math.max(...labs.map((t) => W(t, F.reg, lsz))) * Math.sin(TH) : 0;
+    const H = 10 + ch + 34 + drop + capLines.length * LEAD + 12;
     need(H);
     y -= 10;
     const ax = ML + (TW - cw) / 2 + 26, aw = cw - 26, top = y, ay = y - ch; // axis box: x from ax, y from ay to top
@@ -298,7 +304,11 @@ export async function renderPDF(doc) {
     if (C.ylabel) page.drawText(C.ylabel, { x: ML + (TW - cw) / 2 - 6, y: ay + ch / 2 - W(C.ylabel, F.reg, 8.5) / 2, size: 8.5, font: F.reg, rotate: degrees(90) });
     // x ticks
     if (C.kind === 'bars') {
-      C.cats.forEach((c, i) => { const s = c.length > 14 ? c.slice(0, 13) + '…' : c; const sz = n > 8 ? 6.5 : 7.5; page.drawText(s, { x: X(i) - W(s, F.reg, sz) / 2, y: ay - 11, size: sz, font: F.reg }); });
+      labs.forEach((s, i) => {
+        const w = W(s, F.reg, lsz);
+        if (rot) page.drawText(s, { x: X(i) - w * Math.cos(TH) + 2, y: ay - 7 - w * Math.sin(TH), size: lsz, font: F.reg, rotate: degrees(50) });
+        else page.drawText(s, { x: X(i) - w / 2, y: ay - 11, size: lsz, font: F.reg });
+      });
     } else if (C.dates) {
       const D = C.x, y0 = +D[0].slice(0, 4), y1 = +D[n - 1].slice(0, 4);
       const marks = [];
@@ -329,7 +339,10 @@ export async function renderPDF(doc) {
     const named = series.filter((s) => s.name);
     if (named.length > 1 || C.kind === 'bars') {
       const lw = Math.max(...named.map((s) => W(s.name, F.reg, 8))) + 26, lh = named.length * 10.5 + 5;
-      const lx = ax + 6, ly = top - 6 - lh;
+      // bar charts: put the legend over the lower half of the bars
+      const half = (a0, a1) => Math.max(...series.flatMap((q) => q.y.slice(a0, a1)).filter(Number.isFinite), -Infinity);
+      const right = C.kind === 'bars' && half(0, Math.ceil(n / 2)) > half(Math.ceil(n / 2), n);
+      const lx = right ? ax + aw - 6 - lw : ax + 6, ly = top - 6 - lh;
       page.drawRectangle({ x: lx, y: ly, width: lw, height: lh, color: rgb(1, 1, 1), borderColor: K, borderWidth: 0.4 });
       named.forEach((s, i) => {
         const yy = top - 6 - 10.5 * (i + 1) + 1;
@@ -338,7 +351,7 @@ export async function renderPDF(doc) {
         page.drawText(s.name, { x: lx + 21, y: yy, size: 8, font: F.reg });
       });
     }
-    y = ay - (C.xlabel ? 30 : 18);
+    y = ay - (C.xlabel ? 30 : 18) - drop;
     capLines.forEach((ln) => { y -= LEAD; drawLine(ln, capLines.length === 1 ? ML + (TW - ln.w) / 2 : ML, y, BODY, capLines.length > 1); });
     y -= 12;
   }

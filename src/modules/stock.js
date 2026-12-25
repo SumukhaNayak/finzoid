@@ -9,11 +9,12 @@ import { bars as getBars } from '../lib/bars.js';
 import { ready as liveReady, withLive, liveData } from '../lib/live.js';
 import { symbols, picker, SETUPS } from './tech.js';
 import { options } from './stock_opt.js';
+import { liquidity, liqPanel } from './stock_liq.js';
 
 export const meta = {
   title: 'Stock Desk',
-  sub: 'Everything known about one stock on one page, the market as a heatmap, which sectors are gaining or losing strength, seasonality, and an options strategy builder on real NSE prices.',
-  tabs: [['quote', 'Quote'], ['compare', 'Compare'], ['screen', 'Screener'], ['map', 'Market map'], ['rotation', 'Sector rotation'], ['season', 'Seasonality'], ['events', 'Results calendar'], ['options', 'Options builder']],
+  sub: 'Everything known about one stock on one page, every NIFTY 500 stock and ETF ranked by liquidity, the market as a heatmap, which sectors are gaining or losing strength, seasonality, and an options strategy builder on real NSE prices.',
+  tabs: [['quote', 'Quote'], ['compare', 'Compare'], ['screen', 'Screener'], ['map', 'Market map'], ['rotation', 'Sector rotation'], ['season', 'Seasonality'], ['events', 'Results calendar'], ['liq', 'Liquidity'], ['options', 'Options builder']],
 };
 
 const DEF = { s: 'RELIANCE', per: '1y', mapBy: 'd1', mapSize: 'mcap', seas: 'NIFTY50', tail: 8 };
@@ -26,10 +27,11 @@ const setHashS = (id) => history.replaceState(null, '', location.hash.split('?')
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export async function render(root, tab, params = {}) {
-  if (params.s) { const s = decodeURIComponent(params.s).toUpperCase(); setD(tab === 'season' ? { seas: s } : { s }); }
+  if (params.s && tab !== 'liq') { const s = decodeURIComponent(params.s).toUpperCase(); setD(tab === 'season' ? { seas: s } : { s }); }
   await liveReady();
   const c = colors();
   if (tab === 'options') return options(root, c, params);
+  if (tab === 'liq') return liquidity(root, c, params);
   return ({ quote, compare, screen, map, rotation, season, events }[tab] || quote)(root, c);
 }
 
@@ -106,7 +108,7 @@ async function quote(root, c) {
   // fundamentals
   let kF = null;
   if (f) {
-    const peers = uni.series.filter((x) => x.g === 'NIFTY 100' && x.s === sector).map((x) => fund.rows[x.t]).filter(Boolean);
+    const peers = uni.series.filter((x) => (x.g === 'NIFTY 100' || x.g === 'NIFTY 500') && x.s === sector).map((x) => fund.rows[x.t]).filter(Boolean);
     const mPE = median(peers.map((p) => p.pe)), mPB = median(peers.map((p) => p.pb)), mROE = median(peers.map((p) => p.roe));
     kF = kpis([
       { l: 'Market value', v: f.mcap >= 1e5 ? `Rs ${fmt(f.mcap / 1e5, 2)} lakh cr` : `Rs ${int(f.mcap)} cr`, d: f.emp ? `${int(f.emp)} employees` : '' },
@@ -161,8 +163,9 @@ async function quote(root, c) {
   if (SC && SC.rows[id]) { const rk = SC.rows[id][1], q = Math.min(5, Math.max(1, Math.ceil(rk * 5))); trows.push(['Algo model', h('span', {}, `rank ${Math.round(rk * 100)}% of ${Object.keys(SC.rows).length} (${['', 'bottom fifth', 'lower middle', 'middle', 'upper middle', 'top fifth'][q]}) as of ${SC.asof}, shown ${SC.delay} trading days late; a weak signal. `, h('a', { href: '#/plab/outlook' }, 'Its record'))]); }
   pT.body.append(table({ columns: [{ key: 0, label: 'Reading', nosort: true }, { key: 1, label: 'What it says', nosort: true }], rows: trows, maxHeight: 0 }));
 
-  // options, credit, news
+  // options, credit, news, liquidity
   const extra = [];
+  if (!us) { const lp = await liqPanel(id).catch(() => null); if (lp) extra.push(lp); }
   if (fo) {
     const p = panel({ title: 'Options market', sub: `implied volatility from NSE option prices, ${iv.date}`, span: 4,
       actions: [h('a', { class: 'btn sm', href: `#/stock/options?u=${encodeURIComponent(id)}` }, 'Build a strategy')] });
@@ -196,11 +199,11 @@ async function quote(root, c) {
 
   let pP = null;
   if (f && fund) {
-    const rows = uni.series.filter((x) => x.g === 'NIFTY 100' && x.s === sector && fund.rows[x.t]).map((x) => {
+    const rows = uni.series.filter((x) => (x.g === 'NIFTY 100' || x.g === 'NIFTY 500') && x.s === sector && fund.rows[x.t]).map((x) => {
       const q = fund.rows[x.t], sc = scan && scan.rows.find((r) => r.t === x.t);
       return { t: x.t, n: x.n, mcap: q.mcap, pe: q.pe, pb: q.pb, roe: q.roe, r1y: sc ? sc.r1y : null, trend: sc ? sc.trend : null, me: x.t === id };
     }).sort((a, b) => b.mcap - a.mcap);
-    pP = panel({ title: `Peers in ${sector}`, sub: 'NIFTY 100 companies in the same sector · click a row to open it', span: 8, flush: true });
+    pP = panel({ title: `Peers in ${sector}`, sub: 'NIFTY 500 companies in the same sector · click a row to open it', span: 8, flush: true });
     pP.body.append(table({ columns: [{ key: 'n', label: 'Company' }, { key: 'mcap', label: 'Value, Rs cr', num: true, fmt: (v) => int(v) }, { key: 'pe', label: 'P/E', num: true, fmt: (v) => (v ? fmt(v, 1) : '–') },
       { key: 'pb', label: 'P/B', num: true, fmt: (v) => (v ? fmt(v, 2) : '–') }, { key: 'roe', label: 'ROE', num: true, fmt: (v) => (v == null ? '–' : pct(v, 1)) },
       { key: 'r1y', label: '1 year', num: true, fmt: (v) => (v == null ? '–' : spct(v, 1)), cls: (v) => (v >= 0 ? 'pos' : 'neg') }, { key: 'trend', label: 'Trend', cls: (v) => (v === 'up' ? 'pos' : v === 'down' ? 'neg' : '') }],
@@ -230,15 +233,17 @@ async function map(root, c) {
     if (D.mapBy === 'd1') { const q = live && LQ.in.rows[r.t]; return q && q.prev ? q.p / q.prev - 1 : r.ch1; }
     return r[D.mapBy];
   };
-  const rows = scan.rows.filter((r) => r.mrank != null).map((r) => ({ t: r.t, n: name.get(r.t) || r.t, s: r.s, v: val(r), w: D.mapSize === 'mcap' && fund && fund.rows[r.t] ? fund.rows[r.t].mcap : 1 }));
+  const big = D.mapU !== '500';
+  const rows = scan.rows.filter((r) => r.mrank != null && (!big || r.g === 'NIFTY 100')).map((r) => ({ t: r.t, n: name.get(r.t) || r.t, s: r.s, v: val(r), w: D.mapSize === 'mcap' && fund && fund.rows[r.t] ? fund.rows[r.t].mcap : 1 }));
   const secs = [...new Set(rows.map((r) => r.s))];
   const secAvg = secs.map((s) => { const a = rows.filter((r) => r.s === s && r.v != null); const w = a.reduce((x, r) => x + r.w, 0); return { s, v: w ? a.reduce((x, r) => x + r.v * r.w, 0) / w : null, n: a.length, w }; }).sort((a, b) => b.w - a.w);
   const isRsi = D.mapBy === 'rsi';
   const fv = (v) => (v == null ? '–' : isRsi ? fmt(v, 0) : spct(v, 1));
   const ctl = h('div', { class: 'plab-goal' },
     seg({ label: 'Colour by', options: Object.entries(BY).map(([k, [l]]) => [k, l]), value: D.mapBy, onChange: (v) => { setD({ mapBy: v }); rerender(); } }),
+    seg({ label: 'Companies', options: [['100', 'NIFTY 100'], ['500', 'NIFTY 500']], value: big ? '100' : '500', onChange: (v) => { setD({ mapU: v }); rerender(); } }),
     seg({ label: 'Tile size', options: [['mcap', 'Market value'], ['eq', 'Equal']], value: D.mapSize, onChange: (v) => { setD({ mapSize: v }); rerender(); } }));
-  const p = panel({ title: `NIFTY 100 heatmap: ${BY[D.mapBy][0].toLowerCase()}`, sub: `${D.mapBy === 'd1' && live ? 'delayed prices, ' + LQ.in.date : 'close of ' + scan.date} · grouped by sector · click a sector to zoom, a company to open its page`, span: 12 });
+  const p = panel({ title: `${big ? 'NIFTY 100' : 'NIFTY 500'} heatmap: ${BY[D.mapBy][0].toLowerCase()}`, sub: `${D.mapBy === 'd1' && live ? 'delayed prices, ' + LQ.in.date : 'close of ' + scan.date} · grouped by sector · click a sector to zoom, a company to open its page`, span: 12 });
   const cc = chartBox(); cc.style.height = '640px'; p.body.append(cc);
   const pT = panel({ title: 'Sectors', sub: 'weighted by tile size', span: 12, flush: true });
   pT.body.append(table({ columns: [{ key: 's', label: 'Sector' }, { key: 'n', label: 'Companies', num: true }, { key: 'v', label: BY[D.mapBy][0], num: true, fmt: fv, cls: (v) => (isRsi ? '' : v >= 0 ? 'pos' : 'neg') },
@@ -247,17 +252,18 @@ async function map(root, c) {
   maxHeight: 0, initialSort: ['v', -1] }));
   root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, ctl), p.el, pT.el));
   const lim = BY[D.mapBy][1];
-  const ids = ['NIFTY 100', ...secAvg.map((x) => 'sec:' + x.s), ...rows.map((r) => r.t)];
+  const ROOT = big ? 'NIFTY 100' : 'NIFTY 500';
+  const ids = [ROOT, ...secAvg.map((x) => 'sec:' + x.s), ...rows.map((r) => r.t)];
   const cv = [isRsi ? 50 : 0, ...secAvg.map((x) => x.v), ...rows.map((r) => r.v)];
   await draw(cc, [{
-    type: 'treemap', ids, labels: ['NIFTY 100', ...secAvg.map((x) => x.s), ...rows.map((r) => r.t)], parents: ['', ...secAvg.map(() => 'NIFTY 100'), ...rows.map((r) => 'sec:' + r.s)],
+    type: 'treemap', ids, labels: [ROOT, ...secAvg.map((x) => x.s), ...rows.map((r) => r.t)], parents: ['', ...secAvg.map(() => ROOT), ...rows.map((r) => 'sec:' + r.s)],
     values: [0, ...secAvg.map(() => 0), ...rows.map((r) => r.w)], branchvalues: 'remainder',
     text: ['', ...secAvg.map((x) => fv(x.v)), ...rows.map((r) => fv(r.v))], textinfo: 'label+text',
-    hovertext: ['NIFTY 100', ...secAvg.map((x) => `${x.s}, ${x.n} companies`), ...rows.map((r) => r.n)], hovertemplate: '<b>%{hovertext}</b><br>%{text}<extra></extra>',
+    hovertext: [ROOT, ...secAvg.map((x) => `${x.s}, ${x.n} companies`), ...rows.map((r) => r.n)], hovertemplate: '<b>%{hovertext}</b><br>%{text}<extra></extra>',
     marker: { colors: cv, colorscale: [[0, c.neg], [0.5, c.panel2], [1, c.pos]], cmin: isRsi ? 30 : -lim, cmax: isRsi ? 70 : lim, cmid: isRsi ? 50 : 0, line: { color: c.panel, width: 1 } },
     tiling: { pad: 2 }, pathbar: { visible: true }, textfont: { color: c.text },
   }], { margin: { l: 4, r: 4, t: 24, b: 4 } });
-  if (cc.on) cc.on('plotly_click', (e) => { const pt = e.points && e.points[0]; if (pt && pt.id && !pt.id.startsWith('sec:') && pt.id !== 'NIFTY 100') { location.hash = `#/stock/quote?s=${encodeURIComponent(pt.id)}`; return false; } return true; });
+  if (cc.on) cc.on('plotly_click', (e) => { const pt = e.points && e.points[0]; if (pt && pt.id && !pt.id.startsWith('sec:') && pt.id !== ROOT) { location.hash = `#/stock/quote?s=${encodeURIComponent(pt.id)}`; return false; } return true; });
 }
 
 // ------------------------------------------------------------------ 3. Sector rotation
@@ -427,7 +433,7 @@ async function screen(root) {
   const reset = button('Clear all filters', () => save({ pre: 'none', f: {}, trend: 'any', above: 'any', sec: 'all' }), 'sm');
   const med = (a, k) => median(a.map((r) => r[k]));
   const k = kpis([
-    { l: 'Companies passing', v: `${hit.length} of ${rows.length}`, d: 'NIFTY 100' },
+    { l: 'Companies passing', v: `${hit.length} of ${rows.length}`, d: 'NIFTY 500 companies' },
     { l: 'Median P/E', v: fmt(med(hit, 'pe'), 1), d: `all: ${fmt(med(rows, 'pe'), 1)}` },
     { l: 'Median ROE', v: hit.length ? pct(med(hit, 'roe'), 1) : '–', d: `all: ${pct(med(rows, 'roe'), 1)}` },
     { l: 'Median 1-year return', v: hit.length ? spct(med(hit, 'r1y'), 1) : '–', d: `all: ${spct(med(rows, 'r1y'), 1)}` },

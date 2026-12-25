@@ -871,7 +871,8 @@ def build_ta():
         rows.append({"t": u["t"], "n": u["n"], "g": u["g"], "s": u["s"], **one})
         if u["g"] == "NIFTY 100":
             closes[u["t"]] = df.c
-    stocks = [r for r in rows if r["g"] == "NIFTY 100"]
+    # momentum rank across every listed company (NIFTY 500); breadth stays on the NIFTY 100
+    stocks = [r for r in rows if r["g"] in ("NIFTY 100", "NIFTY 500")]
     moms = sorted(r["mom"] for r in stocks)
     for r in stocks:
         r["mrank"] = round(100 * sum(m <= r["mom"] for m in moms) / len(moms))
@@ -880,8 +881,8 @@ def build_ta():
     a200 = (P > P.rolling(200).mean()).where(P.rolling(200).mean().notna())
     a50 = (P > P.rolling(50).mean()).where(P.rolling(50).mean().notna())
     hist = pd.DataFrame({"a200": a200.mean(axis=1) * 100, "a50": a50.mean(axis=1) * 100}).dropna().iloc[-750:]
-    last = max(r["d"] for r in stocks)
-    today = [r for r in stocks if r["d"] == last]
+    last = max(r["d"] for r in stocks if r["g"] == "NIFTY 100")
+    today = [r for r in stocks if r["d"] == last and r["g"] == "NIFTY 100"]
     breadth = {
         "date": last, "n": len(today),
         "a200": round(100 * np.mean([r["d200"] > 0 for r in today]), 1), "a50": round(100 * np.mean([r["d50"] > 0 for r in today]), 1),
@@ -909,7 +910,7 @@ FUND_KEYS = {"marketCap": "mcap", "trailingPE": "pe", "forwardPE": "fpe", "price
 def build_fund():
     import time
     import yfinance as yf
-    uni = [u for u in jload(PORTAL / "universe.json")["series"] if u["g"] == "NIFTY 100"]
+    uni = [u for u in jload(PORTAL / "universe.json")["series"] if u["g"] in ("NIFTY 100", "NIFTY 500")]
     old = jload(OUT / "fund.json", {"rows": {}})["rows"]
     rows = {}
     for u in uni:
@@ -955,9 +956,119 @@ def build_fund():
     print("fund rows", len(rows))
 
 
+# ---------------------------------------------------------------- liquidity measures (part "liq")
+# Same formulas as src/lib/liq.js: Amihud (2002), Amivest, Roll (1984), Corwin-Schultz (2012), Abdi-Ranaldo (2017),
+# zero-return days (Lesmond et al. 1999), Kyle lambda (Hasbrouck 2009 style), Pastor-Stambaugh (2003) gamma, turnover.
+def _cs_pair(h0, l0, c0, h1, l1):
+    if not all(x is not None and math.isfinite(x) and x > 0 for x in (h0, l0, c0, h1, l1)):
+        return None
+    if l1 > c0:
+        d = l1 - c0; h1 -= d; l1 -= d
+    elif h1 < c0:
+        d = c0 - h1; h1 += d; l1 += d
+    if not (h0 >= l0 and h1 >= l1 and l1 > 0):
+        return None
+    b = math.log(h0 / l0) ** 2 + math.log(h1 / l1) ** 2
+    g = math.log(max(h0, h1) / min(l0, l1)) ** 2
+    k = 3 - 2 * math.sqrt(2)
+    al = (math.sqrt(2 * b) - math.sqrt(b)) / k - math.sqrt(g / k)
+    return max(0.0, 2 * (math.exp(al) - 1) / (1 + math.exp(al)))
+
+
+def _ok(x):
+    return x is not None and math.isfinite(x) and x > 0
+
+
+def liq_measures(r, mkt, win=250):
+    n = len(r["c"]); s0 = r["s"]; o = max(1, n - win)
+    A, C, H, L, Vv = r["a"], r["c"], r["h"], r["l"], r["v"]
+    rets, V, cs, ar2, absr, kx, ky, dates = [], [], [], [], [], [], [], []
+    zr = zv = days = 0
+    for t in range(o, n):
+        if not (_ok(A[t - 1]) and _ok(A[t])):
+            continue
+        days += 1
+        ret = A[t] / A[t - 1] - 1; vol = Vv[t] or 0; val = C[t] * vol if _ok(C[t]) else 0
+        rets.append(ret); V.append(val); dates.append(s0 + t)
+        zr += ret == 0; zv += not vol
+        if val > 0:
+            absr.append(abs(ret) / (val / 1e9)); kx.append(math.copysign(1, ret) * math.sqrt(val / 1e7) if ret else 0.0); ky.append(ret)
+        c = _cs_pair(H[t - 1], L[t - 1], C[t - 1], H[t], L[t])
+        if c is not None:
+            cs.append(c)
+        if t + 1 < n and all(_ok(x) for x in (H[t], L[t], C[t], H[t + 1], L[t + 1])):
+            e0 = (math.log(H[t]) + math.log(L[t])) / 2; e1 = (math.log(H[t + 1]) + math.log(L[t + 1])) / 2; c0 = math.log(C[t])
+            ar2.append(4 * (c0 - e0) * (c0 - e1))
+    if days < 60:
+        return None
+    rr = np.array(rets); VV = np.array(V); tr = VV[VV > 0]; l60 = VV[-60:][VV[-60:] > 0]
+    cov = float(np.sum((rr[1:] - rr.mean()) * (rr[:-1] - rr.mean())) / (len(rr) - 1))
+    out = dict(days=days, adv=float(l60.mean() / 1e7) if len(l60) else 0.0, adv250=float(tr.mean() / 1e7) if len(tr) else 0.0,
+               medv=float(np.sort(tr)[len(tr) // 2] / 1e7) if len(tr) else 0.0, cv=float(tr.std(ddof=1) / tr.mean()) if len(tr) > 1 else None,
+               amihud=float(np.mean(absr) * 100) if absr else None,
+               amivest=float(VV.sum() / 1e7 / (np.abs(rr).sum() * 100)) if np.abs(rr).sum() > 0 else None,
+               roll=2 * math.sqrt(-cov) if cov < 0 else 0.0, cs=float(np.mean(cs)) if cs else None, csSd=float(np.std(cs, ddof=1)) if len(cs) > 1 else None,
+               ar=math.sqrt(max(0.0, float(np.mean(ar2)))) if ar2 else None, zero=zr / days, zeroVol=zv / days, vol=float(rr.std(ddof=1)))
+    out["kyle"] = float(np.polyfit(kx, ky, 1)[0]) if len(kx) > 30 else None
+    # Pastor-Stambaugh gamma
+    ma = lambda i: mkt["a"][i - mkt["s"]] if 0 <= i - mkt["s"] < len(mkt["a"]) else None
+    ex = [x - (ma(d) / ma(d - 1) - 1) if _ok(ma(d)) and _ok(ma(d - 1)) else None for x, d in zip(rets, dates)]
+    y, X = [], []
+    for i in range(len(rets) - 1):
+        if ex[i] is not None and ex[i + 1] is not None and dates[i + 1] == dates[i] + 1:
+            y.append(ex[i + 1]); X.append([1.0, rets[i], math.copysign(1, ex[i]) * V[i] / 1e9 if ex[i] else 0.0])
+    out["gamma"] = float(np.linalg.lstsq(np.array(X), np.array(y), rcond=None)[0][2]) if len(y) > 60 else None
+    return out
+
+
+def build_liq():
+    uni = jload(PORTAL / "universe.json")["series"]
+    cal = jload(PORTAL / "cal.json")
+    fund = jload(OUT / "fund.json", {"rows": {}})["rows"]
+    mkt = jload(PORTAL / "px" / "NIFTY50.json")
+    rows = {}
+    for u in uni:
+        if u["g"] not in ("NIFTY 100", "NIFTY 500", "ETF") and u["t"] != "GOLDBEES":
+            continue
+        try:
+            m = liq_measures(jload(PORTAL / "px" / f"{u['t']}.json"), mkt)
+        except Exception as e:
+            print("liq skip", u["t"], e); continue
+        if not m or not m["adv"]:
+            continue
+        mc = (fund.get(u["t"]) or {}).get("mcap")
+        m["turn"] = m["adv250"] * 250 / mc if mc else None
+        m["g"] = "ETF" if u["t"] == "GOLDBEES" else u["g"]
+        rows[u["t"]] = m
+    # score: mean percentile of four ranks (traded value up, Amihud, Corwin-Schultz, Abdi-Ranaldo down)
+    ids = list(rows)
+    def prank(key, good_high):
+        v = pd.Series({t: rows[t][key] for t in ids}, dtype=float)
+        p = v.rank(pct=True)
+        return p if good_high else 1 - p + 1 / len(v)
+    parts = [prank("adv", True), prank("amihud", False), prank("cs", False), prank("ar", False)]
+    score = pd.concat(parts, axis=1).mean(axis=1, skipna=True) * 100
+    adv_rank = pd.Series({t: rows[t]["adv"] for t in ids}).rank(ascending=False)
+    for t in ids:
+        rows[t]["score"] = round(float(score[t]), 1)
+        rows[t]["advRank"] = int(adv_rank[t])
+    def rnd(x, k=6):
+        return None if x is None or (isinstance(x, float) and not math.isfinite(x)) else float(f"{x:.{k}g}")
+    for t in ids:
+        rows[t] = {k: (rnd(v) if isinstance(v, float) else v) for k, v in rows[t].items()}
+    med = {}
+    for g in ("NIFTY 100", "NIFTY 500", "ETF"):
+        a = [r for r in rows.values() if r["g"] == g]
+        med[g] = {k: rnd(float(np.median([r[k] for r in a if r[k] is not None]))) for k in ("adv", "amihud", "cs", "ar", "roll", "zero", "score")} if a else {}
+    out = {"built": IST.isoformat(timespec="minutes"), "date": cal[-1], "window": 250, "n": len(rows), "med": med, "rows": rows,
+           "note": "Last 250 trading days of NSE daily prices and volumes (Yahoo Finance). Spreads are estimates from daily highs, lows and closes, not quoted bid-ask spreads."}
+    (OUT / "liquidity.json").write_text(json.dumps(out, separators=(",", ":"), allow_nan=False), encoding="utf-8")
+    print("liq rows", len(rows), "median NIFTY 100 ADV", med["NIFTY 100"].get("adv"))
+
+
 if __name__ == "__main__":
-    parts = sys.argv[1:] or ["iv", "flows", "vol", "credit", "mf", "brief", "ta", "fund", "algo", "us"]
-    fns = {"iv": build_iv, "flows": build_flows, "vol": build_vol, "credit": build_credit, "mf": build_mf, "brief": build_brief, "algo": build_algo, "us": build_us, "ta": build_ta, "fund": build_fund}
+    parts = sys.argv[1:] or ["iv", "flows", "vol", "credit", "mf", "brief", "ta", "fund", "liq", "algo", "us"]
+    fns = {"iv": build_iv, "flows": build_flows, "vol": build_vol, "credit": build_credit, "mf": build_mf, "brief": build_brief, "algo": build_algo, "us": build_us, "ta": build_ta, "fund": build_fund, "liq": build_liq}
     failed = []
     for p in parts:
         print(p)

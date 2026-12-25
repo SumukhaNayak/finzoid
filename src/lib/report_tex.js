@@ -69,7 +69,7 @@ function table(b) {
   const head = row(b.cols.map((c) => c.h));
   const groups = new Set(b.groups || []);
   const keep = Math.min(b.rows.length + (b.after ? b.after.length : 0) + 6, 22);
-  const L = [`\\needspace{${keep}\\baselineskip}`, `\\begingroup${size}\\setlength{\\tabcolsep}{${n >= 9 ? 3.5 : 5}pt}`, `\\begin{longtable}{${spec}}`,
+  const L = [`\\needspace{${keep}\\baselineskip}`, `\\begingroup${size}\\setlength{\\tabcolsep}{${n >= 10 ? 2.8 : n >= 9 ? 3.5 : n >= 8 ? 4 : 5}pt}`, `\\begin{longtable}{${spec}}`,
     `\\caption{${tx(b.caption)}}\\\\`, '\\toprule', head, '\\midrule', '\\endfirsthead',
     `\\caption[]{${tx(b.caption)} (continued)}\\\\`, '\\toprule', head, '\\midrule', '\\endhead',
     `\\midrule\\multicolumn{${n}}{r}{\\itshape continued on the next page}\\\\`, '\\endfoot', '\\bottomrule', '\\endlastfoot'];

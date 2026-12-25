@@ -10,11 +10,12 @@ import { outlookTab, decisionsTab } from './plab_outlook.js';
 import { full, ROWS, fmtMetric, monthly, episodes } from '../lib/metrics.js';
 import { collect } from '../lib/preport.js';
 import { saveBlob } from '../lib/native.js';
+import { portLiq } from '../lib/pliq.js';
 
 export const meta = {
   title: 'Portfolio Lab',
   sub: 'Build your own mix of stocks, indices, gold and mutual funds, then run every FinZoid model on it.',
-  tabs: [['build', 'Build'], ['perf', 'Performance'], ['signals', 'Signals'], ['outlook', 'Outlook'], ['actions', 'Decisions'], ['risk', 'Risk and VaR'], ['stress', 'Stress tests'], ['vol', 'Volatility forecast'],
+  tabs: [['build', 'Build'], ['perf', 'Performance'], ['signals', 'Signals'], ['outlook', 'Outlook'], ['actions', 'Decisions'], ['risk', 'Risk and VaR'], ['liq', 'Liquidity'], ['stress', 'Stress tests'], ['vol', 'Volatility forecast'],
     ['opt', 'Optimise'], ['rebal', 'Rebalance planner'], ['sip', 'SIP backtest'], ['goal', 'Goal planner'], ['intel', 'Holdings check'], ['report', 'Report (PDF)']],
 };
 
@@ -68,7 +69,7 @@ export async function render(root, tab, params = {}) {
     root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, read(P.empty ? 'Your portfolio is empty. Open the <a href="#/plab/build">Build</a> tab and add a few holdings.' : 'These holdings share fewer than 60 trading days of history. Choose a longer window or a fund with more history on the <a href="#/plab/build">Build</a> tab.'))));
     return;
   }
-  const f = { build, perf, signals: (r, P, c) => sigTab(r, P, c, { getLab, setLab, rerender }), outlook: (r, P, c) => outlookTab(r, P, c, { getLab }), actions: (r, P, c) => decisionsTab(r, P, c, { getLab }), risk, stress, vol, opt, rebal, sip, goal, intel, report }[tab] || build;
+  const f = { build, perf, signals: (r, P, c) => sigTab(r, P, c, { getLab, setLab, rerender }), outlook: (r, P, c) => outlookTab(r, P, c, { getLab }), actions: (r, P, c) => decisionsTab(r, P, c, { getLab }), risk, liq, stress, vol, opt, rebal, sip, goal, intel, report }[tab] || build;
   return f(root, P, c);
 }
 
@@ -86,7 +87,7 @@ const rerender = () => window.dispatchEvent(new CustomEvent('finzoid-rerender'))
 async function build(root, P, c) {
   const M = P.M, lab = getLab();
   const list = h('datalist', { id: 'plab-assets' },
-    ...M.stocks.map((s) => h('option', { value: s.t }, `${s.n} (${s.g === 'NIFTY 100' ? s.s : s.g})`)),
+    ...M.stocks.map((s) => h('option', { value: s.t }, `${s.n} (${s.g === 'NIFTY 100' || s.g === 'NIFTY 500' ? s.s : s.g})`)),
     ...M.funds.map((f) => h('option', { value: 'MF:' + f.code }, `${f.name.replace(/ - Direct Plan.*$/i, '')} (${f.cat} fund)`)),
     ...(M.us || []).map((r) => h('option', { value: 'US:' + r.t }, `${r.n} (US ${r.s}, priced in rupees)`)));
   const iA = h('input', { type: 'search', list: 'plab-assets', placeholder: 'Stock, fund or US stock, e.g. TCS, Parag, US:AAPL', 'aria-label': 'Asset' });
@@ -534,4 +535,46 @@ async function report(root, P) {
     'The PDF is typeset in the browser in the style of a LaTeX article (Latin Modern fonts, numbered sections, booktabs tables). The .tex file is the same report as LaTeX source: open it in Overleaf or any TeX installation to edit and compile it. Change the history window above to report a different period. Nothing is uploaded: the report is built on this device.',
     'Past data, study only, not investment advice.'));
   root.append(h('div', { class: 'grid' }, pR.el));
+}
+
+// ------------------------------------------------------------------ Liquidity
+async function liq(root, P, c) {
+  const lab = getLab(), V = lab.value || 1000000, part = (lab.liqPart || 10) / 100;
+  const v99 = E.varAll(P.r, P.A.R, P.w, 0.99)[0].v;
+  const Q = await portLiq(P, V, part, v99);
+  if (!Q) { root.append(read('The liquidity file is not built yet.')); return; }
+  const ctl = h('div', { class: 'plab-goal' },
+    numInput({ label: 'Portfolio value (Rs)', value: V, onChange: (v) => { setLab({ value: Math.max(1000, v) }); rerender(); } }),
+    numInput({ label: 'Most you trade of a day\'s volume', value: part * 100, suffix: '%', onChange: (v) => { setLab({ liqPart: Math.min(100, Math.max(1, v)) }); rerender(); } }));
+  const s1 = Q.sched.find((x) => x.d === 1);
+  const k = kpis([
+    { l: 'Sold in one day', v: pct(s1.sold, 0), d: `at ${pct(part, 0)} of each day's volume`, tone: s1.sold < 0.9 ? 'neg' : 'pos' },
+    { l: 'Days to sell everything', v: Q.maxDays == null ? '–' : Q.maxDays < 0.01 ? 'under 0.01' : fmt(Q.maxDays, 2), d: Q.worst ? `slowest: ${Q.worst.id}` : '' },
+    { l: 'Cost to sell all today', v: rs(Q.costRs), d: `${pct(Q.cost, 2)} of the value: impact plus half spread` },
+    { l: 'Liquidity-adjusted VaR 99%', v: rs(Q.lvarRs), d: `market VaR ${rs(Q.varRs)} + liquidity ${rs(Q.lAddRs)}` },
+    { l: 'Liquidity score', v: Q.score == null ? '–' : fmt(Q.score, 0), d: 'weighted, of 100 (Indian shares)' },
+  ]);
+  const pT = panel({ title: 'Each holding', sub: `liquidity over the last ${Q.window} trading days to ${Q.date} · click a row for the stock's page`, span: 12, flush: true, cls: 'wrapcells' });
+  const bp0 = (v) => (v == null ? '–' : fmt(v * 1e4, 0));
+  pT.body.append(table({ columns: [
+    { key: 'name', label: 'Holding' }, { key: 'value', label: 'Value', num: true, fmt: (v) => rs(v) },
+    { key: 'adv', label: 'Traded a day, Rs cr', num: true, fmt: (v) => (v == null ? '–' : fmt(v, v < 10 ? 1 : 0)) },
+    { key: 'share', label: 'Of a day\'s volume', num: true, fmt: (v) => (v == null ? '–' : pct(v, v < 0.001 ? 3 : 2)) },
+    { key: 'days', label: 'Days to sell', num: true, fmt: (v, r) => (v == null ? '–' : r.kind === 'fund' ? '1–3' : v < 0.01 ? '<0.01' : fmt(v, 2)), cls: (v) => (v > 1 ? 'neg' : '') },
+    { key: 'amihud', label: 'Amihud', num: true, fmt: (v) => (v == null ? '–' : fmt(v, 3)) },
+    { key: 'cs', label: 'Spread est., bp', num: true, fmt: bp0 },
+    { key: 'cost', label: 'Exit cost', num: true, fmt: (v) => (v == null ? '–' : pct(v, 2)) }, { key: 'costRs', label: 'Exit cost, Rs', num: true, fmt: (v) => (v == null ? '–' : rs(v)) },
+    { key: 'grade', label: 'Grade', fmt: (v, r) => (r.kind === 'stock' ? `${v} · ${fmt(r.score, 0)}` : '–'), cls: (v) => (v === 'A' || v === 'B' ? 'pos' : v === 'D' || v === 'E' ? 'neg' : '') },
+  ], rows: Q.rows, maxHeight: 0, initialSort: ['days', -1], onRowClick: (r) => { if (r.kind === 'stock') location.hash = `#/stock/liq?s=${encodeURIComponent(r.id)}`; } }));
+  const pS = panel({ title: 'Liquidation schedule', sub: `share of the portfolio sold after each number of days at ${pct(part, 0)} of daily volume`, span: 6 }), cS = chartBox(); pS.body.append(cS);
+  const pN = panel({ title: 'What the numbers mean', span: 6 });
+  const notes = Q.rows.filter((r) => r.note).map((r) => `${r.name}: ${r.note}`);
+  pN.body.append(read(
+    `Days to sell: the position divided by ${pct(part, 0)} of the stock's average daily traded value over the last 60 days. Desks often cap an order at 10% to 20% of the day's volume so as not to push the price.`,
+    'Exit cost: the square-root law of market impact (daily volatility times the square root of the position over daily traded value, Almgren et al. 2005; Toth et al. 2011) plus half the Corwin-Schultz spread estimate. The spread estimates come from daily highs and lows and overstate the spread of very liquid stocks, so treat the cost as an upper figure.',
+    'Liquidity-adjusted VaR (Bangia, Diebold, Schuermann and Stroh 1999): the historical one-day 99% VaR plus half of (average spread + 3 standard deviations of the spread) on each holding: the extra loss from selling when spreads are wide.',
+    ...notes, 'See every stock and ETF ranked on the <a href="#/stock/liq">Stock Desk liquidity page</a>.'));
+  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, ctl), h('div', { class: 's12' }, k), pT.el, pS.el, pN.el));
+  await draw(cS, [bars(Q.sched.map((x) => `${x.d} day${x.d > 1 ? 's' : ''}`), Q.sched.map((x) => x.sold * 100), 'Sold', c.accent, { hovertemplate: '%{x}: %{y:.1f}%<extra></extra>' })],
+    { yaxis: { title: { text: '% of the portfolio' }, range: [0, 105] }, xaxis: { type: 'category' }, showlegend: false });
 }

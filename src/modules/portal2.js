@@ -178,7 +178,7 @@ export async function api(root) {
   const p1 = panel({ title: 'Every file has a fixed web address', span: 12 });
   p1.body.append(read(`The data behind FinZoid is plain JSON at <code>${base}data/…</code>, refreshed every weekday evening. You can read it straight from Python, R or Excel, with no key and no sign-up. Please keep requests reasonable (once a day is plenty) and cite NSE or Yahoo Finance and FinZoid.`));
   const files = [
-    ['portal/universe.json', 'List of the 108 series: ticker, name, sector, first and last date'],
+    ['portal/universe.json', 'List of every series (indices, NIFTY 500 companies, ETFs, gold, USD/INR): ticker, name, group, sector, first and last date'],
     ['portal/cal.json', 'Trading calendar; px files start at index s of this list'],
     ['portal/px/RELIANCE.json', 'Daily open, high, low, close, adjusted close and volume for one ticker'],
     ['portal/fo/fut/NIFTY.json', 'One year of futures: near, next and far month, OI and volume'],

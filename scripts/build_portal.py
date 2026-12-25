@@ -3,7 +3,7 @@ FinZoid Data Portal: builds clean, ready-to-use market data files.
 
 Sources
   * Stock and index prices (OHLC, adjusted close, volume): Yahoo Finance via yfinance.
-  * NIFTY 100 constituents: NSE index file (ind_nifty100list.csv).
+  * NIFTY 100 and NIFTY 500 constituents: NSE index files (ind_nifty100list.csv, ind_nifty500list.csv); 14 popular ETFs.
   * Futures and options: NSE F&O bhavcopy (daily public archive, UDiFF format).
   * Full equity market snapshot: NSE cash-market bhavcopy for the latest day.
 
@@ -82,12 +82,33 @@ INDICES = [
 ]
 
 
+# Exchange-traded funds that are widely held and traded every day (GOLDBEES is listed above under Gold & FX)
+ETFS = [
+    ("NIFTYBEES", "Nippon India ETF Nifty 50 BeES"), ("BANKBEES", "Nippon India ETF Nifty Bank BeES"),
+    ("JUNIORBEES", "Nippon India ETF Nifty Next 50 Junior BeES"), ("MID150BEES", "Nippon India ETF Nifty Midcap 150"),
+    ("ITBEES", "Nippon India ETF Nifty IT"), ("PSUBNKBEES", "Nippon India ETF Nifty PSU Bank BeES"),
+    ("PHARMABEES", "Nippon India ETF Nifty Pharma"), ("CPSEETF", "CPSE ETF"), ("ICICIB22", "Bharat 22 ETF"),
+    ("SILVERBEES", "Nippon India Silver ETF"), ("MON100", "Motilal Oswal Nasdaq 100 ETF"),
+    ("MAFANG", "Mirae Asset NYSE FANG+ ETF"), ("HNGSNGBEES", "Nippon India ETF Hang Seng BeES"), ("LIQUIDBEES", "Nippon India ETF Nifty 1D Rate Liquid BeES"),
+]
+
+
 def build_universe():
+    """Indices, gold and FX, then every NIFTY 500 company (group 'NIFTY 100' for the largest 100, 'NIFTY 500' for the rest), then ETFs."""
     b = fetch("https://nsearchives.nseindia.com/content/indices/ind_nifty100list.csv", "ind_nifty100list.csv", max_age_days=30)
     n100 = pd.read_csv(io.BytesIO(b))
+    b5 = fetch("https://nsearchives.nseindia.com/content/indices/ind_nifty500list.csv", "ind_nifty500list.csv", max_age_days=30)
+    n500 = pd.read_csv(io.BytesIO(b5))
     rows = [dict(t=t, y=y, n=n, g=g, s=g) for t, y, n, g in INDICES]
-    for _, r in n100.iterrows():
-        rows.append(dict(t=r["Symbol"], y=r["Symbol"] + ".NS", n=r["Company Name"], g="NIFTY 100", s=r["Industry"]))
+    seen = {r["t"] for r in rows}
+    for df, grp in ((n100, "NIFTY 100"), (n500, "NIFTY 500")):
+        for _, r in df.iterrows():
+            if r["Symbol"] in seen: continue
+            seen.add(r["Symbol"])
+            rows.append(dict(t=r["Symbol"], y=r["Symbol"] + ".NS", n=r["Company Name"], g=grp, s=r["Industry"]))
+    for t, n in ETFS:
+        if t not in seen:
+            rows.append(dict(t=t, y=t + ".NS", n=n, g="ETF", s="ETF"))
     return rows
 
 
@@ -95,7 +116,13 @@ def build_universe():
 def build_prices(univ):
     import yfinance as yf
     tick = [u["y"] for u in univ]
-    raw = yf.download(tick, start=START, auto_adjust=False, progress=False, group_by="ticker", threads=True)
+    parts = []
+    for i in range(0, len(tick), 120):  # in batches, so one failed batch does not stop the rest
+        part = yf.download(tick[i:i + 120], start=START, auto_adjust=False, progress=False, group_by="ticker", threads=True)
+        if len(tick[i:i + 120]) == 1:
+            part.columns = pd.MultiIndex.from_product([tick[i:i + 120], part.columns])
+        parts.append(part)
+    raw = pd.concat(parts, axis=1)
     # drop today's partial bar before 4 pm IST
     now = pd.Timestamp.now(tz="Asia/Kolkata")
     cutoff = (now if now.hour >= 16 else now - pd.Timedelta(days=1)).normalize().tz_localize(None)

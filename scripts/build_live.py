@@ -126,6 +126,11 @@ def main():
     us = jload("us/index.json")["rows"]
     names_in = [u["t"] for u in uni]
     q_in = session([YAHOO.get(t, t + ".NS") for t in names_in], names_in, IST)
+    # keep the file small for phones: the 5-minute path only for NIFTY 100, indices and ETFs; the other NIFTY 500 stocks keep the last point
+    small = {u["t"] for u in uni if u["g"] == "NIFTY 500"}
+    for t, r in q_in["rows"].items():
+        if t in small and r.get("m"):
+            r["m"], r["c"] = r["m"][-1:], r["c"][-1:]
     names_us = [r["t"] for r in us]
     q_us = session(names_us, names_us, NY)
     now = datetime.now(timezone.utc)

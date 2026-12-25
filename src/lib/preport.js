@@ -4,11 +4,12 @@ import * as E from './pengine.js';
 import { full, monthly } from './metrics.js';
 import { modelView, outlook, scenarios, sectors, alerts, decisions, scorecard } from './panalysis.js';
 import { computeSignals } from '../modules/plab_signals.js';
+import { portLiq } from './pliq.js';
 
 let memo = { key: null, p: null };
 
 export function collect(P, L) {
-  const key = JSON.stringify([P.ids, P.w, P.A.dates[0], P.A.dates[P.A.dates.length - 1], L.sig, L.cost, L.cap, L.value]);
+  const key = JSON.stringify([P.ids, P.w, P.A.dates[0], P.A.dates[P.A.dates.length - 1], L.sig, L.cost, L.cap, L.value, L.liqPart]);
   if (memo.key === key) return memo.p;
   memo = { key, p: build(P, L) };
   memo.p.catch(() => { memo = { key: null, p: null }; });
@@ -32,19 +33,28 @@ async function build(P, L) {
   const vol = P.r.length >= 400 ? E.volModels(P.r, Math.min(250, Math.floor(P.r.length / 3))) : null;
   const opt = P.w.length >= 2 ? E.optimise(P.A.R, Math.max(L.cap || 0.4, 1 / P.w.length + 1e-9)) : null;
   const [sig, model, scen, al] = await Promise.all([computeSignals(P, L).catch(() => null), modelView(P), scenarios(P), alerts(P)]);
+  const liq = await portLiq(P, V, (L.liqPart || 10) / 100, v99[0].v).catch(() => null);
   const cone = outlook(P);
   const sec = sectors(P);
   const mon = monthly(D, P.r), monB = new Map(monthly(D, P.rb));
   const yr = E.yearly(D, P.r), yrB = new Map(E.yearly(D, P.rb));
   const roll = P.r.length > 300 ? E.rolling(P.r, P.rb) : null;
   const dec = decisions({ P, M, sig, model, kp, rc, opt, cone, al, maxW: sig ? sig.o.maxW : 0.25 });
+  if (liq) {
+    for (const r of liq.rows) {
+      if (r.kind !== 'stock') continue;
+      if (r.days > 1) dec.push({ pri: 2, area: 'Liquidity', who: r.name, text: `needs ${r.days.toFixed(1)} days to sell at ${Math.round(liq.part * 100)}% of daily volume; estimated exit cost ${(r.cost * 100).toFixed(2)}%`, link: 'liq' });
+      else if (r.score < 20) dec.push({ pri: 3, area: 'Liquidity', who: r.name, text: `liquidity grade E (score ${Math.round(r.score)} of 100): thinly traded compared with other NIFTY 500 stocks, so spreads and price impact are higher`, link: 'liq' });
+    }
+    dec.sort((a, b) => a.pri - b.pri);
+  }
   const card = scorecard({ M, model, cone, P, sig });
   const eff = 1 / P.w.reduce((a, w) => a + w * w, 0);
   const sig1 = P.A.R.map((x) => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length) * Math.sqrt(252));
   const divRatio = P.w.reduce((a, w, i) => a + w * sig1[i], 0) / rc.vol;
   return {
     date: D[D.length - 1], start: D[0], days: P.r.length, value: V, window: L.from,
-    P, M, MB, per, rc, v99, v95, kp, corr, stress, vol, opt, sig, model, scen, al, cone, sec, mon, monB, yr, yrB, roll, dec, card, eff, divRatio,
+    P, M, MB, per, rc, v99, v95, kp, corr, stress, vol, opt, sig, model, scen, al, cone, sec, mon, monB, yr, yrB, roll, dec, card, eff, divRatio, liq,
     growth: E.growth(P.r), growthB: E.growth(P.rb),
   };
 }

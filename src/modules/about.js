@@ -45,6 +45,8 @@ export async function render(root, tab, params = {}) {
 }
 
 const CHANGES = [
+  ['25 Dec 2026', 'Every NIFTY 500 company and 13 popular ETFs (NIFTYBEES, BANKBEES, JUNIORBEES, SILVERBEES, MON100 and others) are now in Portfolio Lab, Paper Trading, Technical Lab, the Stock Desk, the screener and the Data Portal, with daily history from 2015 or their listing.'],
+  ['25 Dec 2026', 'Liquidity: a new Stock Desk tab ranks every stock and ETF on Amihud illiquidity, Amivest, Roll, Corwin-Schultz and Abdi-Ranaldo spreads, zero-return days, Kyle lambda, Pastor-Stambaugh gamma and turnover, with a liquidity grade. Portfolio Lab has a Liquidity tab (days to sell, exit cost, liquidation schedule, liquidity-adjusted VaR), and the PDF report has a Liquidity section.'],
   ['25 Dec 2026', 'Portfolio Lab report: download a typeset PDF report of your portfolio (summary, scorecard, holdings, performance, every metric, VaR, stress tests, scenarios, volatility, one-year outlook, Algo model view, signals, other mixes, alerts, decision list, method and definitions), or its LaTeX source to edit in Overleaf. Built on your device; nothing is uploaded.'],
   ['25 Dec 2026', 'Portfolio Lab Outlook and Decisions tabs: the Algo Trader model\'s rank for each NIFTY 100 holding (5 trading days late) with its out-of-sample record, a one-year outlook with a GARCH volatility forecast, market scenarios (NIFTY, banks, IT, gold, the rupee), the sector mix, a scorecard and one decision list from every check. Performance now lists 69 metrics, monthly returns and the worst drawdowns.'],
   ['25 Dec 2026', 'Delayed prices now refresh every 10 minutes in Indian market hours and every 15 minutes in US hours.'],

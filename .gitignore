@@ -12,3 +12,6 @@ FinZoid.apk
 dist/
 __pycache__/
 *.pyc
+
+# private test data (a real person's holdings): never upload
+test portfolio/

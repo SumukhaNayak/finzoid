@@ -268,12 +268,12 @@ async function extras() {
   } catch (e) { /* alerts are optional */ }
   // one short note per release for people who used FinZoid before it
   try {
-    const REL = '2026-12-25c';
+    const REL = '2026-12-25d';
     const seen = localStorage.getItem('finzoid-release');
     localStorage.setItem('finzoid-release', REL);
     if (seen !== REL && WAS_HERE && !document.querySelector('.toast')) {
       const box = h('div', { class: 'toast alert-toast', role: 'status' }, h('b', {}, 'New on FinZoid'),
-        h('div', {}, 'Portfolio Lab now writes a full PDF report of your portfolio (with its LaTeX source), shows 69 return and risk metrics, a one-year outlook, market scenarios, the Algo Trader model\'s view of your stocks, and one decision list from every check. Prices update every 10 minutes in market hours.'),
+        h('div', {}, 'All NIFTY 500 stocks and 13 popular ETFs are now on FinZoid, in Portfolio Lab, Paper Trading and every chart. New liquidity tools: Amihud illiquidity, spread estimates and a liquidity grade for every stock (Stock Desk → Liquidity), and days to sell, exit cost and liquidity-adjusted VaR for your portfolio (Portfolio Lab → Liquidity).'),
         h('div', {}, h('a', { href: '#/about/new', onclick: () => box.remove() }, "See what's new"), ' · ', h('a', { href: '#', onclick: (e) => { e.preventDefault(); box.remove(); } }, 'Close')));
       document.body.append(box); setTimeout(() => box.remove(), 20000);
     }
