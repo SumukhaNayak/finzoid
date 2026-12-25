@@ -488,3 +488,6 @@ input.plab-w { width: 90px; text-align: right; }
 td.warn { color: var(--warn); }
 .wrapcells .tbl td { white-space: normal; line-height: 1.45; }
 td.strong { font-weight: 600; }
+.jobs-g { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .jobs-g { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 860px) { .jobs-g { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }

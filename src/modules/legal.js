@@ -11,6 +11,8 @@ export async function render(root) {
   d.body.append(read(
     'FinZoid is a student research and teaching project. Nothing on it is a recommendation to buy, sell or hold any security, and it is not investment, tax or legal advice.',
     'Models are simplifications and can be wrong. Market data can be late, missing or contain errors from the source. Check any number against an official source before relying on it.',
+    'Signals, scanner results and strategy tests (Add, Hold, Watch, Trim, Exit, "buy at next close" and the like) are the mechanical result of the published rules shown next to them, applied to public prices. They are there to show how such rules behave, including when they fail, and are not personal recommendations.',
+    'Intraday prices are from Yahoo Finance and are delayed by up to about 15 minutes. FinZoid does not show real-time exchange data.',
     'The author is not registered with SEBI as an investment adviser or research analyst. Use of the site is at your own risk.'));
 
   const p = panel({ title: 'Privacy', span: 6 });

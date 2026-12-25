@@ -1,5 +1,15 @@
 // Plain-English definitions of the terms used across FinZoid. [term, area, definition]
 export const GLOSSARY = [
+  ['RSI (relative strength index)', 'Technical analysis', 'An oscillator from 0 to 100 comparing average gains with average losses over 14 days (Wilder 1978). Above 70 is called overbought, below 30 oversold; in strong trends it can stay there for weeks.'],
+  ['MACD', 'Technical analysis', 'The 12-day exponential average minus the 26-day one, with a 9-day average of that gap as its signal line. MACD above its signal means short-term momentum is rising.'],
+  ['Bollinger bands', 'Technical analysis', 'A 20-day average plus and minus two standard deviations. Very narrow bands (a squeeze) often come before a large move, in either direction.'],
+  ['ATR (average true range)', 'Technical analysis', 'The average daily range including overnight gaps, over 14 days (Wilder). Used to set stop-loss distances that fit each stock\'s normal noise.'],
+  ['ADX', 'Technical analysis', 'Average directional index, 0 to 100: how strong a trend is, whatever its direction. Above 25 is usually read as a trending market.'],
+  ['Golden cross and death cross', 'Technical analysis', 'The 50-day average crossing above (golden) or below (death) the 200-day average. Popular, but it lags: much of the move has often happened by then.'],
+  ['Chandelier exit', 'Technical analysis', 'A trailing stop set three average true ranges below the highest high of the last 22 days (LeBeau). A close below it ends an uptrend under that rule.'],
+  ['Market breadth', 'Technical analysis', 'How many stocks take part in a move, for example the share of NIFTY 100 stocks above their 200-day average. A rising index with falling breadth rests on fewer stocks.'],
+  ['Data snooping', 'Statistics', 'Finding a rule that worked in the past only because many rules or settings were tried. The best of many backtests is usually partly luck (Sullivan, Timmermann and White 1999).'],
+  ['Delayed quote', 'Markets', 'A price shown some minutes after it traded. Free sources such as Yahoo Finance show NSE prices with a delay of up to about 15 minutes; live exchange feeds need a paid licence.'],
   ['XIRR', 'Investments', 'The yearly return on a series of payments made on different dates, such as SIP instalments. It is the rate at which the values of all instalments, grown to the end date, add up to the final value. Fund houses report SIP returns this way.'],
   ['SIP (systematic investment plan)', 'Investments', 'Investing a fixed amount at regular intervals, usually monthly. Each instalment buys more units when prices are low and fewer when they are high.'],
   ['Step-up SIP', 'Investments', 'A SIP whose amount rises by a fixed percentage each year, usually in line with income. A 10% step-up on Rs 5,000 means Rs 5,500 a month in the second year.'],

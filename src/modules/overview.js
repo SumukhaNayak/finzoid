@@ -26,7 +26,9 @@ const MODS = [
 const MODS3 = [
   { id: 'plab', code: 'PLAB', title: 'Portfolio Lab', text: 'Build your own mix of stocks, indices, gold and mutual funds, then run four VaR methods with a backtest, crisis replays, volatility forecasts, an optimiser and a goal planner on it.', tags: ['VaR', 'Stress tests', 'Optimiser'] },
   { id: 'algo', code: 'ALGO', title: 'Algo Trader', text: 'A machine-learning stock picker for the NIFTY 100 with risk management, tested walk-forward since 2018 and paper-traded live every evening, with and without a news filter.', tags: ['Gradient boosting', 'Walk-forward', 'FinBERT'] },
-  { id: 'paper', code: 'PAPER', title: 'Paper Trading', text: 'Trade Indian and US stocks with virtual money at real closing prices with real charges. Orders fill only at a close published after you place them.', tags: ['India', 'US', 'Real charges'] },
+  { id: 'paper', code: 'PAPER', title: 'Paper Trading', text: 'Trade Indian and US stocks with virtual money at real prices with real charges, including delayed intraday prices. Orders fill only at a price published after you place them.', tags: ['India', 'US', 'Real charges'] },
+  { id: 'tech', code: 'TECH', title: 'Technical Lab', text: 'Candlestick charts with 14 indicators explained in plain words, a daily NIFTY 100 scanner with market breadth, and a strategy tester that shows whether a rule beats buy-and-hold after charges, on one stock and on all 100.', tags: ['RSI · MACD', 'Scanner', 'Backtests'] },
+  { id: 'plab/signals', code: 'SIGNAL', title: 'Portfolio signals', text: 'Your holdings checked against trend, swing or risk rules: Add, Hold, Watch, Trim or Exit, with the reason, your buy price, the market regime, news and credit flags, a tax note and each rule\'s past record.', tags: ['Your buy price', 'Rules', 'Regime'] },
 ];
 const MODS2 = [
   { id: 'today', code: 'TODAY', title: 'Market Today', text: 'An evening risk report written from live NSE data, next-day volatility forecasts with a public track record, IV rank and skew for every F&O stock, FII and DII positions, and a daily credit early-warning list.', tags: ['VaR', 'Rough vol', 'Credit watch'] },
@@ -93,7 +95,8 @@ export async function render(root) {
     ['Check the risk of my portfolio', 'Add your stocks and funds, see VaR, crisis replays and beta.', '#/plab/build'],
     ['Practise trading', 'Rs 10 lakh or $10,000 of virtual money at real prices.', '#/paper/trade'],
     ['Plan a SIP or a goal', 'What a monthly SIP would have made, and the chance of reaching a target.', '#/plab/sip'],
-    ['Understand today\'s market', 'An evening report on risk, volatility, FII positions and credit.', '#/today/brief'],
+    ['Check my holdings against rules', 'Trend, swing or risk rules on each holding, with the reasons.', '#/plab/signals'],
+    ['Read a chart', 'Candles, RSI, MACD and more, each explained in plain words.', '#/tech/chart'],
   ];
   const start = h('div', { class: 'jobs' }, h('div', { class: 'faint' }, 'Start here'), h('div', { class: 'jobs-g' }, ...JOBS.map(([t, d, href]) => h('a', { class: 'job', href }, h('b', {}, t), h('span', {}, d)))));
   root.append(h('div', { class: 'stack' }, hero, strip, start, h('div', { class: 'cards2' }, ...cards3), h('div', { class: 'cards5' }, ...cards), h('div', { class: 'cards2' }, ...cards2), h('div', { class: 'grid' }, find, how)));

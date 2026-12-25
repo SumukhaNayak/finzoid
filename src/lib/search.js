@@ -21,6 +21,7 @@ async function buildIndex(modules) {
       out.push({ kind: 'Series', title: `${u.t} · ${u.n}`, sub: `${u.s} · volatility models`, href: `#/data/vol?t=${encodeURIComponent(u.t)}` });
       out.push({ kind: 'Series', title: `${u.t} prices and returns`, sub: 'Download CSV or JSON', href: `#/data/builder?t=${encodeURIComponent(u.t)}`, hidden: true });
     }
+    for (const u of uni.series) if (u.t !== 'USDINR') out.push({ kind: 'Chart', title: `Chart ${u.t}`, sub: `${u.n} · technical chart and rule check`, href: `#/tech/chart?s=${encodeURIComponent(u.t)}`, hidden: true });
     for (const u of uni.series) if (u.g !== 'Index' && u.t !== 'USDINR') out.push({ kind: 'Trade', title: `Trade ${u.t}`, sub: `${u.n} · paper trading, India`, href: `#/paper/trade?m=in&s=${encodeURIComponent(u.t)}`, hidden: true });
   } catch (e) { /* portal data missing */ }
   try {

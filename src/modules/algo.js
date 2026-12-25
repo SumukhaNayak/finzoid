@@ -4,6 +4,7 @@ import { h, panel, kpis, table, read, chartBox, seg } from '../lib/ui.js';
 import { draw, colors, line, bars, hline } from '../lib/chart.js';
 import { load } from '../lib/data.js';
 import { pct, spct, rs, fmt } from '../lib/format.js';
+import { ready as liveReady, liveData, quote, timeLabel } from '../lib/live.js';
 
 export const meta = {
   title: 'Algo Trader',
@@ -72,7 +73,10 @@ function model(root, B, c) {
 const LABEL = { mom5: '5-day momentum', mom21: '1-month momentum', mom63: '3-month momentum', mom126: '6-month momentum', mom12_1: '12-1 month momentum', vol21: '1-month volatility', vol63: '3-month volatility', vratio: 'Volatility ratio 1m/3m', hi52: 'Distance from 52-week high', ma50: 'vs 50-day average', ma200: 'vs 200-day average', atr: 'Daily range (ATR %)', rev1: 'Yesterday\'s return', rsi: 'RSI (14)', volz: 'Volume surprise', beta: 'Beta (63 days)', m_ret5: 'NIFTY 5-day return', m_ret21: 'NIFTY 1-month return', m_vol21: 'NIFTY volatility', vix: 'India VIX', vix_ch5: 'VIX 5-day change', breadth: 'Market breadth' };
 
 async function live(root, c) {
-  const L = await load('insights/algo/live');
+  const [L] = await Promise.all([load('insights/algo/live'), liveReady()]);
+  // books marked at today's delayed prices (totals only; the positions stay hidden for the delay)
+  const LQ = liveData(), nq = quote('NIFTY50');
+  const mark = LQ && LQ.algo && LQ.in && LQ.in.date > L.last && LQ.algo.with_news ? LQ.algo : null;
   const bk = L.books, a = bk.with_news, b = bk.no_news;
   const last = (B) => B.eq[B.eq.length - 1];
   const val = (B) => last(B)[1];
@@ -84,6 +88,11 @@ async function live(root, c) {
     { l: 'Trading days so far', v: String(a.eq.length), d: `last update ${L.last}` },
     { l: 'Market regime', v: L.regime.nifty_above_200d ? 'Uptrend' : 'Below 200-day', d: `India VIX ${fmt(L.regime.vix, 1)}` },
   ]);
+  const kLive = mark ? kpis([
+    { l: `With news filter, today ${timeLabel(nq ? nq.ts : 0, 'in')}`, v: rs(mark.with_news.value), d: spct(mark.with_news.chg, 2) + ' today', tone: mark.with_news.chg >= 0 ? 'pos' : 'neg' },
+    { l: 'Without news filter, today', v: mark.no_news ? rs(mark.no_news.value) : '–', d: mark.no_news ? spct(mark.no_news.chg, 2) + ' today' : '', tone: mark.no_news && mark.no_news.chg >= 0 ? 'pos' : 'neg' },
+    { l: 'NIFTY 50 today', v: nq ? fmt(nq.p, 2) : '–', d: nq ? spct(nq.p / nq.prev - 1, 2) : '', tone: nq && nq.p >= nq.prev ? 'pos' : 'neg' },
+  ]) : null;
   const p1 = panel({ title: 'Live paper-trading books, Rs 10 lakh each', sub: 'Updated every weekday evening, never edited', span: 12 }), c1 = chartBox('tall'); p1.body.append(c1);
   const pos = (B, title) => {
     const p = panel({ title, sub: B.hidden ? `${B.hidden} newer position${B.hidden > 1 ? 's' : ''} shown after ${L.delay} trading days` : `Shown ${L.delay} trading days after entry`, span: 6, flush: true });
@@ -95,7 +104,7 @@ async function live(root, c) {
   tr.body.append(trades.length ? table({ columns: [{ key: 'b', label: 'Book' }, { key: 't', label: 'Stock' }, { key: 'in', label: 'In' }, { key: 'out', label: 'Out' }, { key: 'ret', label: 'Return after costs', num: true, fmt: (v) => spct(v, 2), cls: (v) => (v >= 0 ? 'pos' : 'neg') }, { key: 'why', label: 'Exit' }], rows: trades, maxHeight: 420 }) : read('No closed trades yet. Positions are reviewed every 5 trading days.'));
   const lg = panel({ title: 'Risk decisions', sub: 'What the filters removed at each rebalance', span: 12, flush: true });
   lg.body.append(L.log.length ? table({ columns: [{ key: 'd', label: 'Date' }, { key: 'gross', label: 'Exposure', num: true, fmt: (v) => pct(v, 0) }, { key: 'skipped_news', label: 'Skipped for negative news', fmt: (v) => (v.length ? v.join(', ') : 'none') }, { key: 'skipped_credit', label: 'Skipped for credit risk', fmt: (v) => (v.length ? v.join(', ') : 'none') }], rows: L.log.slice().reverse(), maxHeight: 0 }) : read('No rebalance yet.'));
-  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, k), p1.el, pos(a, 'Positions, with news filter'), pos(b, 'Positions, without news filter'), tr.el, lg.el,
+  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, k), kLive ? h('div', { class: 's12' }, h('div', { class: 'faint', style: { fontSize: '11px', margin: '2px 0 6px', fontFamily: 'JetBrains Mono, monospace', textTransform: 'uppercase', letterSpacing: '.05em' } }, 'Marked at delayed intraday prices, totals only'), kLive) : null, p1.el, pos(a, 'Positions, with news filter'), pos(b, 'Positions, without news filter'), tr.el, lg.el,
     h('div', { class: 's12' }, read(
       'Two identical books run side by side. One also skips companies with two or more clearly negative company-specific headlines in the last three days (FinBERT score below −0.5 and five-day average below −0.3) and nudges the ranking by recent sentiment; the other ignores news. Both skip companies on the credit watch\'s high-risk list. The gap between them is the live test of whether news sentiment helps, which could not be backtested because the news archive only starts in November 2026.',
       'This is a research record with paper money, not advice. Positions appear only after a delay so the page cannot be used as a tip sheet.'))));

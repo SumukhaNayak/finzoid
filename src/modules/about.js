@@ -45,6 +45,9 @@ export async function render(root, tab, params = {}) {
 }
 
 const CHANGES = [
+  ['25 Dec 2026', 'Technical Lab (key C): candlestick charts with 14 indicators read in plain words, a daily NIFTY 100 scanner with market breadth, a strategy tester for 8 rules with stops, a parameter grid and a test on all NIFTY 100 stocks, and a guide to the research.'],
+  ['25 Dec 2026', 'Portfolio Lab Signals: each holding checked against trend, swing or risk rules, with your buy price, market regime, news and credit flags, a tax note and each rule\'s five-year record on that holding.'],
+  ['25 Dec 2026', 'Delayed intraday prices (up to about 15 minutes old) in the market tape, Paper Trading, charts, Signals and the Algo Trader books during market hours.'],
   ['25 Dec 2026', 'Loans and EMI calculator (Investments): EMI, total interest, the effect of extra payments and of a repo-linked rate change, and a downloadable schedule. Portfolio Lab SIP backtest takes a yearly step-up.'],
   ['25 Dec 2026', 'Portfolio Lab rebalance planner: the exact shares to buy or sell, with charges, to move fresh money, your My FinZoid portfolio or your paper account to your target weights.'],
   ['25 Dec 2026', 'Portfolio Lab accepts 46 US stocks and ETFs, priced in rupees with the daily USD/INR rate, to test global diversification. Paper-trading holdings in both markets can be sent to Portfolio Lab.'],
