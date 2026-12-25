@@ -45,6 +45,7 @@ export async function render(root, tab, params = {}) {
 }
 
 const CHANGES = [
+  ['25 Dec 2026', 'Portfolio Lab SIP backtest: what a monthly SIP in your mix would be worth today, its XIRR, and the same SIP in NIFTY 50 or as a lump sum.'],
   ['25 Dec 2026', 'Paper Trading estimates Indian capital gains tax on your trades (20% short-term, 12.5% long-term above Rs 1.25 lakh, 4% cess). 17 new glossary terms; the Overview links the new sections.'],
   ['25 Dec 2026', 'Paper Trading: trade 101 Indian (NIFTY 100 and gold) and 46 US stocks and ETFs with virtual money (Rs 10 lakh and $10,000) at real closing prices with real charges. Market, limit and stop-loss orders fill only at a close published after the order, so results cannot be gamed.'],
   ['25 Dec 2026', 'Algo Trader: a machine-learning stock selection system for the NIFTY 100 with risk management, a walk-forward backtest since 2018 against momentum and NIFTY, and two live paper-trading books (with and without a news-sentiment filter) updated every evening.'],

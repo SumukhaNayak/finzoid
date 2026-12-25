@@ -10,7 +10,7 @@ export const meta = {
   title: 'Portfolio Lab',
   sub: 'Build your own mix of stocks, indices, gold and mutual funds, then run every FinZoid model on it.',
   tabs: [['build', 'Build'], ['perf', 'Performance'], ['risk', 'Risk and VaR'], ['stress', 'Stress tests'], ['vol', 'Volatility forecast'],
-    ['opt', 'Optimise'], ['goal', 'Goal planner'], ['intel', 'Holdings check'], ['report', 'Report']],
+    ['opt', 'Optimise'], ['sip', 'SIP backtest'], ['goal', 'Goal planner'], ['intel', 'Holdings check'], ['report', 'Report']],
 };
 
 const DEFAULT = { h: [{ id: 'HDFCBANK', w: 20 }, { id: 'RELIANCE', w: 15 }, { id: 'INFY', w: 15 }, { id: 'GOLDBEES', w: 15 }, { id: 'MF:118632', w: 35 }], from: '3y', value: 1000000 };
@@ -62,7 +62,7 @@ export async function render(root, tab, params = {}) {
     root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, read(P.empty ? 'Your portfolio is empty. Open the <a href="#/plab/build">Build</a> tab and add a few holdings.' : 'These holdings share fewer than 60 trading days of history. Choose a longer window or a fund with more history on the <a href="#/plab/build">Build</a> tab.'))));
     return;
   }
-  const f = { build, perf, risk, stress, vol, opt, goal, intel, report }[tab] || build;
+  const f = { build, perf, risk, stress, vol, opt, sip, goal, intel, report }[tab] || build;
   return f(root, P, c);
 }
 
@@ -317,6 +317,49 @@ async function opt(root, P, c) {
   const mk = { 'Your weights': ['circle', c.text], 'Minimum risk': ['diamond', c.c[0]], 'Best Sharpe': ['star', c.accent], 'Risk parity': ['square', c.c[2]], 'Equal weight': ['triangle-up', c.c[4]] };
   for (const [k, s] of Object.entries(sets)) tr.push({ type: 'scatter', mode: 'markers', x: [s.vol * 100], y: [s.ret * 100], name: k, marker: { size: 14, symbol: mk[k][0], color: mk[k][1], line: { width: 1.5, color: c.panel } } });
   draw(c1, tr, { xaxis: { title: { text: 'Volatility, % a year' } }, yaxis: { title: { text: 'Expected return, % a year' } }, legend: { orientation: 'h', y: -0.18 } });
+}
+
+// ------------------------------------------------------------------ SIP backtest
+// XIRR: the yearly rate that makes the present value of all cash flows zero (bisection on dates in years).
+function xirr(flows) {
+  const t0 = new Date(flows[0][0]).getTime();
+  const npv = (r) => flows.reduce((a, [d, v]) => a + v / Math.pow(1 + r, (new Date(d).getTime() - t0) / 31557600000), 0);
+  let lo = -0.99, hi = 5;
+  if (npv(lo) * npv(hi) > 0) return null;
+  for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (npv(lo) * npv(m) <= 0) hi = m; else lo = m; }
+  return (lo + hi) / 2;
+}
+async function sip(root, P, c) {
+  const s0 = { amt: 5000, ...(getLab().sip || {}) };
+  const ctl = h('div', { class: 'plab-goal' }, numInput({ label: 'Every month', value: s0.amt, suffix: 'Rs', onChange: (v) => { setLab({ sip: { amt: Math.max(100, v) } }); rerender(); } }));
+  const D = P.A.dates, gp = E.growth(P.r), gb = E.growth(P.rb);
+  // invest on the first trading day of each month, at that day's close
+  const run = (g) => {
+    let units = 0, inv = 0; const flows = [], val = [], invS = [];
+    let lastM = '';
+    D.forEach((d, i) => {
+      const m = d.slice(0, 7);
+      if (m !== lastM) { units += s0.amt / g[i]; inv += s0.amt; flows.push([d, -s0.amt]); lastM = m; }
+      val.push(units * g[i]); invS.push(inv);
+    });
+    flows.push([D[D.length - 1], units * g[g.length - 1]]);
+    return { val, inv: invS, final: units * g[g.length - 1], invested: inv, xirr: xirr(flows), n: flows.length - 1 };
+  };
+  const A = run(gp), B = run(gb);
+  const lump = A.invested * gp[gp.length - 1] / gp[0];
+  const k = kpis([
+    { l: 'Your SIP is worth', v: rs(A.final), d: `${A.n} instalments, ${rs(A.invested)} put in` },
+    { l: 'Gain', v: rs(A.final - A.invested), d: spct(A.final / A.invested - 1, 1) + ' on money put in', tone: A.final >= A.invested ? 'pos' : 'neg' },
+    { l: 'XIRR', v: A.xirr == null ? '–' : pct(A.xirr), d: 'yearly return on each instalment' },
+    { l: 'Same SIP in NIFTY 50', v: rs(B.final), d: `XIRR ${B.xirr == null ? '–' : pct(B.xirr)}`, tone: A.final >= B.final ? 'pos' : 'neg' },
+    { l: 'All the money on day one', v: rs(lump), d: `lump sum of ${rs(A.invested)} in this mix` },
+  ]);
+  const p1 = panel({ title: 'Value of the SIP vs money put in', sub: `${D[0]} to ${D[D.length - 1]} · first trading day of each month`, span: 12 }), c1 = chartBox('tall'); p1.body.append(c1);
+  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, ctl), h('div', { class: 's12' }, k), p1.el, h('div', { class: 's12' }, read(
+    'Each month the amount buys the portfolio at the closing value of the first trading day, with today\'s weights held throughout (the mix is rebalanced daily, as in the other tabs). XIRR is the yearly return that accounts for each instalment being invested for a different length of time, the measure fund houses report for SIPs. Taxes, exit loads and stamp duty on fund purchases are ignored. Change the window above to test other start dates.',
+    'A lump sum beats a SIP when markets mostly rise after the start; a SIP does better when they fall first. Neither is better in general.'))));
+  draw(c1, [line(D, A.inv, 'Money put in', c.muted, { line: { width: 1.4, dash: 'dot', color: c.muted } }), line(D, A.val, 'Your portfolio SIP', c.accent), line(D, B.val, 'NIFTY 50 SIP', c.c[0], { line: { width: 1.4, color: c.c[0] } })],
+    { yaxis: { title: { text: 'Rs' } }, hovermode: 'x unified', legend: { orientation: 'h', y: -0.15 } });
 }
 
 // ------------------------------------------------------------------ Goal planner
