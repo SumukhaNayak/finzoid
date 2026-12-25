@@ -45,6 +45,7 @@ export async function render(root, tab, params = {}) {
 }
 
 const CHANGES = [
+  ['25 Dec 2026', 'Portfolio Lab accepts 46 US stocks and ETFs, priced in rupees with the daily USD/INR rate, to test global diversification. Paper-trading holdings in both markets can be sent to Portfolio Lab.'],
   ['25 Dec 2026', 'Market Today shows a US overnight panel: S&P 500, Nasdaq, Dow, small caps, gold and bonds, plus the biggest moves among 40 US large caps.'],
   ['25 Dec 2026', 'Price alerts on My FinZoid for Indian and US symbols (above, below, or a daily move), shown when FinZoid opens after a new close. Search finds US stocks and opens the trade ticket.'],
   ['25 Dec 2026', 'Portfolio Lab SIP backtest: what a monthly SIP in your mix would be worth today, its XIRR, and the same SIP in NIFTY 50 or as a lump sum.'],

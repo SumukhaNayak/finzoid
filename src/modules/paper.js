@@ -192,7 +192,7 @@ async function trade(root, m, P, D, c) {
   pT.body.append(h('div', { class: 'pt-ticket' }, iS, dl, sSide, sType, h('div', { class: 'pt-row' }, iQ, iL), info, button(side === 'buy' ? 'Place order' : 'Place order', place, 'primary'), msg));
   preview();
 
-  const pP = panel({ title: 'Holdings', span: 7, flush: true, actions: m === 'in' && rows.length ? [h('a', { class: 'btn sm', href: '#/plab/risk', onclick: () => { setMe({ lab: { ...(getMe().lab || {}), h: rows.map((r) => ({ id: r.t, w: +(r.w * 100).toFixed(1) })) } }); } }, 'Analyse risk in Portfolio Lab')] : [] });
+  const pP = panel({ title: 'Holdings', span: 7, flush: true, actions: rows.length ? [h('a', { class: 'btn sm', href: '#/plab/risk', onclick: () => { setMe({ lab: { ...(getMe().lab || {}), h: rows.map((r) => ({ id: (m === 'us' ? 'US:' : '') + r.t, w: +(r.w * 100).toFixed(1) })) } }); } }, 'Analyse risk in Portfolio Lab')] : [] });
   pP.body.append(rows.length ? table({ columns: [{ key: 't', label: 'Symbol' }, { key: 'q', label: 'Qty', num: true }, { key: 'avg', label: 'Avg cost', num: true, fmt: (v) => fmt(v, 2) }, { key: 'px', label: 'Last', num: true, fmt: (v) => fmt(v, 2) },
     { key: 'val', label: 'Value', num: true, fmt: (v) => money(m, v) }, { key: 'pnl', label: 'P&L', num: true, fmt: (v) => money(m, v), cls: (v) => (v >= 0 ? 'pos' : 'neg') }, { key: 'ret', label: 'Return', num: true, fmt: (v) => spct(v), cls: (v) => (v >= 0 ? 'pos' : 'neg') },
     { key: 'd1', label: '1 day', num: true, fmt: (v) => spct(v, 2), cls: (v) => (v >= 0 ? 'pos' : 'neg') }, { key: 'w', label: 'Weight', num: true, fmt: (v) => pct(v, 0) },

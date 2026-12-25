@@ -19,6 +19,7 @@ const PRESETS = [
   ['NIFTY heavyweights', [{ id: 'HDFCBANK', w: 13 }, { id: 'RELIANCE', w: 10 }, { id: 'ICICIBANK', w: 9 }, { id: 'INFY', w: 6 }, { id: 'BHARTIARTL', w: 5 }, { id: 'LT', w: 4 }, { id: 'ITC', w: 4 }, { id: 'TCS', w: 4 }]],
   ['60/40 equity and gold', [{ id: 'NIFTY50', w: 60 }, { id: 'GOLDBEES', w: 40 }]],
   ['Banks only', [{ id: 'HDFCBANK', w: 25 }, { id: 'ICICIBANK', w: 25 }, { id: 'SBIN', w: 20 }, { id: 'AXISBANK', w: 15 }, { id: 'KOTAKBANK', w: 15 }]],
+  ['India plus US', [{ id: 'NIFTY50', w: 50 }, { id: 'US:SPY', w: 25 }, { id: 'US:QQQ', w: 10 }, { id: 'GOLDBEES', w: 15 }]],
   ['IT and pharma', [{ id: 'INFY', w: 20 }, { id: 'TCS', w: 20 }, { id: 'HCLTECH', w: 10 }, { id: 'SUNPHARMA', w: 20 }, { id: 'CIPLA', w: 15 }, { id: 'DRREDDY', w: 15 }]],
 ];
 const WIN = [['1y', '1 year'], ['3y', '3 years'], ['5y', '5 years'], ['max', 'Since 2015']];
@@ -73,7 +74,7 @@ function strip(P, tab) {
   return h('div', { class: 'plab-strip' }, h('span', { class: 'faint' }, 'Portfolio:'), h('span', { class: 'plab-h' }, txt),
     tab === 'build' ? null : h('a', { href: '#/plab/build', class: 'btn sm ghost' }, 'Edit'), h('span', { class: 'grow' }), h('span', { class: 'faint' }, 'History:'), winSeg);
 }
-const shortName = (P, id) => (id.startsWith('MF:') ? P.M.byId.get(id).name.split(' ').slice(0, 3).join(' ') : id);
+const shortName = (P, id) => (id.startsWith('MF:') ? P.M.byId.get(id).name.split(' ').slice(0, 3).join(' ') : id.startsWith('US:') ? id.slice(3) + ' (US)' : id);
 const rerender = () => window.dispatchEvent(new CustomEvent('finzoid-rerender'));
 
 // ------------------------------------------------------------------ Build
@@ -81,15 +82,16 @@ async function build(root, P, c) {
   const M = P.M, lab = getLab();
   const list = h('datalist', { id: 'plab-assets' },
     ...M.stocks.map((s) => h('option', { value: s.t }, `${s.n} (${s.g === 'NIFTY 100' ? s.s : s.g})`)),
-    ...M.funds.map((f) => h('option', { value: 'MF:' + f.code }, `${f.name.replace(/ - Direct Plan.*$/i, '')} (${f.cat} fund)`)));
-  const iA = h('input', { type: 'search', list: 'plab-assets', placeholder: 'Stock, index or fund, e.g. TCS or Parag', 'aria-label': 'Asset' });
+    ...M.funds.map((f) => h('option', { value: 'MF:' + f.code }, `${f.name.replace(/ - Direct Plan.*$/i, '')} (${f.cat} fund)`)),
+    ...(M.us || []).map((r) => h('option', { value: 'US:' + r.t }, `${r.n} (US ${r.s}, priced in rupees)`)));
+  const iA = h('input', { type: 'search', list: 'plab-assets', placeholder: 'Stock, fund or US stock, e.g. TCS, Parag, US:AAPL', 'aria-label': 'Asset' });
   const iW = h('input', { type: 'number', min: 0, step: 'any', placeholder: 'Weight %', 'aria-label': 'Weight' });
   const msg = h('span', { class: 'sub' });
   const add = () => {
     let id = iA.value.trim();
     if (!M.byId.has(id)) { const up = id.toUpperCase(); const hit = [...M.byId.values()].find((a) => a.id === up || a.name.toLowerCase().includes(id.toLowerCase())); id = hit ? hit.id : null; }
     const w = +iW.value || 10;
-    if (!id) { msg.textContent = 'Not found. Pick a name from the list (108 stocks and indices, 30 mutual funds).'; return; }
+    if (!id) { msg.textContent = 'Not found. Pick a name from the list (Indian stocks and indices, mutual funds, US stocks).'; return; }
     const hs = getLab().h.filter((x) => x.id !== id); hs.push({ id, w });
     setLab({ h: hs }); rerender();
   };
@@ -122,9 +124,10 @@ async function build(root, P, c) {
   if (P.empty) return;
   if (P.short) { root.append(read('These holdings share fewer than 60 trading days. Choose a longer window or other holdings.')); return; }
   const k = kpis(perfKpis(P));
+  const usNote = P.ids.some((id) => id.startsWith('US:')) ? h('div', { class: 's12' }, read('US holdings are converted to rupees with each day\'s USD/INR rate, so their returns include the rupee\'s moves. US history starts in 2022. US markets close about 10 hours after India, so same-day correlations between Indian and US holdings look lower than they are, and one-day VaR is somewhat understated; weekly views are more reliable.')) : null;
   const pG = panel({ title: 'Growth of Rs 100', sub: `${P.A.dates[0]} to ${P.A.dates[P.A.dates.length - 1]} · ${P.r.length} trading days`, span: 12 });
   const cg = chartBox('tall'); pG.body.append(cg);
-  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, k), pG.el,
+  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, k), usNote, pG.el,
     h('div', { class: 's12' }, read(`Next: <a href="#/plab/risk">Risk and VaR</a>, <a href="#/plab/stress">Stress tests</a>, <a href="#/plab/opt">Optimise</a>, <a href="#/plab/goal">Goal planner</a>. Share this portfolio with others:`), shareBtn(P))));
   draw(cg, [line(P.A.dates, E.growth(P.r), 'Your portfolio', c.accent), line(P.A.dates, E.growth(P.rb), 'NIFTY 50', c.c[0], { line: { width: 1.4, color: c.c[0] } })],
     { yaxis: { title: { text: 'Rs' } }, hovermode: 'x unified', legend: { orientation: 'h', y: -0.15 } });
