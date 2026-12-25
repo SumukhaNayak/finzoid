@@ -10,14 +10,14 @@ import { ready as liveReady, withLive } from '../lib/live.js';
 import { getMe } from '../lib/store.js';
 import { modelView } from '../lib/panalysis.js';
 
-const SETS = {
+export const SETS = {
   trend: { name: 'Trend follower', text: 'Holds what is in an uptrend and exits on a downtrend or a broken trailing stop. Adds only when the trend is up and RSI is below 70.' },
   swing: { name: 'Swing trader', text: 'Buys pull-backs inside uptrends (RSI below 35 above the 200-day average) and takes part of the gain when RSI is above 70.' },
   risk: { name: 'Risk manager', text: 'Ignores timing. Flags holdings that are too large, too volatile, carry most of the risk, or show credit or news stress.' },
 };
 const ORDER = { Exit: 0, Trim: 1, Watch: 2, Hold: 3, Add: 4 };
 
-async function barsFor(id) {
+export async function barsFor(id) {
   if (id.startsWith('MF:')) {
     const m = await E.priceMap(id);
     const D = [...m.keys()], c = [...m.values()];
@@ -40,7 +40,7 @@ async function regime() {
   return { x, s50, s200, d200: x / s200 - 1, vix, vixPct, br, tone, label: up ? 'Risk-on' : down ? 'Risk-off' : 'Mixed', date: N.D[n], live: N.live, news, credit: null };
 }
 
-function judge(set, a, o) {
+export function judge(set, a, o) {
   const why = [];
   let v = 'Hold';
   const set1 = (x, r) => { if (ORDER[x] < ORDER[v]) v = x; why.push(r); }; // the most cautious output wins

@@ -193,7 +193,7 @@ export function reportDoc(R) {
   add({ t: 'appendix' });
   add({ t: 'sec', title: 'Definitions' });
   add({ t: 'defs', items: ROWS.filter((r) => r[4]).map((r) => [r[1], r[4].replace(/ - /g, ` ${M_} `)]) });
-  para('FinZoid by Sumukha · sumukhanayak.github.io/finzoid', { noindent: true, small: true });
+  para('FinZoid by Sumukha', { noindent: true, small: true });
   // number tables, figures and sections in order, then fill the {{tab:x}}, {{fig:x}} and {{sec:x}} references
   const num = {}; let nt = 0, nf = 0, ns = 0, app = false;
   for (const b of B) {

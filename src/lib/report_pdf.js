@@ -42,7 +42,7 @@ export async function renderPDF(doc) {
     y = PH - MT;
     const ps = String(pno);
     page.drawText(ps, { x: PW / 2 - W(ps, F.reg, 10) / 2, y: MB - 34, size: 10, font: F.reg, color: K });
-    const fl = 'FinZoid by Sumukha', fr = 'sumukhanayak.github.io/finzoid';
+    const fl = 'FinZoid by Sumukha', fr = 'Made by Sumukha K Nayak';
     page.drawText(fl, { x: ML, y: MB - 34, size: 8, font: F.it, color: rgb(0.35, 0.35, 0.35) });
     page.drawText(fr, { x: PW - MR - W(fr, F.it, 8), y: MB - 34, size: 8, font: F.it, color: rgb(0.35, 0.35, 0.35) });
     if (pno > 1) {
@@ -193,9 +193,9 @@ export async function renderPDF(doc) {
     const sep = 5;
     const cols = b.cols;
     const all = [...b.rows, ...(b.total ? [b.total] : []), ...(b.after || [])];
-    const textW = (t, s) => { const ws = words(String(t ?? ''), F.reg); return ws.reduce((a, w) => a + wWidth(w, s), 0) + Math.max(0, ws.length - 1) * W(' ', F.reg, s); };
+    const textW = (t, s, f = F.reg) => { const ws = words(String(t ?? ''), f); return ws.reduce((a, w) => a + wWidth(w, s), 0) + Math.max(0, ws.length - 1) * W(' ', F.reg, s); };
     const measure = (s) => {
-      const nat = cols.map((c, j) => Math.max(textW(c.h, s), ...all.map((r) => textW(r[j], s))) + 2 * sep + 1.5); // 1.5 pt slack: line breaking measures words a hair wider
+      const nat = cols.map((c, j) => Math.max(textW(c.h, s), ...all.map((r) => textW(r[j], s, r === b.total ? F.bold : F.reg))) + 2 * sep + 1.5); // 1.5 pt slack: line breaking measures words a hair wider
       return cols.map((c, j) => (c.w ? c.w * TW : nat[j]));
     };
     let ws = measure(sz);
@@ -211,7 +211,7 @@ export async function renderPDF(doc) {
       const h = rowH(r);
       cols.forEach((c, j) => {
         let x = x0 + ws.slice(0, j).reduce((a, v) => a + v, 0);
-        const ls = cellLines(bold ? `**${r[j] ?? ''}**` : r[j], j);
+        const ls = cellLines(bold && r[j] !== '' && r[j] != null ? `**${r[j]}**` : r[j], j);
         ls.forEach((ln, k) => {
           const yy = y - lead * (k + 1) + 0.6;
           if (c.a === 'r') drawLine(ln, x + ws[j] - sep - ln.w, yy, sz, false);

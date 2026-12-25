@@ -209,6 +209,10 @@ def model_scores():
         "ic": r4(float(np.mean(ics))) if ics else None, "ic_pos": int(sum(1 for x in ics if x > 0)), "folds": len(ics),
         "from": str(oos["d"].min().date()),
     })
+    # daily rank history up to the same delayed date, for the Portfolio Lab signal backtest (rank in per cent, 100 = best)
+    hist = scored.loc[:d].iloc[-260:].rank(axis=1, pct=True)
+    dump(OUT / "score_hist.json", {"asof": str(d.date()), "delay": DELAY, "dates": [str(x.date()) for x in hist.index],
+                                   "rows": {t: [None if not np.isfinite(v) else int(round(v * 100)) for v in hist[t].values] for t in hist.columns if hist[t].notna().any()}})
     print(f"  scores as of {d.date()}: top-minus-bottom fifth {spread.mean():.4%} per {H} days, t {spread.mean() / (spread.std(ddof=1) / math.sqrt(len(spread))):.2f}")
 
 

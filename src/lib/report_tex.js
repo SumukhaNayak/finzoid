@@ -37,9 +37,9 @@ export function renderTeX(doc) {
   scaled y ticks=false, yticklabel style={/pgf/number format/fixed, /pgf/number format/1000 sep={,}}}}
 \\pagestyle{fancy}\\fancyhf{}
 \\fancyhead[L]{\\small\\itshape FinZoid by Sumukha \\textperiodcentered{} Portfolio Report}\\fancyhead[R]{\\small\\itshape ${date}}
-\\fancyfoot[L]{\\footnotesize\\itshape\\color{darkgray}FinZoid by Sumukha}\\fancyfoot[C]{\\thepage}\\fancyfoot[R]{\\footnotesize\\itshape\\color{darkgray}sumukhanayak.github.io/finzoid}
+\\fancyfoot[L]{\\footnotesize\\itshape\\color{darkgray}FinZoid by Sumukha}\\fancyfoot[C]{\\thepage}\\fancyfoot[R]{\\footnotesize\\itshape\\color{darkgray}Made by Sumukha K Nayak}
 \\renewcommand{\\headrulewidth}{0.4pt}
-\\fancypagestyle{plain}{\\fancyhf{}\\renewcommand{\\headrulewidth}{0pt}\\fancyfoot[L]{\\footnotesize\\itshape\\color{darkgray}FinZoid by Sumukha}\\fancyfoot[C]{\\thepage}\\fancyfoot[R]{\\footnotesize\\itshape\\color{darkgray}sumukhanayak.github.io/finzoid}}
+\\fancypagestyle{plain}{\\fancyhf{}\\renewcommand{\\headrulewidth}{0pt}\\fancyfoot[L]{\\footnotesize\\itshape\\color{darkgray}FinZoid by Sumukha}\\fancyfoot[C]{\\thepage}\\fancyfoot[R]{\\footnotesize\\itshape\\color{darkgray}Made by Sumukha K Nayak}}
 \\setlength{\\LTpre}{6pt}\\setlength{\\LTpost}{10pt}
 `);
   let app = false;
@@ -64,7 +64,7 @@ export function renderTeX(doc) {
 function table(b) {
   const n = b.cols.length;
   const size = n >= 9 ? '\\scriptsize' : b.small ? '\\footnotesize' : '\\small';
-  const spec = b.cols.map((c) => (c.w ? `>{\\raggedright\\arraybackslash}p{${(c.w * 0.84).toFixed(2)}\\linewidth}` : c.a === 'r' ? 'r' : 'l')).join('');
+  const spec = b.cols.map((c) => (c.w ? `>{\\${c.a === 'r' ? 'raggedleft' : 'raggedright'}\\arraybackslash}p{${(c.w * 0.84).toFixed(2)}\\linewidth}` : c.a === 'r' ? 'r' : 'l')).join('');
   const row = (r, bold) => r.map((c) => (bold ? `\\textbf{${tx(c)}}` : tx(c))).join(' & ') + ' \\\\';
   const head = row(b.cols.map((c) => c.h));
   const groups = new Set(b.groups || []);
@@ -89,10 +89,10 @@ function figure(b) {
   const opts = [`width=0.95\\linewidth`, `height=${h}cm`, `xmin=${C.kind === 'bars' ? 0.4 : 0}`, `xmax=${C.kind === 'bars' ? n + 0.6 : n - 1}`];
   if (C.ylabel) opts.push(`ylabel={${esc(C.ylabel)}}`);
   if (C.xlabel) opts.push(`xlabel={${esc(C.xlabel)}}`);
-  const L = ['\\begin{figure}[htbp]', '\\centering', '\\begin{tikzpicture}'];
+  const L = ['\\begin{figure}[tbp]', '\\centering', '\\begin{tikzpicture}'];
   if (C.kind === 'bars') {
     opts.push('ybar', `bar width=${Math.max(3, Math.min(14, 120 / (n * C.series.length))).toFixed(1)}pt`, `xtick={${C.cats.map((_, i) => i + 1).join(',')}}`, `xticklabels={${C.cats.map((c) => `{${esc(c.length > 14 ? c.slice(0, 13) + '…' : c)}}`).join(',')}}`,
-      n > 6 ? 'x tick label style={rotate=35,anchor=east,font=\\scriptsize}' : '', 'ymin=0', 'enlarge x limits=false');
+      n > 6 ? 'x tick label style={rotate=35,anchor=east,font=\\scriptsize}' : '', 'legend pos=north east', 'ymin=0', 'enlarge x limits=false');
     L.push(`\\begin{axis}[${opts.filter(Boolean).join(', ')}]`);
     for (const s of C.series) L.push(`\\addplot[fill=${COL[s.color] || 'fzgray'}, draw=none] coordinates {${s.y.map((v, i) => `(${i + 1},${num(v)})`).join(' ')}};`, `\\addlegendentry{${esc(s.name)}}`);
   } else {

@@ -15,7 +15,7 @@ import { portLiq } from '../lib/pliq.js';
 export const meta = {
   title: 'Portfolio Lab',
   sub: 'Build your own mix of stocks, indices, gold and mutual funds, then run every FinZoid model on it.',
-  tabs: [['build', 'Build'], ['perf', 'Performance'], ['signals', 'Signals'], ['outlook', 'Outlook'], ['actions', 'Decisions'], ['risk', 'Risk and VaR'], ['liq', 'Liquidity'], ['stress', 'Stress tests'], ['vol', 'Volatility forecast'],
+  tabs: [['build', 'Build'], ['perf', 'Performance'], ['signals', 'Signals'], ['sbt', 'Signal backtest'], ['outlook', 'Outlook'], ['actions', 'Decisions'], ['risk', 'Risk and VaR'], ['liq', 'Liquidity'], ['stress', 'Stress tests'], ['vol', 'Volatility forecast'],
     ['opt', 'Optimise'], ['rebal', 'Rebalance planner'], ['sip', 'SIP backtest'], ['goal', 'Goal planner'], ['intel', 'Holdings check'], ['report', 'Report (PDF)']],
 };
 
@@ -69,7 +69,7 @@ export async function render(root, tab, params = {}) {
     root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, read(P.empty ? 'Your portfolio is empty. Open the <a href="#/plab/build">Build</a> tab and add a few holdings.' : 'These holdings share fewer than 60 trading days of history. Choose a longer window or a fund with more history on the <a href="#/plab/build">Build</a> tab.'))));
     return;
   }
-  const f = { build, perf, signals: (r, P, c) => sigTab(r, P, c, { getLab, setLab, rerender }), outlook: (r, P, c) => outlookTab(r, P, c, { getLab }), actions: (r, P, c) => decisionsTab(r, P, c, { getLab }), risk, liq, stress, vol, opt, rebal, sip, goal, intel, report }[tab] || build;
+  const f = { build, perf, signals: (r, P, c) => sigTab(r, P, c, { getLab, setLab, rerender }), outlook: (r, P, c) => outlookTab(r, P, c, { getLab }), actions: (r, P, c) => decisionsTab(r, P, c, { getLab }), risk, liq, sbt, stress, vol, opt, rebal, sip, goal, intel, report }[tab] || build;
   return f(root, P, c);
 }
 
@@ -506,14 +506,13 @@ async function intel(root, P) {
 async function report(root, P) {
   const L = getLab();
   const status = h('span', { class: 'sub' });
-  const go = async (kind) => {
+  const go = async (kind, simple = false) => {
     status.textContent = 'Running every analysis…';
     try {
       const R = await collect(P, L);
       status.textContent = 'Writing the report…';
-      const { reportDoc } = await import('../lib/report_doc.js');
-      const doc = reportDoc(R);
-      const stamp = R.date;
+      const doc = simple ? (await import('../lib/report_plain.js')).plainDoc(R) : (await import('../lib/report_doc.js')).reportDoc(R);
+      const stamp = simple ? `plain-${R.date}` : R.date;
       if (kind === 'pdf') {
         const { renderPDF } = await import('../lib/report_pdf.js');
         const bytes = await renderPDF(doc);
@@ -526,12 +525,14 @@ async function report(root, P) {
     } catch (e) { console.error(e); status.textContent = 'Could not build the report: ' + (e.message || e); }
   };
   const s = P.st;
-  const pR = panel({ title: 'Portfolio report', sub: 'A typeset PDF of every analysis on this portfolio, ready to download, print or share', span: 12,
+  const pR = panel({ title: 'Portfolio report', sub: 'Two typeset PDFs: the full report with every analysis and method, or a plain-language report for anyone', span: 12,
     actions: [button('Download PDF report', () => go('pdf'), 'sm primary'), button('LaTeX source (.tex)', () => go('tex'), 'sm'),
+      button('Plain-language report (PDF)', () => go('pdf', true), 'sm primary'), button('Plain-language LaTeX (.tex)', () => go('tex', true), 'sm'),
       button('Daily values (CSV)', () => { const g = E.growth(P.r), b = E.growth(P.rb); downloadCSV('finzoid-portfolio.csv', P.A.dates.map((d, i) => ({ date: d, portfolio: g[i].toFixed(4), nifty50: b[i].toFixed(4) }))); }, 'sm'), shareBtn(P)] });
   pR.body.append(h('div', { class: 'wl-bar' }, status), kpis(perfKpis(P)), read(
     `<b>Holdings:</b> ${P.names.map((n, i) => `${n} ${pct(P.w[i])}`).join(', ')}. History ${P.A.dates[0]} to ${P.A.dates[P.A.dates.length - 1]} (${P.r.length} days). Return ${pct(s.cagr)} a year against ${pct(s.bcagr)} for NIFTY 50; volatility ${pct(s.vol)}; Sharpe ${fmt(s.sharpe)}; worst fall ${pct(s.mdd)}.`,
     '<b>What the PDF contains:</b> summary and scorecard; holdings with each one\'s return and risk contribution; performance charts, trailing and calendar returns, monthly returns and the worst drawdowns; every metric (returns, risk, risk-adjusted ratios and figures against NIFTY 50); VaR and expected shortfall by four methods with a backtest; stress tests and market scenarios; volatility forecasts; a one-year outlook; the Algo Trader model view; rule signals; optimised mixes; holdings alerts; the decision list; method notes and definitions.',
+    '<b>Plain-language report:</b> the same results written for someone with no finance training: what you own, how it has done, how bumpy the ride is, what a market fall would do, the range of outcomes for the next year, warning signs, how easy each holding is to sell, and the things worth looking at, in everyday words and without the technical detail.',
     'The PDF is typeset in the browser in the style of a LaTeX article (Latin Modern fonts, numbered sections, booktabs tables). The .tex file is the same report as LaTeX source: open it in Overleaf or any TeX installation to edit and compile it. Change the history window above to report a different period. Nothing is uploaded: the report is built on this device.',
     'Past data, study only, not investment advice.'));
   root.append(h('div', { class: 'grid' }, pR.el));
@@ -577,4 +578,55 @@ async function liq(root, P, c) {
   root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, ctl), h('div', { class: 's12' }, k), pT.el, pS.el, pN.el));
   await draw(cS, [bars(Q.sched.map((x) => `${x.d} day${x.d > 1 ? 's' : ''}`), Q.sched.map((x) => x.sold * 100), 'Sold', c.accent, { hovertemplate: '%{x}: %{y:.1f}%<extra></extra>' })],
     { yaxis: { title: { text: '% of the portfolio' }, range: [0, 105] }, xaxis: { type: 'category' }, showlegend: false });
+}
+
+// ------------------------------------------------------------------ Signal backtest
+async function sbt(root, P, c) {
+  const lab = getLab();
+  const S = { n: 5, ta: 'trend', ...(lab.sbt || {}) };
+  const save = (p) => { setLab({ sbt: { ...S, ...p } }); rerender(); };
+  const maxN = P.A.dates.length - 1;
+  const N = Math.max(1, Math.min(maxN, Math.round(S.n)));
+  const ctl = h('div', { class: 'plab-goal' },
+    numInput({ label: 'Horizon: trading days back from today', value: N, onChange: (v) => save({ n: Math.max(1, Math.min(maxN, Math.round(v))) }) }),
+    seg({ label: 'Quick pick', options: [['3', '3 days'], ['5', '5 days'], ['10', '2 weeks'], ['21', '1 month'], ['63', '3 months'], ['126', '6 months'], ['252', '1 year']].filter(([v]) => +v <= maxN), value: String(N), onChange: (v) => save({ n: +v }) }),
+    seg({ label: 'Technical rules', options: [['trend', 'Trend follower'], ['swing', 'Swing trader']], value: S.ta, onChange: (v) => save({ ta: v }) }),
+    numInput({ label: 'Portfolio value today (Rs)', value: lab.value || 1000000, onChange: (v) => { setLab({ value: Math.max(1000, v) }); rerender(); } }));
+  const { signalBacktest } = await import('../lib/sigbt.js');
+  const B = await signalBacktest(P, lab, N, S.ta);
+  if (!B) { root.append(read('Not enough history for this horizon.')); return; }
+  const H = B.plans.hold, A = B.plans.auto, T2 = B.plans.tech;
+  const best = [H, A, T2].slice().sort((x, y) => y.pnl - x.pnl)[0];
+  const k = kpis([
+    { l: `Portfolio on ${B.dates[0]}`, v: rs(B.start), d: `${B.N} trading day${B.N > 1 ? 's' : ''} ago, same holdings as today` },
+    { l: 'Hold everything', v: (H.pnl >= 0 ? '+' : '') + rs(H.pnl), d: `${spct(H.ret, 2)} · worth ${rs(H.end)} today`, tone: H.pnl >= 0 ? 'pos' : 'neg' },
+    { l: 'Automated trading system', v: (A.pnl >= 0 ? '+' : '') + rs(A.pnl), d: `${spct(A.ret, 2)} · ${A.trades} trades, charges ${rs(A.charges)}`, tone: A.pnl >= 0 ? 'pos' : 'neg' },
+    { l: 'Technical analysis', v: (T2.pnl >= 0 ? '+' : '') + rs(T2.pnl), d: `${spct(T2.ret, 2)} · ${T2.trades} trades, charges ${rs(T2.charges)}`, tone: T2.pnl >= 0 ? 'pos' : 'neg' },
+    { l: 'Best over this horizon', v: best.name.replace(/ \(.*\)/, ''), d: `${rs(best.pnl - H.pnl)} vs holding` },
+  ]);
+  const pC = panel({ title: 'Value of the portfolio under each plan', sub: `${B.dates[0]} to ${B.dates[B.dates.length - 1]} · net of charges`, span: 12 }), cC = chartBox(); pC.body.append(cC);
+  const pT = panel({ title: 'Net profit or loss by holding', sub: 'from the start of the horizon to today, after charges · the last two columns are today\'s readings for the next session', span: 12, flush: true, cls: 'wrapcells' });
+  const nb = (s) => String(s).replace(/ /g, '\u00a0').replace(/-/g, '\u2011');
+  const srs = (x) => nb(`${x >= 0 ? '+' : '−'}${rs(Math.abs(x))}`);
+  const pnlCol = (key, label) => ({ key, label, num: true, fmt: (v, r) => srs(v - r.start), cls: (v, r) => (v - r.start >= 0 ? 'pos' : 'neg') });
+  pT.body.append(table({ columns: [
+    { key: 'name', label: 'Holding' }, { key: 'start', label: 'Value at start', num: true, fmt: (v) => nb(rs(v)) },
+    pnlCol('hold', 'Hold'), pnlCol('auto', 'Automated system'), pnlCol('tech', 'Technical'),
+    { key: 'la', label: 'Automated system now', nosort: true, fmt: (v, r) => (r.last.auto ? `${r.last.auto.v}: ${r.last.auto.why}` : '–') },
+    { key: 'lt', label: 'Technical now', nosort: true, fmt: (v, r) => (r.last.tech ? `${r.last.tech.v}: ${r.last.tech.why}` : '–') },
+  ], rows: B.per, maxHeight: 0, initialSort: ['start', -1] }));
+  const log = [...A.log.map((x) => ({ ...x, plan: 'Automated' })), ...T2.log.map((x) => ({ ...x, plan: 'Technical' }))].sort((a, b) => (a.d < b.d ? 1 : -1));
+  const pL = panel({ title: `Trades (${log.length})`, sub: 'each decision is made after a close and carried out at the next close', span: 12, flush: true, cls: 'wrapcells',
+    actions: [button('Download (CSV)', () => downloadCSV('finzoid-signal-backtest.csv', log.map((x) => ({ date: x.d, plan: x.plan, holding: x.id, action: x.act, value: Math.round(x.value), price: x.px.toFixed(2), reason: x.why }))), 'sm')] });
+  pL.body.append(log.length ? table({ columns: [{ key: 'd', label: 'Date', fmt: (v) => nb(v) }, { key: 'plan', label: 'Plan' }, { key: 'name', label: 'Holding' }, { key: 'act', label: 'Action', cls: (v) => (v === 'Buy' ? 'pos' : 'neg') },
+    { key: 'value', label: 'Value', num: true, fmt: (v) => nb(rs(v)) }, { key: 'px', label: 'Price', num: true, fmt: (v) => fmt(v, 2) }, { key: 'why', label: 'Why', nosort: true }], rows: log, maxHeight: 420 }) : read('No trades: both plans kept every holding as it was.'));
+  const cov = B.per.filter((r) => r.hasModel).reduce((a, r) => a + r.start, 0) / B.start;
+  const pN = panel({ title: 'How the two plans decide', span: 12 });
+  pN.body.append(read(
+    '<b>Automated trading system.</b> The FinZoid Algo Trader\'s machine-learning rank of each NIFTY 100 stock, plus news sentiment (the stock\'s own headlines over five days, and the market\'s news tone), the stock\'s trend, a volatility check (holding halved when its price swings are 1.5 times normal), the market regime (holding halved while NIFTY 50 is below its 200-day average) and a stop-loss 3 ATRs below the entry price. A strong combined reading keeps or buys back the full holding; a weak one sells it to cash. ' + `The model rank covers ${pct(cov, 0)} of this portfolio${cov < 1 ? '; other holdings are judged on the remaining parts' : ''}. Ranks are published ${5} trading days late, so the newest days reuse the latest published rank (${B.modelAsof || '–'}). News sentiment is available from ${B.newsFrom || '–'}; earlier days use the other parts only.`,
+    `<b>Technical analysis.</b> The ${S.ta === 'trend' ? 'trend follower' : 'swing trader'} rules of the Signals tab, applied day by day on prices only: ${S.ta === 'trend' ? 'sell on a downtrend (below the 50- and 200-day averages), a close below the chandelier stop, or a fall past the stop-loss from your buy price; reduce when a holding is above the weight cap; buy back in an uptrend with RSI below 70' : 'buy pull-backs inside uptrends (RSI below 35 above the 200-day average); reduce when RSI is above 70 or the price is above the upper Bollinger band'}.`,
+    'Both start from today\'s holdings as they stood at the start of the horizon (the same number of shares), so "Hold" is what those shares really did. Decisions use data up to each close and are carried out at the next close. Charges are 0.17% of each trade (STT, stamp duty, exchange fees, GST and slippage); mutual fund switches are free here, and cash earns 6.5% a year. Short horizons hold very few decisions, so the result says little about which plan is better; it shows what following them would have done. Not investment advice.'));
+  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, ctl), h('div', { class: 's12' }, k), pC.el, pT.el, pL.el, pN.el));
+  await draw(cC, [line(B.dates, H.eq, 'Hold everything', c.muted), line(B.dates, A.eq, 'Automated trading system', c.accent), line(B.dates, T2.eq, 'Technical analysis', c.c[0])],
+    { yaxis: { title: { text: 'Rs' }, tickformat: ',.0f' }, xaxis: { type: B.N <= 30 ? 'category' : 'date' }, hovermode: 'x unified', legend: { orientation: 'h', y: -0.2 } });
 }
