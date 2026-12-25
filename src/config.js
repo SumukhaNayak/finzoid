@@ -5,7 +5,7 @@ export const REMOTE_SITE = 'https://sumukhanayak.github.io/finzoid';
 
 // Visitor counter (GoatCounter, free, no cookies). Put your GoatCounter code here, e.g. 'finzoid'
 // for https://finzoid.goatcounter.com. Leave '' to count nothing.
-export const COUNTER_CODE = '';
+export const COUNTER_CODE = 'finzoid';
 
 // Optional sign-in to sync the watchlist and portfolio across devices (Supabase, free tier).
 // Paste the Project URL and the anon public key from Supabase → Project Settings → API. Leave '' to keep
