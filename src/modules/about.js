@@ -45,6 +45,7 @@ export async function render(root, tab, params = {}) {
 }
 
 const CHANGES = [
+  ['25 Dec 2026', 'Loans and EMI calculator (Investments): EMI, total interest, the effect of extra payments and of a repo-linked rate change, and a downloadable schedule. Portfolio Lab SIP backtest takes a yearly step-up.'],
   ['25 Dec 2026', 'Portfolio Lab rebalance planner: the exact shares to buy or sell, with charges, to move fresh money, your My FinZoid portfolio or your paper account to your target weights.'],
   ['25 Dec 2026', 'Portfolio Lab accepts 46 US stocks and ETFs, priced in rupees with the daily USD/INR rate, to test global diversification. Paper-trading holdings in both markets can be sent to Portfolio Lab.'],
   ['25 Dec 2026', 'Market Today shows a US overnight panel: S&P 500, Nasdaq, Dow, small caps, gold and bonds, plus the biggest moves among 40 US large caps.'],

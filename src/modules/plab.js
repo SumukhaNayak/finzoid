@@ -379,16 +379,18 @@ function xirr(flows) {
   return (lo + hi) / 2;
 }
 async function sip(root, P, c) {
-  const s0 = { amt: 5000, ...(getLab().sip || {}) };
-  const ctl = h('div', { class: 'plab-goal' }, numInput({ label: 'Every month', value: s0.amt, suffix: 'Rs', onChange: (v) => { setLab({ sip: { amt: Math.max(100, v) } }); rerender(); } }));
+  const s0 = { amt: 5000, up: 0, ...(getLab().sip || {}) };
+  const saveS = (patch) => { setLab({ sip: { ...s0, ...patch } }); rerender(); };
+  const ctl = h('div', { class: 'plab-goal' }, numInput({ label: 'Every month', value: s0.amt, suffix: 'Rs', onChange: (v) => saveS({ amt: Math.max(100, v) }) }),
+    numInput({ label: 'Raise it each year by (step-up)', value: +(s0.up * 100).toFixed(1), step: 1, suffix: '%', onChange: (v) => saveS({ up: Math.min(50, Math.max(0, v)) / 100 }) }));
   const D = P.A.dates, gp = E.growth(P.r), gb = E.growth(P.rb);
   // invest on the first trading day of each month, at that day's close
   const run = (g) => {
     let units = 0, inv = 0; const flows = [], val = [], invS = [];
-    let lastM = '';
+    let lastM = '', k = 0;
     D.forEach((d, i) => {
       const m = d.slice(0, 7);
-      if (m !== lastM) { units += s0.amt / g[i]; inv += s0.amt; flows.push([d, -s0.amt]); lastM = m; }
+      if (m !== lastM) { const a = s0.amt * (1 + s0.up) ** Math.floor(k / 12); k++; units += a / g[i]; inv += a; flows.push([d, -a]); lastM = m; }
       val.push(units * g[i]); invS.push(inv);
     });
     flows.push([D[D.length - 1], units * g[g.length - 1]]);
@@ -403,7 +405,7 @@ async function sip(root, P, c) {
     { l: 'Same SIP in NIFTY 50', v: rs(B.final), d: `XIRR ${B.xirr == null ? '–' : pct(B.xirr)}`, tone: A.final >= B.final ? 'pos' : 'neg' },
     { l: 'All the money on day one', v: rs(lump), d: `lump sum of ${rs(A.invested)} in this mix` },
   ]);
-  const p1 = panel({ title: 'Value of the SIP vs money put in', sub: `${D[0]} to ${D[D.length - 1]} · first trading day of each month`, span: 12 }), c1 = chartBox('tall'); p1.body.append(c1);
+  const p1 = panel({ title: 'Value of the SIP vs money put in', sub: `${D[0]} to ${D[D.length - 1]} · first trading day of each month${s0.up ? ` · amount raised ${pct(s0.up, 0)} every 12 instalments` : ''}`, span: 12 }), c1 = chartBox('tall'); p1.body.append(c1);
   root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, ctl), h('div', { class: 's12' }, k), p1.el, h('div', { class: 's12' }, read(
     'Each month the amount buys the portfolio at the closing value of the first trading day, with today\'s weights held throughout (the mix is rebalanced daily, as in the other tabs). XIRR is the yearly return that accounts for each instalment being invested for a different length of time, the measure fund houses report for SIPs. Taxes, exit loads and stamp duty on fund purchases are ignored. Change the window above to test other start dates.',
     'A lump sum beats a SIP when markets mostly rise after the start; a SIP does better when they fall first. Neither is better in general.'))));

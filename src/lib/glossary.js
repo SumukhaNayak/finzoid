@@ -1,5 +1,6 @@
 // Plain-English definitions of the terms used across FinZoid. [term, area, definition]
 export const GLOSSARY = [
+  ['EMI (equated monthly instalment)', 'Loans', 'The fixed monthly payment that repays a loan with interest over its tenure. Early EMIs are mostly interest; later ones mostly principal. Prepaying principal early saves the most interest.'],
   ['Value at Risk (VaR)', 'Market risk', 'The loss that should not be exceeded on a given share of days. A 1-day 99% VaR of 2% means that on 99 days out of 100 the loss is below 2%.'],
   ['Expected Shortfall (ES)', 'Market risk', 'The average loss on the days that are worse than VaR. It looks inside the tail, which VaR ignores. Basel market-risk rules now use 97.5% ES.'],
   ['Historical simulation', 'Market risk', 'VaR taken straight from the worst past daily returns, with no assumed distribution.'],

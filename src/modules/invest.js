@@ -5,15 +5,16 @@ import { draw, colors, line, bars, vline, hline, withAlpha } from '../lib/chart.
 import { load } from '../lib/data.js';
 import * as M from '../lib/math.js';
 import { fmt, pct, spct, int, rs } from '../lib/format.js';
+import { getMe, setMe } from '../lib/store.js';
 
 export const meta = {
   title: 'Investments',
   sub: 'Build portfolios, price bonds, read the market regime and match investors to assets, on 2015–2026 Indian market data.',
-  tabs: [['optimizer', 'Portfolio optimizer'], ['bonds', 'Bond lab'], ['regime', 'Market regime'], ['planner', 'Investor planner']],
+  tabs: [['optimizer', 'Portfolio optimizer'], ['bonds', 'Bond lab'], ['regime', 'Market regime'], ['planner', 'Investor planner'], ['loans', 'Loans and EMI']],
 };
 
 export async function render(root, tab) {
-  return { optimizer, bonds, regime, planner }[tab](root);
+  return ({ optimizer, bonds, regime, planner, loans }[tab] || optimizer)(root);
 }
 
 const SHORT = (n) => n.replace('NIFTY ', '').replace(' (GOLDBEES)', '').replace(' (INR)', '').replace('GS 10YR', 'G-SEC 10Y');
@@ -530,4 +531,75 @@ async function planner(root) {
     ));
   }
   upd();
+}
+
+// ------------------------------------------------------------------ Loans and EMI
+const emiOf = (P, r, n) => (n <= 0 ? P : r === 0 ? P / n : (P * r * (1 + r) ** n) / ((1 + r) ** n - 1));
+// Month-by-month schedule with optional extra payments and one rate change.
+function amort(P, rate, n, o = {}) {
+  let r = rate / 12, E = emiOf(P, r, n), b = P, m = 0, ti = 0, tp = 0;
+  const bal = [P], yr = [], rows = [];
+  while (b > 0.5 && m < 720) {
+    m++;
+    if (o.newRate != null && m === o.at) {
+      r = o.newRate / 12;
+      if (o.keep === 'emi') E = emiOf(b, r, n - m + 1);
+      else if (b * r >= E) E = emiOf(b, r, Math.max(1, n - m + 1)); // a rise so large the old EMI no longer covers interest
+    }
+    const it = b * r, pr = Math.min(b, E - it);
+    b -= pr;
+    let ex = 0;
+    if (o.pre && b > 0) { const x = Math.min(b, o.pre); ex += x; b -= x; }
+    if (o.lumpAmt && m === o.lumpAt && b > 0) { const x = Math.min(b, o.lumpAmt); ex += x; b -= x; }
+    ti += it; tp += it + pr + ex;
+    const y = Math.ceil(m / 12) - 1; yr[y] = yr[y] || { p: 0, i: 0 }; yr[y].p += pr + ex; yr[y].i += it;
+    bal.push(Math.max(0, b)); rows.push({ month: m, emi: +(it + pr).toFixed(2), interest: +it.toFixed(2), principal: +pr.toFixed(2), extra: +ex.toFixed(2), balance: +Math.max(0, b).toFixed(2) });
+  }
+  return { E0: emiOf(P, rate / 12, n), E, months: m, interest: ti, paid: tp, bal, yr, rows };
+}
+
+async function loans(root) {
+  const c = colors();
+  const L = { P: 5000000, rate: 8.5, yrs: 20, pre: 0, lumpAmt: 0, lumpAt: 12, dr: 0, keep: 'tenure', ...(getMe().loan || {}) };
+  const out = h('div', { class: 'grid' });
+  const save = (patch) => { Object.assign(L, patch); setMe({ loan: { ...L } }); paint(); };
+  const ctl = h('div', { class: 'plab-goal' },
+    numInput({ label: 'Loan amount', value: L.P, suffix: 'Rs', onChange: (v) => save({ P: Math.max(10000, v) }) }),
+    numInput({ label: 'Interest rate', value: L.rate, suffix: '% a year', onChange: (v) => save({ rate: Math.min(30, Math.max(0, v)) }) }),
+    numInput({ label: 'Tenure', value: L.yrs, step: 1, suffix: 'years', onChange: (v) => save({ yrs: Math.min(40, Math.max(1, Math.round(v))) }) }),
+    numInput({ label: 'Extra payment every month', value: L.pre, suffix: 'Rs', onChange: (v) => save({ pre: Math.max(0, v) }) }),
+    numInput({ label: 'One-time prepayment', value: L.lumpAmt, suffix: 'Rs', onChange: (v) => save({ lumpAmt: Math.max(0, v) }) }),
+    numInput({ label: 'Paid in month number', value: L.lumpAt, step: 1, onChange: (v) => save({ lumpAt: Math.max(1, Math.round(v)) }) }),
+    numInput({ label: 'Rate change from next month', value: L.dr, step: 0.25, suffix: '% points', onChange: (v) => save({ dr: Math.max(-10, Math.min(10, v)) }) }),
+    seg({ label: 'If the rate changes', options: [['tenure', 'Keep EMI, change tenure'], ['emi', 'Keep tenure, change EMI']], value: L.keep, onChange: (v) => save({ keep: v }) }));
+  root.append(h('div', { class: 'stack' }, ctl, out));
+  function paint() {
+    out.innerHTML = '';
+    const n = L.yrs * 12, r = L.rate / 100;
+    const base = amort(L.P, r, n);
+    const S = amort(L.P, r, n, { pre: L.pre, lumpAmt: L.lumpAmt, lumpAt: L.lumpAt, newRate: L.dr ? r + L.dr / 100 : null, at: 2, keep: L.keep });
+    const changed = !!(L.pre || L.lumpAmt || L.dr);
+    const ym = (m) => `${Math.floor(m / 12)} y ${m % 12} m`;
+    const k = kpis([
+      { l: 'EMI', v: rs(base.E0), d: `${n} months at ${L.rate}% a year` },
+      { l: 'Total interest', v: rs(base.interest), d: `${pct(base.interest / L.P, 0)} of the amount borrowed` },
+      { l: 'Total paid', v: rs(base.paid), d: 'principal plus interest' },
+      ...(changed ? [
+        { l: 'Loan ends after', v: ym(S.months), d: S.months < base.months ? `${base.months - S.months} months sooner` : S.months > base.months ? `${S.months - base.months} months later` : 'same tenure' },
+        { l: 'Interest saved', v: rs(base.interest - S.interest), d: L.dr && L.keep === 'emi' ? `new EMI ${rs(S.E)}` : `${rs(S.interest)} interest in all`, tone: base.interest >= S.interest ? 'pos' : 'neg' },
+      ] : [{ l: 'Interest in the first year', v: rs(base.yr[0].i), d: `${pct(base.yr[0].i / (base.yr[0].i + base.yr[0].p), 0)} of the first year's payments` }]),
+    ]);
+    const p1 = panel({ title: 'Amount still owed', span: 6 }), c1 = chartBox(); p1.body.append(c1);
+    const p2 = panel({ title: changed ? 'Each year: principal and interest, with your changes' : 'Each year: principal and interest', span: 6, actions: [button('Schedule (CSV)', () => downloadCSV('finzoid-loan-schedule.csv', S.rows), 'sm')] }), c2 = chartBox(); p2.body.append(c2);
+    out.append(h('div', { class: 's12' }, k), p1.el, p2.el, h('div', { class: 's12' }, read(
+      'EMI = P × r × (1 + r)<sup>n</sup> ÷ ((1 + r)<sup>n</sup> − 1), where P is the amount borrowed, r the monthly rate (the yearly rate divided by 12) and n the number of months. Each month the interest is charged on the amount still owed, and the rest of the EMI repays principal, so early EMIs are mostly interest.',
+      'Most floating-rate home loans in India are linked to an external benchmark such as the RBI repo rate, so a repo cut or rise reaches the loan rate at the next reset. Lenders usually keep the EMI and change the tenure unless you ask otherwise. RBI rules do not allow prepayment charges on floating-rate loans taken by individuals for non-business use. Processing fees, insurance and tax benefits are not included.')));
+    const xs = (a) => a.map((_, i) => +(i / 12).toFixed(3));
+    draw(c1, [line(xs(base.bal), base.bal, 'As planned', c.muted, { line: { width: 1.6, dash: 'dot', color: c.muted } }), ...(changed ? [line(xs(S.bal), S.bal, 'With your changes', c.accent)] : [])],
+      { xaxis: { title: { text: 'Years from now' } }, yaxis: { title: { text: 'Rs' } }, hovermode: 'x unified', legend: { orientation: 'h', y: -0.2 } });
+    const Y = (changed ? S : base).yr, yl = Y.map((_, i) => i + 1);
+    draw(c2, [bars(yl, Y.map((v) => v.p), 'Principal', c.c[0]), bars(yl, Y.map((v) => v.i), 'Interest', c.neg)],
+      { barmode: 'stack', xaxis: { title: { text: 'Year' } }, yaxis: { title: { text: 'Rs' } }, legend: { orientation: 'h', y: -0.2 } });
+  }
+  paint();
 }
