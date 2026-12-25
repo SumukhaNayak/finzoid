@@ -28,7 +28,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          cache: pip
       - name: Algo Trader state from the last full run (for marking its books; optional)
         uses: actions/cache/restore@v4
         continue-on-error: true
