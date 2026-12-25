@@ -100,4 +100,10 @@ export const GLOSSARY = [
   ['Component VaR', 'Market risk', 'The part of a portfolio\'s VaR that comes from one holding. The parts add up to the total.'],
   ['Block bootstrap', 'Statistics', 'Simulating the future by drawing whole blocks of past returns (say 21 days) at random, which keeps their realistic mix of good and bad periods.'],
   ['Paper trading', 'Trading', 'Practice trading with virtual money at real prices. Nothing is bought or sold.'],
+['Downside beta', 'Risk management', 'Beta measured only on days the market is below its average day (Bawa and Lindenberg 1977). A portfolio with downside beta above its upside beta falls harder than it rises. Ang, Chen and Xing (2006) found that stocks with high downside beta earn higher average returns, as payment for that risk.'],
+  ['Tail beta', 'Risk management', 'The average return of a holding on the market\'s worst days (FinZoid uses the worst 5%) divided by the market\'s average on those days: how much of a sharp fall it shares.'],
+  ['Vanna', 'Derivatives', 'Change in an option\'s delta when implied volatility rises one point; equally, change in vega when the underlying moves. It matters for hedging skew and for risk reversals.'],
+  ['Volga (vomma)', 'Derivatives', 'Change in vega when implied volatility rises one point: how convex an option\'s value is in volatility. Out-of-the-money options have the most; at-the-money options have almost none.'],
+  ['Charm', 'Derivatives', 'Change in delta as one day passes with nothing else moving. Desks watch it before weekends and expiry, when delta hedges drift without any price move.'],
+  ['FinZoid score', 'Portfolio analysis', 'Portfolio Lab\'s rating out of 10, long term and short term. Each part turns one measure into points on a straight line between a poor and a strong level, and the weights add to 10. The parts and scales are shown on the Score tab.'],
 ];

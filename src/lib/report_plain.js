@@ -63,6 +63,7 @@ export function plainDoc(R) {
     `**The year ahead.** Out of 5,000 possible paths for the next twelve months, the middle outcome is ${sp(O.at[O.at.length - 1].p50)}. There is a ${pc(O.pLoss, 0)} chance of ending the year with a loss, and a ${pc(O.pRf, 0)} chance of beating a 6.5% fixed deposit.`,
     `**What the checks flag.** ${exits.length ? `${exits.length} holding${exits.length > 1 ? 's show' : ' shows'} a sell signal (${exits.map((x) => x.name).join(', ')})` : 'No holding shows a sell signal'}${watch.length ? `, and ${watch.length} ${watch.length > 1 ? 'are' : 'is'} worth watching` : ''}. See Section {{sec:todo}}.`,
   ];
+  if (R.score) s1.unshift(`**FinZoid score: ${R.score.long.score.toFixed(1)} out of 10 for the long term (${R.score.bands.long.toLowerCase()}) and ${R.score.short.score.toFixed(1)} out of 10 for the short term (${R.score.bands.short.toLowerCase()}).** See Section {{sec:score}}.`);
   if (Q) s1.push(`**Selling.** ${pc(Q.sched[0].sold, 0)} of the portfolio could be sold within one day without pushing prices down.`);
   add({ t: 'sec', title: 'In short' });
   add({ t: 'list', items: s1 });
@@ -71,7 +72,7 @@ export function plainDoc(R) {
   // Your money today
   add({ t: 'sec', title: 'What you own' });
   para(`Table {{tab:own}} shows each holding at the closing prices of ${longDate(R.date)}. "Share" is the part of your money in that holding. "Last year" is how much its price rose or fell over the past twelve months. The last column is what the checks in Section {{sec:todo}} say about it today.`, { noindent: true });
-  add({ t: 'table', label: 'own', caption: 'Your holdings', small: true, cols: [{ h: 'Holding', w: 0.21 }, { h: 'Value', a: 'r' }, { h: 'Share', a: 'r' }, ...(paidAll != null ? [{ h: 'Paid', a: 'r' }, { h: 'Gain or loss', a: 'r', w: 0.15 }] : []), { h: 'Last year', a: 'r' }, { h: 'Checks say' }],
+  add({ t: 'table', label: 'own', caption: 'Your holdings', small: true, cols: [{ h: 'Holding', tw: 0.21 }, { h: 'Value', a: 'r' }, { h: 'Share', a: 'r' }, ...(paidAll != null ? [{ h: 'Paid', a: 'r' }, { h: 'Gain or loss', a: 'r', tw: 0.15 }] : []), { h: 'Last year', a: 'r' }, { h: 'Checks say' }],
     rows: hold.slice().sort((a, b) => b.value - a.value).map((x) => [cut(x.name, 30), rs(x.value), pc(x.w), ...(paidAll != null ? [rs(x.paid), `${srs(x.gain)} (${sp(x.pnl, 0)})`] : []), sp(x.y1, 0), x.v ? `**${VERDICT[x.v]}**` : '–']),
     total: ['Total', rs(V), '100%', ...(paidAll != null ? [rs(paidAll), `${srs(V - paidAll)} (${sp(V / paidAll - 1, 0)})`] : []), sp(M.t1y, 0), ''] });
   const sec = R.sec.slice(0, 4);
@@ -107,13 +108,24 @@ export function plainDoc(R) {
   add({ t: 'table', label: 'crash', caption: 'Past crashes replayed on your holdings', cols: [{ h: 'Event' }, { h: 'When' }, { h: 'Your mix', a: 'r' }, { h: 'NIFTY 50', a: 'r' }, { h: 'In money', a: 'r' }],
     rows: R.stress.map((s) => [s.n, s.a.slice(0, 7) === s.b.slice(0, 7) ? s.a.slice(0, 7) : `${s.a.slice(0, 7)} to ${s.b.slice(0, 7)}`, sp(s.port), sp(s.nifty), srs(s.port * V)]) });
 
+  if (R.down) {
+    const Dn = R.down, p = Dn.p;
+    add({ t: 'sub', title: 'How it behaves on bad days' });
+    para(`On days the share market fell, your mix fell about ${pc(p.capD, 0)} as much as the NIFTY 50; on days it rose, your mix rose about ${pc(p.capU, 0)} as much. ${p.capD != null && p.capU != null ? (p.capD < p.capU - 0.05 ? 'It gives up less on bad days than it gains on good days, which is what you want.' : p.capD > p.capU + 0.05 ? 'It loses more on bad days than it gains on good days, which is a weakness.' : 'It falls and rises by similar amounts.') : ''} When the market is falling, a 1% fall in the NIFTY 50 has gone with about a ${nm(p.bD, 2)}% fall in your mix${p.bU != null ? `, against ${nm(p.bU, 2)}% on rising days` : ''}.`, { noindent: true });
+    para(`On the market's worst 5% of days, your mix took about ${pc(p.tailBeta, 0)} of the market's fall. ${Dn.crashN ? `On the ${Dn.crashN} days the NIFTY 50 fell 2% or more, it fell ${pc(-Dn.crashB, 1)} on average and your mix ${pc(-Dn.crashP, 1)}.` : ''} Its worst month was ${pc(Dn.w21)} (NIFTY 50: ${pc(Dn.w21B)}), its worst three months ${pc(Dn.w63)} (NIFTY 50: ${pc(Dn.w63B)}), and it spent ${pc(Dn.under, 0)} of days below an earlier high.`);
+    const hard = Dn.per.filter((x) => x.bD != null).sort((a, b) => b.bD - a.bD).slice(0, Math.min(6, Dn.per.length));
+    add({ t: 'table', label: 'hard', caption: 'Holdings that fall hardest when the market falls', small: true, cols: [{ h: 'Holding' }, { h: 'Share of the money', a: 'r', w: 0.12 }, { h: 'Falls when the market falls 1%', a: 'r', w: 0.15 }, { h: 'Rises when the market rises 1%', a: 'r', w: 0.15 }, { h: 'Share of the falls', a: 'r', w: 0.12 }],
+      rows: hard.map((x) => [cut(clean(x.name), 34), pc(x.w, 0), `${nm(x.bD, 2)}%`, `${nm(x.bU, 2)}%`, pc(x.shareD, 0)]) });
+    para('"Share of the falls" is how much of your portfolio\'s drop on a bad market day comes from that holding. When it is much bigger than its share of the money, that holding is where the falls come from.', { small: true });
+  }
+
   // Year ahead
   add({ t: 'sec', title: 'The year ahead' });
   const end = O.at[O.at.length - 1];
   const calm = O.volNow < O.volLR * 0.9 ? 'calmer than usual' : O.volNow > O.volLR * 1.1 ? 'stormier than usual' : 'about as calm as usual';
   para(`Nobody knows what the market will do. What can be said is how wide the range of outcomes is. Figure {{fig:fan}} shows 5,000 possible paths for Rs 100 in this mix over the next twelve months: the dark band holds the middle half of the paths, the light band nine in ten. Right now the portfolio's price swings are ${calm} (${pc(O.volNow, 0)} a year against a usual ${pc(O.volLR, 0)}).`, { noindent: true });
   add({ t: 'fig', label: 'fan', caption: 'Possible value of Rs 100 over the next year', chart: { kind: 'line', x: Array.from({ length: O.months + 1 }, (_, i) => i), xlabel: 'Months from now', ylabel: 'Rs', bands: [[O.band[0], O.band[4], 0.88], [O.band[1], O.band[3], 0.76]].map(([a, b, s]) => [a.map((v) => v * 100), b.map((v) => v * 100), s]), series: [{ name: 'Middle', y: O.band[2].map((v) => v * 100), color: 'blue', width: 1.1 }] } });
-  add({ t: 'table', label: 'ahead', caption: `What your ${rs(V)} could be worth`, small: true, cols: [{ h: 'After' }, { h: 'Bad case (1 in 20)', a: 'r' }, { h: 'Likely range', a: 'r', w: 0.2 }, { h: 'Middle', a: 'r' }, { h: 'Good case (1 in 20)', a: 'r' }, { h: 'Chance of a loss', a: 'r' }],
+  add({ t: 'table', label: 'ahead', caption: `What your ${rs(V)} could be worth`, small: true, cols: [{ h: 'After' }, { h: 'Bad case (1 in 20)', a: 'r' }, { h: 'Likely range', a: 'r', tw: 0.2 }, { h: 'Middle', a: 'r' }, { h: 'Good case (1 in 20)', a: 'r' }, { h: 'Chance of a loss', a: 'r' }],
     rows: O.at.map((x) => [`${x.m} month${x.m > 1 ? 's' : ''}`, rs(V * (1 + x.p5)), `${rs(V * (1 + x.p25))} to ${rs(V * (1 + x.p75))}`, rs(V * (1 + x.p50)), rs(V * (1 + x.p95)), pc(x.loss, 0)]) });
   para(`After one year: ${pc(O.pLoss, 0)} chance of a loss, ${pc(O.pDown10, 0)} chance of losing 10% or more, ${pc(O.pDown20, 0)} chance of losing 20% or more, and ${pc(O.pRf, 0)} chance of beating a 6.5% fixed deposit. The middle path assumes the mix grows by ${pc(O.drift, 0)} a year, less than its past ${pc(O.pastDrift, 0)}, because good past years rarely repeat exactly.`);
 
@@ -178,6 +190,22 @@ export function plainDoc(R) {
   };
   const label = { 'Risk-adjusted return': 'Return for the risk taken', 'Algo model view': 'Model view', 'Rule signals': 'Checks' };
   add({ t: 'table', label: 'card', caption: 'Report card', cols: [{ h: 'Area' }, { h: 'Grade' }, { h: 'Why', w: 0.6 }], rows: R.card.map((c) => [label[c[0]] || c[0], `**${c[1]}**`, plainCard[c[0]] || '']) });
+
+  // Score out of 10
+  if (R.score) {
+    const S = R.score, f1 = (v) => (v == null ? '–' : v.toFixed(1));
+    const PN = { 'Growth against the NIFTY 50': 'Growth against the market', 'Sharpe ratio': 'Return for the ups and downs taken', 'Sortino ratio': 'Return for the falls taken', 'Worst fall from a high': 'Worst fall', 'Downside beta': 'How hard it falls when the market falls', 'Down-market capture': 'Share of market falls it takes', 'Effective number of holdings': 'How spread out the money is', 'Diversification ratio': 'How much mixing cuts the swings', 'Largest share of the risk': 'Biggest single source of swings', '1-year windows with a loss': 'Past years that ended in a loss', 'Chance the true Sharpe is above 0': 'How sure we are the good results are not luck', 'Liquidity score (money-weighted)': 'How easily the holdings trade',
+      'Stock-ranking model, money-weighted rank': 'Our stock-ranking model', 'Money with no sell signal': 'Money with no sell signal', 'Last 3 months against the NIFTY 50': 'Last 3 months against the market', 'Chance of a loss over the next year': 'Chance of a loss in the next year', 'Volatility now against its 1-year level': 'How stormy it is now', 'Large losses against the risk model': 'Bad days compared with what is normal', 'Distance below the last high': 'Distance below its last high', 'Money without negative news': 'Money without bad news', 'Market news tone (5 days)': 'Mood of market news', 'Market conditions': 'State of the market', 'Money without a credit warning': 'Money without debt worries', 'Days to sell the largest holding': 'Days needed to sell' };
+    add({ t: 'sec', title: 'Your FinZoid score', label: 'score' });
+    para(`We put the results of all our checks together into two scores out of 10. The **long-term score** looks at how good the mix has been over the years: growth, return for the risk taken, falls, how spread out it is and how easily it trades. The **short-term score** looks at the next few weeks and months: our stock-ranking model, the sell signals, recent performance, how stormy the market is, news and debt warnings. Each line earns between zero and its full points.`, { noindent: true });
+    add({ t: 'table', label: 'score0', caption: 'Your FinZoid score', cols: [{ h: 'Score' }, { h: 'Out of 10', a: 'r' }, { h: 'Verdict' }], rows: [['Long term', `**${f1(S.long.score)}**`, S.bands.long], ['Short term', `**${f1(S.short.score)}**`, S.bands.short], ['Overall (60% long term, 40% short term)', `**${f1(S.overall)}**`, S.bands.overall]] });
+    for (const [key, cap, lab] of [['long', 'Long-term score in detail', 'scl'], ['short', 'Short-term score in detail', 'scs']]) {
+      const T = S[key];
+      add({ t: 'table', label: lab, caption: `${cap}: ${f1(T.score)} out of 10`, small: true, cols: [{ h: 'What we looked at', w: 0.4 }, { h: 'Your portfolio', w: 0.3 }, { h: 'Points', a: 'r' }],
+        rows: T.parts.filter((x) => x.pts != null).map((x) => [PN[x.name] || x.name, x.val.replace(/(^|[\s(])-(?=\d)/g, `$1${M_}`), `${f1(x.pts)} of ${f1(x.max)}`]), total: ['Total', '', `${f1(T.score)} of 10`] });
+    }
+    para(`**Where it does well:** ${S.strong.long.concat(S.strong.short).map((x) => (PN[x.name] || x.name).toLowerCase()).join('; ')}. **Where it is weakest:** ${S.weak.long.concat(S.weak.short).map((x) => (PN[x.name] || x.name).toLowerCase()).join('; ')}. For comparison, simply owning the NIFTY 50 index since 2015 scores 4.1 for the long term (5.2 through an ETF that also pays dividends). 8 or more is excellent, 6.5 to 8 good, 5 to 6.5 fair, 3.5 to 5 weak and below 3.5 poor. The score sums up the past and today's readings; it is not a promise about the future.`);
+  }
 
   // Notes
   add({ t: 'sec', title: 'Please note' });

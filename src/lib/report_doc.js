@@ -33,7 +33,7 @@ export function reportDoc(R) {
   const n1 = R.dec.filter((d) => d.pri === 1).length, n2 = R.dec.filter((d) => d.pri === 2).length;
 
   add({ t: 'title', brand: 'FinZoid by Sumukha', title: 'Portfolio Report', author: 'Portfolio Lab · Made by Sumukha K Nayak', date: `Data to ${longDate(R.date)}` });
-  add({ t: 'abstract', text: `This report analyses a portfolio of ${n} holding${n > 1 ? 's' : ''} over ${R.days.toLocaleString('en-IN')} trading days, from ${longDate(R.start)} to ${longDate(R.date)} (history window: ${winName}${R.days < { '1y': 240, '3y': 740, '5y': 1240 }[R.window] ? '; it starts later because one holding has a shorter price history, and only days on which every holding has a price are used' : ''}). The portfolio grew at ${pc(M.cagr)} a year against ${pc(M.bcagr)} for the NIFTY 50, with volatility of ${pc(M.vol)} (NIFTY 50: ${pc(M.bvol)}), a Sharpe ratio of ${nm(M.sharpe)} (NIFTY 50: ${nm(M.bsharpe)}) and a worst fall of ${pc(M.mdd)}. ${top.name} carries the largest share of risk (${pc(top.risk, 0)} on ${pc(top.w, 0)} of the money). The rule checks in Section {{sec:dec}} raise ${n1} item${n1 === 1 ? '' : 's'} to act on and ${n2} to review. All results come from past prices and stated rules; they are not investment advice.` });
+  add({ t: 'abstract', text: `This report analyses a portfolio of ${n} holding${n > 1 ? 's' : ''} over ${R.days.toLocaleString('en-IN')} trading days, from ${longDate(R.start)} to ${longDate(R.date)} (history window: ${winName}${R.days < { '1y': 240, '3y': 740, '5y': 1240 }[R.window] ? '; it starts later because one holding has a shorter price history, and only days on which every holding has a price are used' : ''}). The portfolio grew at ${pc(M.cagr)} a year against ${pc(M.bcagr)} for the NIFTY 50, with volatility of ${pc(M.vol)} (NIFTY 50: ${pc(M.bvol)}), a Sharpe ratio of ${nm(M.sharpe)} (NIFTY 50: ${nm(M.bsharpe)}) and a worst fall of ${pc(M.mdd)}. ${top.name} carries the largest share of risk (${pc(top.risk, 0)} on ${pc(top.w, 0)} of the money). The rule checks in Section {{sec:dec}} raise ${n1} item${n1 === 1 ? '' : 's'} to act on and ${n2} to review.${R.score ? ` Combining all the models, the portfolio scores ${R.score.long.score.toFixed(1)} out of 10 for the long term and ${R.score.short.score.toFixed(1)} for the short term (Section {{sec:score}}).` : ''} All results come from past prices and stated rules; they are not investment advice.` });
 
   // 1 Summary
   add({ t: 'sec', title: 'Summary' });
@@ -95,6 +95,43 @@ export function reportDoc(R) {
   para(`**Diversification.** The portfolio has ${nm(R.eff, 1)} effective holdings (one divided by the sum of squared weights) and a diversification ratio of ${nm(R.divRatio)}: the weighted average volatility of the holdings divided by the portfolio's volatility. A ratio of 1 means mixing them removes no risk.`);
   add({ t: 'fig', caption: 'Share of the money and share of the risk', chart: { kind: 'bars', cats: R.per.map((_, i) => short(R, i)), ylabel: '%', series: [{ name: 'Weight', y: R.per.map((x) => x.w * 100), color: 'gray' }, { name: 'Risk share', y: R.per.map((x) => x.risk * 100), color: 'red' }] } });
   if (n >= 2 && n <= 10) add({ t: 'table', caption: 'Correlation of daily returns', small: true, cols: [{ h: '' }, ...R.per.map((_, i) => ({ h: short(R, i), a: 'r' }))], rows: R.corr.map((row, i) => [short(R, i), ...row.map((v, j) => (j < i ? nm(v) : j === i ? '1' : ''))]) });
+
+  // Downside analysis
+  if (R.down) {
+    const Dn = R.down, p = Dn.p, b = Dn.b;
+    add({ t: 'sec', title: 'Downside analysis', label: 'down' });
+    para(`Ordinary beta and volatility treat gains and losses alike. The measures in Table {{tab:down}} look only at bad days. Downside beta is the beta measured on days the NIFTY 50 is below its average day, upside beta on the other days (Bawa and Lindenberg 1977; Ang, Chen and Xing 2006); the semi-variance beta of Estrada (2002) uses only the below-average parts of both series. Tail beta is the portfolio's average return on the NIFTY 50's worst 5% of days divided by the NIFTY 50's average on those days, and tail dependence is how often the portfolio has one of its own worst 5% of days on those days (5% would mean no link, 100% a perfect link).`, { noindent: true });
+    add({ t: 'table', caption: 'Downside measures, portfolio and NIFTY 50', label: 'down', small: true, cols: [{ h: 'Measure' }, { h: 'Portfolio', a: 'r' }, { h: 'NIFTY 50', a: 'r' }, { h: 'What it shows', w: 0.42 }], rows: [
+      ['Beta (all days)', nm(p.beta), '1.00', 'move for a 1% NIFTY 50 move'],
+      ['Downside beta', nm(p.bD), '1.00', 'the same, on below-average NIFTY 50 days'],
+      ['Upside beta', nm(p.bU), '1.00', 'the same, on above-average days'],
+      ['Beta asymmetry (down minus up)', nm(p.asym), '0.00', 'above 0: falls harder than it rises'],
+      ['Semi-variance beta (Estrada)', nm(p.bEst), '1.00', 'below-average parts of both series only'],
+      ['Downside correlation', nm(p.cD), '1.00', 'correlation on below-average days'],
+      ['Upside correlation', nm(p.cU), '1.00', 'correlation on above-average days'],
+      ['Daily down capture', pc(p.capD, 0), '100%', 'average move on NIFTY 50 down days, as a share of its fall'],
+      ['Daily up capture', pc(p.capU, 0), '100%', 'the same on up days'],
+      ['Tail beta (worst 5% of days)', nm(p.tailBeta), '1.00', 'how much of a sharp market fall is shared'],
+      ['Lower tail dependence', pc(p.tailDep, 0), '100%', 'own worst days on the market\u2019s worst days'],
+      ['Semi-deviation, a year', pc(Dn.semi), pc(Dn.semiB), 'volatility of below-average days only'],
+      ['Expected shortfall 95%, 1 day', pc(Dn.es95, 2), pc(Dn.es95B, 2), 'average loss on the worst 5% of days'],
+      ['Expected shortfall 99%, 1 day', pc(Dn.es99, 2), pc(Dn.es99B, 2), 'average loss on the worst 1% of days'],
+      ['Worst 21 trading days', pc(Dn.w21), pc(Dn.w21B), 'worst one-month stretch'],
+      ['Worst 63 trading days', pc(Dn.w63), pc(Dn.w63B), 'worst three-month stretch'],
+      ['Time below a previous high', pc(Dn.under, 0), pc(Dn.underB, 0), 'share of days under water'],
+      ['Longest spell below a high', `${Dn.longest} days`, `${Dn.longestB} days`, 'counted in trading days'],
+      ['Average losing day', pc(Dn.avgLoss, 2), pc(Dn.avgLossB, 2), `losses on ${pc(Dn.lossDays, 0)} of days`],
+    ] });
+    if (Dn.crashN) para(`**Sharp market falls.** On the ${Dn.crashN} day${Dn.crashN > 1 ? 's' : ''} the NIFTY 50 fell 2% or more, it fell ${pc(-Dn.crashB, 2)} on average and the portfolio ${pc(-Dn.crashP, 2)}; the portfolio did worse than the index on ${pc(Dn.crashWorse, 0)} of them.`);
+    para(`**By holding.** Table {{tab:downh}} gives each holding's betas against the NIFTY 50 and its share of the portfolio's downside beta (weight times downside beta, as a share of the total). A holding whose share of the downside is much larger than its weight is where the falls come from.`);
+    add({ t: 'table', caption: 'Downside by holding', label: 'downh', small: true, cols: [{ h: 'Holding' }, { h: 'Weight', a: 'r' }, { h: 'Beta', a: 'r' }, { h: 'Down beta', a: 'r' }, { h: 'Up beta', a: 'r' }, { h: 'Down capture', a: 'r' }, { h: 'Tail beta', a: 'r' }, { h: 'ES 95%', a: 'r' }, { h: 'Share of downside', a: 'r' }],
+      rows: Dn.per.map((x, i) => [short(R, i), pc(x.w, 1), nm(x.beta), nm(x.bD), nm(x.bU), pc(x.capD, 0), nm(x.tailBeta), pc(x.es95, 2), pc(x.shareD, 1)]) });
+    add({ t: 'fig', caption: 'Downside and upside beta of each holding', label: 'betas', chart: { kind: 'bars', cats: Dn.per.map((_, i) => short(R, i)), ylabel: 'beta', series: [{ name: 'Downside beta', y: Dn.per.map((x) => x.bD ?? 0), color: 'red' }, { name: 'Upside beta', y: Dn.per.map((x) => x.bU ?? 0), color: 'gray' }] } });
+    if (Dn.roll.length > 20) {
+      let lastD = 1, lastU = 1;
+      add({ t: 'fig', caption: 'Rolling one-year downside and upside beta', label: 'rollbeta', chart: { kind: 'line', x: Dn.roll.map((x) => x[0]), dates: true, ylabel: 'beta', h: 0.3, series: [{ name: 'Downside beta', y: Dn.roll.map((x) => (lastD = x[1] ?? lastD)), color: 'red', width: 1 }, { name: 'Upside beta', y: Dn.roll.map((x) => (lastU = x[2] ?? lastU)), color: 'gray', width: 0.8 }] } });
+    }
+  }
 
   // Liquidity
   if (R.liq) {
@@ -182,6 +219,21 @@ export function reportDoc(R) {
   para(`Table {{tab:dec}} gathers every item raised by the checks above, most urgent first: **act** means a rule asks for an exit or flags a credit warning; **review** covers trims, concentration and risk flags; **note** covers the model view, tax dates and the optimiser. Grades in Table {{tab:card}}: Return is Good when the CAGR beats the NIFTY 50 by more than one point a year and Weak when it trails by more than one; the risk-adjusted grade compares Sharpe ratios with a band of 0.1; Downside uses down-market capture (Good below 90%, Weak above 105%); Diversification counts effective holdings (Good from 6, Weak below 4); the model view uses the weighted rank (Good from 60%, Weak below 40%); the outlook uses the chance of a loss (Good below 25%, Weak from 40%).`, { noindent: true });
   if (R.dec.length) add({ t: 'table', caption: 'Decision list', label: 'dec', small: true, cols: [{ h: 'Priority' }, { h: 'Check' }, { h: 'Holding', w: 0.2 }, { h: 'What the rules say', w: 0.5 }], rows: R.dec.map((d) => [['', '**Act**', 'Review', 'Note'][d.pri], d.area, cut(d.who, 34), mn(d.text)]) });
   else para('No rule asks for action on this portfolio.');
+
+  // Score out of 10
+  if (R.score) {
+    const S = R.score, f1 = (v) => (v == null ? '–' : v.toFixed(1));
+    add({ t: 'sec', title: 'FinZoid score', label: 'score' });
+    para(`All the models above are combined into two scores out of 10. The **long-term score** (${f1(S.long.score)}, ${S.bands.long.toLowerCase()}) judges the quality of the mix over its whole history: return against the NIFTY 50, return for the risk taken, downside, diversification, consistency and liquidity. The **short-term score** (${f1(S.short.score)}, ${S.bands.short.toLowerCase()}) judges the next few weeks to months: the stock-ranking model, rule signals, recent momentum, the one-year simulation, current volatility, the VaR backtest, news sentiment, market conditions and credit warnings. The overall score, 60% long term and 40% short term, is **${f1(S.overall)} out of 10** (${S.bands.overall.toLowerCase()}).`, { noindent: true });
+    para('Each part earns points on a straight line between a poor level (no points) and a strong level (full points), shown in the last column; the weights are the maximum points. The levels are fixed yardsticks for Indian equity portfolios, chosen by judgement and applied the same way to every portfolio; for reference, the NIFTY 50 index on its own scores 4.1 for the long term over January 2015 to December 2026, and the NIFTYBEES ETF, which also earns dividends, 5.2. Bands: 8 or more excellent, 6.5 to 8 good, 5 to 6.5 fair, 3.5 to 5 weak, below 3.5 poor.');
+    for (const [key, cap, lab] of [['long', 'Long-term score', 'scl'], ['short', 'Short-term score', 'scs']]) {
+      const T = S[key];
+      add({ t: 'table', caption: `${cap}: ${f1(T.score)} out of 10`, label: lab, small: true, cols: [{ h: 'Area' }, { h: 'Measure', w: 0.24 }, { h: 'Value', w: 0.2 }, { h: 'Points', a: 'r' }, { h: 'Scale', w: 0.24 }],
+        rows: T.parts.map((x) => [x.area, x.name, mn(x.val), x.pts == null ? 'not measured' : `${f1(x.pts)} of ${f1(x.max)}`, x.rule.replace(/−/g, M_)]), total: ['Total', '', '', `${f1(T.score)} of 10`, ''] });
+      if (T.missing.length) para(`Not measured for this portfolio: ${T.missing.join(', ').toLowerCase()}. Their weight is shared over the other parts.`, { small: true });
+    }
+    para(`**Strongest parts:** ${S.strong.long.map((x) => x.name.toLowerCase()).join(', ')} (long term); ${S.strong.short.map((x) => x.name.toLowerCase()).join(', ')} (short term). **Weakest parts:** ${S.weak.long.map((x) => x.name.toLowerCase()).join(', ')} (long term); ${S.weak.short.map((x) => x.name.toLowerCase()).join(', ')} (short term). The score summarises past behaviour and current model readings; it is not a forecast or a recommendation.`);
+  }
 
   // 14 Method
   add({ t: 'sec', title: 'Data and method' });

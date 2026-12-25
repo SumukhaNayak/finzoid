@@ -124,11 +124,25 @@ export async function options(root, c, params = {}) {
     if ((gy[i - 1] + gy[i]) / 2 > 0) pop += pb - pa;
   }
   // Greeks by small bumps, for the whole position
-  const hS = S * 0.001, v0 = value(S, T);
-  const delta = (value(S + hS, T) - value(S - hS, T)) / (2 * hS);
-  const gamma = (value(S + hS, T) - 2 * v0 + value(S - hS, T)) / (hS * hS);
-  const vega = value(S, T, 0.01) - v0;
-  const theta = value(S, Math.max(T - 1 / 365, 1e-6)) - v0;
+  // Greeks by central bumps on full repricing (each leg keeps its own implied volatility), for the whole position.
+  // Units: delta per point, gamma per point, vega per vol point, theta per day, vanna delta per vol point,
+  // volga vega per vol point, charm delta per day, speed gamma per point, zomma gamma per vol point, color gamma per day.
+  const greekAt = (x, tau) => {
+    const hS = x * 0.002, hv = 0.01, dT = 1 / 365, tl = Math.max(tau - dT, 1e-6);
+    const V = (xx, tt, dv = 0) => value(xx, Math.max(tt, 1e-6), dv);
+    const v0 = V(x, tau), up = V(x + hS, tau), dn = V(x - hS, tau);
+    const dl = (tt, dv = 0) => (V(x + hS, tt, dv) - V(x - hS, tt, dv)) / (2 * hS);
+    const gm = (xx, tt, dv = 0) => (V(xx + hS, tt, dv) - 2 * V(xx, tt, dv) + V(xx - hS, tt, dv)) / (hS * hS);
+    const vg = (tt, dv = 0) => (V(x, tt, dv + hv) - V(x, tt, dv - hv)) / 2;
+    const g0 = gm(x, tau);
+    return {
+      delta: (up - dn) / (2 * hS), gamma: g0, vega: vg(tau), theta: V(x, tl) - v0,
+      vanna: (dl(tau, hv) - dl(tau, -hv)) / 2, volga: vg(tau, hv / 2) - vg(tau, -hv / 2), charm: dl(tl) - dl(tau),
+      speed: (gm(x + hS, tau) - gm(x - hS, tau)) / (2 * hS), zomma: (gm(x, tau, hv) - gm(x, tau, -hv)) / 2, color: gm(x, tl) - g0,
+      veta: vg(tl) - vg(tau),
+    };
+  };
+  const GK = greekAt(S, T), { delta, gamma, vega, theta } = GK;
 
   // ---- controls
   const save = (p) => { setO(p); rerender(); };
@@ -168,10 +182,26 @@ export async function options(root, c, params = {}) {
     { l: 'Theta', v: 'Rs ' + int(theta), d: 'value lost or gained in one day' },
     { l: 'Underlying', v: fmt(S, 2), d: `forward ${fmt(F, 2)} · ATM implied vol ${pct(sig, 1)}` },
   ]);
+  const g4 = (v) => (Math.abs(v) >= 100 ? int(v) : fmt(v, Math.abs(v) >= 1 ? 2 : 4));
+  const k3 = kpis([
+    { l: 'Vanna', v: g4(GK.vanna), d: 'change in delta for 1 vol point' },
+    { l: 'Volga', v: 'Rs ' + (Math.abs(GK.volga) < 100 ? fmt(GK.volga, 1) : int(GK.volga)), d: 'change in vega for 1 vol point' },
+    { l: 'Charm', v: g4(GK.charm), d: 'change in delta over one day' },
+    { l: 'Veta', v: 'Rs ' + (Math.abs(GK.veta) < 100 ? fmt(GK.veta, 1) : int(GK.veta)), d: 'change in vega over one day' },
+    { l: 'Speed', v: g4(GK.speed * S * 0.01), d: 'change in gamma for a 1% move' },
+    { l: 'Zomma', v: g4(GK.zomma), d: 'change in gamma for 1 vol point' },
+    { l: 'Color', v: g4(GK.color), d: 'change in gamma over one day' },
+    { l: 'Cash gamma', v: 'Rs ' + int(0.5 * gamma * (S * 0.01) ** 2), d: 'profit from gamma on a 1% move' },
+  ]);
+  const GSEL = [['delta', 'Delta'], ['gamma', 'Gamma'], ['vega', 'Vega'], ['theta', 'Theta'], ['vanna', 'Vanna'], ['volga', 'Volga'], ['charm', 'Charm'], ['speed', 'Speed'], ['zomma', 'Zomma'], ['color', 'Color'], ['veta', 'Veta']];
+  const gsel = O.greek || 'gamma';
+  const pG = panel({ title: 'Greek profile across the underlying', sub: 'today and half-way to expiry, each leg at its own implied volatility', span: 12,
+    actions: [select({ options: GSEL, value: gsel, onChange: (v) => save({ greek: v }) })] });
+  const cg = chartBox(); pG.body.append(cg);
   const ah = Math.min(O.ahead, dte(exp) - 1);
   const pC = panel({ title: `${PRE[O.legs && O.pre === 'custom' ? 'custom' : O.pre] ? PRE[O.legs && O.pre === 'custom' ? 'custom' : O.pre][0] : 'Strategy'} on ${sym}, ${exp}`, sub: `profit or loss in rupees · solid: at expiry · dashed: ${ah ? `after ${ah} day${ah > 1 ? 's' : ''}` : 'today'}, if implied volatility stays the same · shaded: one standard deviation`, span: 12 });
   const cc = chartBox('tall'); pC.body.append(cc);
-  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, ctl), h('div', { class: 's12' }, k), pC.el, h('div', { class: 's12' }, k2), pL.el, h('div', { class: 's12' }, read(
+  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, ctl), h('div', { class: 's12' }, k), pC.el, h('div', { class: 's12' }, k2), h('div', { class: 's12' }, k3), pG.el, pL.el, h('div', { class: 's12' }, read(
     `<b>How the numbers are made.</b> Each option is priced at its NSE closing price on ${day}; a star marks a strike with no trades that day, priced at NSE's settlement price. Implied volatility comes from Black (1976) on the forward price implied by put-call parity (${fmt(F, 2)}), and each leg keeps its own implied volatility when the position is revalued before expiry.`,
     `<b>Chance of a profit</b> uses a lognormal spread of prices around the forward with the at-the-money implied volatility. These are risk-neutral odds: they are what option prices imply, not a forecast. Real outcomes differ because of the volatility risk premium (implied volatility has usually been above what followed; see Market Today) and the skew.`,
     `<b>Not included:</b> brokerage, STT and other charges, margin (selling options needs SPAN and exposure margin set by NSE), early assignment (index and stock options in India are European), and the fact that you may not get the closing price for a large order. Nothing here is a recommendation.`))));
@@ -192,4 +222,10 @@ export async function options(root, c, params = {}) {
       { type: 'line', x0: S, x1: S, yref: 'paper', y0: 0, y1: 1, line: { color: c.text2, dash: 'dot', width: 1 } }],
     annotations: [{ x: S, yref: 'paper', y: 1, text: 'spot ' + fmt(S, 0), showarrow: false, yanchor: 'bottom', font: { size: 10, color: c.text2 } }],
   });
+  const gx2 = Array.from({ length: 121 }, (_, i) => lo + (hi - lo) * i / 120);
+  await draw(cg, [
+    { type: 'scatter', mode: 'lines', x: gx2, y: gx2.map((x) => greekAt(x, T)[gsel]), name: 'Today', line: { color: c.accent, width: 2 } },
+    { type: 'scatter', mode: 'lines', x: gx2, y: gx2.map((x) => greekAt(x, Math.max(T / 2, 1 / 365))[gsel]), name: 'Half-way to expiry', line: { color: c.c[0], width: 1.5, dash: 'dash' } },
+  ], { hovermode: 'x unified', xaxis: { title: { text: sym } }, yaxis: { title: { text: GSEL.find((g) => g[0] === gsel)[1] } }, legend: { orientation: 'h', y: -0.2 },
+    shapes: [{ type: 'line', x0: S, x1: S, yref: 'paper', y0: 0, y1: 1, line: { color: c.text2, dash: 'dot', width: 1 } }] });
 }

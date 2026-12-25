@@ -64,7 +64,7 @@ export function renderTeX(doc) {
 function table(b) {
   const n = b.cols.length;
   const size = n >= 9 ? '\\scriptsize' : b.small ? '\\footnotesize' : '\\small';
-  const spec = b.cols.map((c) => (c.w ? `>{\\${c.a === 'r' ? 'raggedleft' : 'raggedright'}\\arraybackslash}p{${(c.w * 0.84).toFixed(2)}\\linewidth}` : c.a === 'r' ? 'r' : 'l')).join('');
+  const spec = b.cols.map((c) => ({ ...c, w: c.tw ?? c.w })).map((c) => (c.w ? `>{\\${c.a === 'r' ? 'raggedleft' : 'raggedright'}\\arraybackslash}p{${(c.w * 0.84).toFixed(2)}\\linewidth}` : c.a === 'r' ? 'r' : 'l')).join('');
   const row = (r, bold) => r.map((c) => (bold ? `\\textbf{${tx(c)}}` : tx(c))).join(' & ') + ' \\\\';
   const head = row(b.cols.map((c) => c.h));
   const groups = new Set(b.groups || []);

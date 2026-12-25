@@ -4,6 +4,7 @@ import { draw, colors, line, thin, dots, bars, vline, hline, withAlpha } from '.
 import { load } from '../lib/data.js';
 import * as M from '../lib/math.js';
 import { fmt, pct, pval, rs, int } from '../lib/format.js';
+import { options } from './risk_opt.js';
 
 export const meta = {
   title: 'Market Risk Desk',
@@ -325,91 +326,4 @@ async function stress(root) {
   upd();
 }
 
-// ------------------------------------------------------------------ 4. Options and Greeks
-function bs(S, K, T, r, q, v, type) {
-  if (T <= 0) return { p: Math.max(type === 'C' ? S - K : K - S, 0), d: type === 'C' ? (S > K ? 1 : 0) : (S < K ? -1 : 0), g: 0, ve: 0, th: 0 };
-  const sq = v * Math.sqrt(T), d1 = (Math.log(S / K) + (r - q + 0.5 * v * v) * T) / sq, d2 = d1 - sq;
-  const Nd1 = M.normCdf(d1), Nd2 = M.normCdf(d2), nd1 = M.normPdf(d1), dq = Math.exp(-q * T), dr = Math.exp(-r * T);
-  if (type === 'C') return { p: S * dq * Nd1 - K * dr * Nd2, d: dq * Nd1, g: dq * nd1 / (S * sq), ve: S * dq * nd1 * Math.sqrt(T) / 100, th: (-S * dq * nd1 * v / (2 * Math.sqrt(T)) - r * K * dr * Nd2 + q * S * dq * Nd1) / 365 };
-  return { p: K * dr * (1 - Nd2) - S * dq * (1 - Nd1), d: -dq * (1 - Nd1), g: dq * nd1 / (S * sq), ve: S * dq * nd1 * Math.sqrt(T) / 100, th: (-S * dq * nd1 * v / (2 * Math.sqrt(T)) + r * K * dr * (1 - Nd2) - q * S * dq * (1 - Nd1)) / 365 };
-}
-async function options(root) {
-  const d = await load('market');
-  const C = colors();
-  const spot0 = Math.round(d.series['NIFTY 50'].filter((x) => x != null).at(-1));
-  const vix0 = d.series['INDIA VIX'].filter((x) => x != null).at(-1);
-  const st = { S: spot0, vol: +(vix0 / 100).toFixed(3), r: 0.06, q: 0.012, days: 30, lot: 75, greek: 'd' };
-  const round = (x) => Math.round(x / 50) * 50;
-  const PRE = {
-    'Long straddle': () => [['C', 1, round(st.S)], ['P', 1, round(st.S)]],
-    'Bull call spread': () => [['C', 1, round(st.S)], ['C', -1, round(st.S * 1.04)]],
-    'Iron condor': () => [['P', 1, round(st.S * 0.94)], ['P', -1, round(st.S * 0.97)], ['C', -1, round(st.S * 1.03)], ['C', 1, round(st.S * 1.06)]],
-    'Protective put': () => [['F', 1, 0], ['P', 1, round(st.S * 0.97)]],
-    'Covered call': () => [['F', 1, 0], ['C', -1, round(st.S * 1.03)]],
-    'Butterfly': () => [['C', 1, round(st.S * 0.97)], ['C', -2, round(st.S)], ['C', 1, round(st.S * 1.03)]],
-    'Short strangle': () => [['P', -1, round(st.S * 0.95)], ['C', -1, round(st.S * 1.05)]],
-  };
-  let legs = PRE['Long straddle']();
-  const k = kpis([]);
-  const legBox = h('div', { class: 'stack', style: { gap: '6px' } });
-  const ctrl = h('div', { class: 'controls row' },
-    select({ label: 'Strategy', options: Object.keys(PRE), value: 'Long straddle', onChange: (v) => { legs = PRE[v](); drawLegs(); upd(); } }),
-    numInput({ label: 'NIFTY spot', value: st.S, onChange: (v) => { st.S = v; upd(); } }),
-    slider({ label: 'Implied volatility', min: 0.05, max: 0.6, step: 0.005, value: st.vol, fmt: (v) => pct(v, 1), onInput: (v) => { st.vol = v; upd(); } }),
-    slider({ label: 'Days to expiry', min: 1, max: 365, value: st.days, onInput: (v) => { st.days = v; upd(); } }),
-    slider({ label: 'Interest rate', min: 0, max: 0.12, step: 0.0025, value: st.r, fmt: (v) => pct(v, 2), onInput: (v) => { st.r = v; upd(); } }),
-    numInput({ label: 'Lot size', value: st.lot, onChange: (v) => { st.lot = v; upd(); } }));
-  const p0 = panel({ title: 'Option strategy builder', sub: 'Black–Scholes–Merton, European, NIFTY', badge: 'live', span: 12 });
-  p0.body.append(h('p', { class: 'desc', html: `Spot and volatility start at the latest NIFTY close (${spot0.toLocaleString('en-IN')}) and India VIX (${vix0}%). "F" is a long futures-like position in the index. Payoff is per lot. Theory: Black and Scholes (1973), Merton (1973). Implementation: Sumukha K Nayak.` }), ctrl, h('hr', { class: 'sep' }), legBox);
-  const p1 = panel({ title: 'Profit and loss vs NIFTY level', badge: 'live', span: 7 });
-  const c1 = chartBox('tall'); p1.body.append(c1);
-  const p2 = panel({ title: 'Greek profile', badge: 'live', span: 5, actions: [seg({ options: [['d', 'Delta'], ['g', 'Gamma'], ['ve', 'Vega'], ['th', 'Theta']], value: st.greek, onChange: (v) => { st.greek = v; upd(); } })] });
-  const c2 = chartBox('tall'); p2.body.append(c2);
-  root.append(h('div', { class: 'stack' }, k, h('div', { class: 'grid' }, p0.el, p1.el, p2.el)));
-  function drawLegs() {
-    legBox.innerHTML = '';
-    legs.forEach((L, i) => {
-      const t = select({ options: [['C', 'Call'], ['P', 'Put'], ['F', 'Index']], value: L[0], onChange: (v) => { L[0] = v; upd(); } });
-      const q = h('input', { type: 'number', value: L[1], step: 1, style: { width: '80px' } }); q.addEventListener('change', () => { L[1] = +q.value; upd(); });
-      const s = h('input', { type: 'number', value: L[2], step: 50, style: { width: '110px' } }); s.addEventListener('change', () => { L[2] = +s.value; upd(); });
-      legBox.append(h('div', { class: 'row-flex' }, h('span', { class: 'faint small', style: { width: '44px' } }, `Leg ${i + 1}`), t, h('span', { class: 'small muted' }, 'qty'), q, h('span', { class: 'small muted' }, 'strike'), s,
-        button('Remove', () => { legs.splice(i, 1); drawLegs(); upd(); }, 'sm')));
-    });
-    legBox.append(h('div', {}, button('+ Add leg', () => { legs.push(['C', 1, round(st.S)]); drawLegs(); upd(); }, 'sm')));
-  }
-  function value(S, T) {
-    let p = 0, dd = 0, g = 0, ve = 0, th = 0;
-    for (const [t, q, K] of legs) {
-      if (t === 'F') { p += q * S; dd += q; continue; }
-      const o = bs(S, K, T, st.r, st.q, st.vol, t); p += q * o.p; dd += q * o.d; g += q * o.g; ve += q * o.ve; th += q * o.th;
-    }
-    return { p, d: dd, g, ve, th };
-  }
-  function upd() {
-    const T = st.days / 365;
-    const now = value(st.S, T);
-    const xs = M.range(161, st.S * 0.8, st.S * 0.4 / 160);
-    const cost = now.p;
-    const atExp = xs.map((x) => (value(x, 0).p - cost) * st.lot);
-    const today = xs.map((x) => (value(x, T).p - cost) * st.lot);
-    const half = xs.map((x) => (value(x, T / 2).p - cost) * st.lot);
-    const be = []; for (let i = 1; i < xs.length; i++) if (Math.sign(atExp[i]) !== Math.sign(atExp[i - 1])) be.push(xs[i - 1] + (xs[i] - xs[i - 1]) * (-atExp[i - 1]) / (atExp[i] - atExp[i - 1]));
-    k.update([
-      { l: 'Net premium (per lot)', v: rs(cost * st.lot), d: cost > 0 ? 'paid' : 'received' },
-      { l: 'Delta', v: fmt(now.d * st.lot, 1), d: 'index units per lot' },
-      { l: 'Gamma', v: fmt(now.g * st.lot, 4) },
-      { l: 'Vega (per 1 vol pt)', v: rs(now.ve * st.lot) },
-      { l: 'Theta (per day)', v: rs(now.th * st.lot), tone: now.th < 0 ? 'neg' : 'pos' },
-      { l: 'Breakevens at expiry', v: be.length ? be.map((b) => int(b)).join(' / ') : '–' },
-    ]);
-    draw(c1, [
-      line(xs, atExp, 'At expiry', C.c[1], { line: { color: C.c[1], width: 2 } }),
-      line(xs, half, `${Math.round(st.days / 2)} days left`, C.c[2], { line: { color: C.c[2], width: 1.4, dash: 'dot' } }),
-      line(xs, today, 'Today', C.c[0], { line: { color: C.c[0], width: 2 } }),
-    ], { xaxis: { title: { text: 'NIFTY at valuation date' } }, yaxis: { title: { text: 'P&L per lot, Rs' } }, hovermode: 'x unified', shapes: [hline(0, C.faint, 'solid'), vline(st.S, C.text2, 'dot', 'spot')] });
-    const g = st.greek;
-    draw(c2, [line(xs, xs.map((x) => value(x, T)[g] * st.lot), { d: 'Delta', g: 'Gamma', ve: 'Vega', th: 'Theta' }[g], C.c[0])],
-      { xaxis: { title: { text: 'NIFTY' } }, yaxis: { title: { text: 'per lot' } }, shapes: [hline(0, C.faint, 'solid'), vline(st.S, C.text2, 'dot')], showlegend: false });
-  }
-  drawLegs(); upd();
-}
+// 4. Options and Greeks: see risk_opt.js

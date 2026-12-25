@@ -5,6 +5,8 @@ import { full, monthly } from './metrics.js';
 import { modelView, outlook, scenarios, sectors, alerts, decisions, scorecard } from './panalysis.js';
 import { computeSignals } from '../modules/plab_signals.js';
 import { portLiq } from './pliq.js';
+import { downside } from './downside.js';
+import { scorePortfolio } from './pscore.js';
 
 let memo = { key: null, p: null };
 
@@ -52,9 +54,12 @@ async function build(P, L) {
   const eff = 1 / P.w.reduce((a, w) => a + w * w, 0);
   const sig1 = P.A.R.map((x) => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length) * Math.sqrt(252));
   const divRatio = P.w.reduce((a, w, i) => a + w * sig1[i], 0) / rc.vol;
-  return {
+  const down = downside(P);
+  const R = {
     date: D[D.length - 1], start: D[0], days: P.r.length, value: V, window: L.from,
     P, M, MB, per, rc, v99, v95, kp, corr, stress, vol, opt, sig, model, scen, al, cone, sec, mon, monB, yr, yrB, roll, dec, card, eff, divRatio, liq,
-    growth: E.growth(P.r), growthB: E.growth(P.rb),
+    growth: E.growth(P.r), growthB: E.growth(P.rb), down,
   };
+  R.score = scorePortfolio(R);
+  return R;
 }

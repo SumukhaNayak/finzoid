@@ -11,11 +11,12 @@ import { full, ROWS, fmtMetric, monthly, episodes } from '../lib/metrics.js';
 import { collect } from '../lib/preport.js';
 import { saveBlob } from '../lib/native.js';
 import { portLiq } from '../lib/pliq.js';
+import { downTab, scoreTab } from './plab_down.js';
 
 export const meta = {
   title: 'Portfolio Lab',
   sub: 'Build your own mix of stocks, indices, gold and mutual funds, then run every FinZoid model on it.',
-  tabs: [['build', 'Build'], ['perf', 'Performance'], ['signals', 'Signals'], ['sbt', 'Signal backtest'], ['outlook', 'Outlook'], ['actions', 'Decisions'], ['risk', 'Risk and VaR'], ['liq', 'Liquidity'], ['stress', 'Stress tests'], ['vol', 'Volatility forecast'],
+  tabs: [['build', 'Build'], ['perf', 'Performance'], ['score', 'Score'], ['signals', 'Signals'], ['sbt', 'Signal backtest'], ['outlook', 'Outlook'], ['actions', 'Decisions'], ['risk', 'Risk and VaR'], ['down', 'Downside'], ['liq', 'Liquidity'], ['stress', 'Stress tests'], ['vol', 'Volatility forecast'],
     ['opt', 'Optimise'], ['rebal', 'Rebalance planner'], ['sip', 'SIP backtest'], ['goal', 'Goal planner'], ['intel', 'Holdings check'], ['report', 'Report (PDF)']],
 };
 
@@ -69,7 +70,7 @@ export async function render(root, tab, params = {}) {
     root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, read(P.empty ? 'Your portfolio is empty. Open the <a href="#/plab/build">Build</a> tab and add a few holdings.' : 'These holdings share fewer than 60 trading days of history. Choose a longer window or a fund with more history on the <a href="#/plab/build">Build</a> tab.'))));
     return;
   }
-  const f = { build, perf, signals: (r, P, c) => sigTab(r, P, c, { getLab, setLab, rerender }), outlook: (r, P, c) => outlookTab(r, P, c, { getLab }), actions: (r, P, c) => decisionsTab(r, P, c, { getLab }), risk, liq, sbt, stress, vol, opt, rebal, sip, goal, intel, report }[tab] || build;
+  const f = { build, perf, signals: (r, P, c) => sigTab(r, P, c, { getLab, setLab, rerender }), outlook: (r, P, c) => outlookTab(r, P, c, { getLab }), actions: (r, P, c) => decisionsTab(r, P, c, { getLab }), risk, down: (r, P, c) => downTab(r, P, c), score: (r, P, c) => scoreTab(r, P, c, { getLab }), liq, sbt, stress, vol, opt, rebal, sip, goal, intel, report }[tab] || build;
   return f(root, P, c);
 }
 
