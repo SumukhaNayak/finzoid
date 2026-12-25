@@ -2,7 +2,7 @@
 
 // Most charts use the small cartesian bundle (1.4 MB); waterfall and 3D surface charts load the full one (4.7 MB).
 let LiteP = null, FullP = null;
-const FULL_ONLY = new Set(['waterfall', 'surface']);
+const FULL_ONLY = new Set(['waterfall', 'surface', 'candlestick', 'treemap']);
 export function plotly(full = false) {
   if (full) { if (!FullP) FullP = import('plotly.js-dist-min').then((m) => m.default || m); return FullP; }
   if (!LiteP) LiteP = import('plotly.js-cartesian-dist-min').then((m) => m.default || m);

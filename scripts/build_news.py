@@ -16,7 +16,7 @@ Output: public/data/news.json and public/data/lexicon.json
 Run after scripts/build_portal.py:  python -X utf8 scripts/build_news.py
 Made by Sumukha K Nayak.
 """
-import html, json, math, re, sys, time
+import html, json, math, os, re, sys, time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -311,3 +311,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+    # Delayed intraday prices ride along with every news run (every 3 hours), so the site has fresh prices during market hours.
+    import subprocess
+    subprocess.run([sys.executable, "-X", "utf8", str(Path(__file__).resolve().parent / "build_live.py")], env={**os.environ, "LIVE_SOFT": "1"})

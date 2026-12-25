@@ -25,6 +25,7 @@ const ICON = {
   today: 'M3 12h4l3-8 4 16 3-8h4',
   plab: 'M12 3a9 9 0 1 0 9 9h-9zM15 3.5A9 9 0 0 1 20.5 9H15z',
   paper: 'M4 19h16M6 16V9M10 16V5M14 16v-6M18 16V7',
+  tech: 'M7 4v4M7 16v4M5 8h4v8H5zM17 3v5M17 14v7M15 8h4v6h-4zM12 6v3M12 15v3M10 9h4v6h-4z',
   algo: 'M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3M6 6h12v12H6zM10 10h4v4h-4z',
   me: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm9 3-4.3-4.3',
@@ -44,6 +45,7 @@ export const MODULES = [
   { id: 'plab', label: 'Portfolio Lab', icon: 'plab', key: 'p', code: 'PLAB', load: () => import('./modules/plab.js') },
   { id: 'algo', label: 'Algo Trader', icon: 'algo', key: 'a', code: 'ALGO', load: () => import('./modules/algo.js') },
   { id: 'paper', label: 'Paper Trading', icon: 'paper', key: 'x', code: 'PAPER', load: () => import('./modules/paper.js') },
+  { id: 'tech', label: 'Technical Lab', icon: 'tech', key: 'c', code: 'TECH', load: () => import('./modules/tech.js') },
   { id: 'vol', label: 'Volatility Lab', icon: 'vol', key: '2', code: 'VOL', load: () => import('./modules/vol.js') },
   { id: 'credit', label: 'Credit Risk India', icon: 'credit', key: '3', code: 'CRDT', load: () => import('./modules/credit.js') },
   { id: 'risk', label: 'Market Risk Desk', icon: 'risk', key: '4', code: 'MRSK', load: () => import('./modules/risk.js') },
@@ -149,8 +151,26 @@ async function buildTape() {
       return h('span', { class: 'tape-item' }, h('span', { class: 'n' }, short[n] || n), h('span', { class: 'p' }, v[i].toLocaleString('en-IN', { maximumFractionDigits: 2 })),
         h('span', { class: ch >= 0 ? 'pos' : 'neg' }, (ch >= 0 ? '▲ ' : '▼ ') + (ch * 100).toFixed(2) + '%'));
     });
+    // delayed intraday prices replace the closes for the series that have them, when they are newer
+    let tag = 'CLOSE ' + lastDate;
+    try {
+      const L = await import('./lib/live.js');
+      await L.ready();
+      const ids = { 'NIFTY 50': 'NIFTY50', 'NIFTY BANK': 'BANKNIFTY', 'NIFTY IT': 'NIFTYIT', 'INDIA VIX': 'INDIAVIX', 'GOLD (GOLDBEES)': 'GOLDBEES' };
+      const names = Object.keys(mk.series).filter((n) => !mk.last || mk.last[n] === lastDate);
+      let lab = null;
+      names.forEach((n, j) => {
+        const q = ids[n] && L.quote(ids[n]);
+        if (!q || !(q.date > lastDate)) return;
+        const ch = q.p / q.prev - 1;
+        items[j] = h('span', { class: 'tape-item live' }, h('span', { class: 'n' }, short[n] || n), h('span', { class: 'p' }, q.p.toLocaleString('en-IN', { maximumFractionDigits: 2 })),
+          h('span', { class: ch >= 0 ? 'pos' : 'neg' }, (ch >= 0 ? '▲ ' : '▼ ') + (ch * 100).toFixed(2) + '%'));
+        lab = (q.open ? 'LIVE ' : '') + L.timeLabel(q.ts, 'in').replace(' IST', '') + ' IST (DELAYED)';
+      });
+      if (lab) tag = lab;
+    } catch (e) { /* live prices are optional */ }
     const track = h('div', { class: 'tape-track' }, ...items, ...items.map((x) => x.cloneNode(true)));
-    tape.append(track, h('div', { class: 'tape-tag' }, 'CLOSE ' + lastDate));
+    tape.append(track, h('div', { class: 'tape-tag', title: 'Index, VIX and gold prices from Yahoo Finance, delayed by up to about 15 minutes; others are closing values' }, tag));
   } catch (e) { tape.remove(); }
 }
 
@@ -166,7 +186,7 @@ async function sharePage(title) {
 }
 function help() {
   if (document.querySelector('.sx-overlay')) return;
-  const rows = [['Ctrl K  or  /', 'Search pages, stocks, indices and headlines'], ['1 to 9, 0', 'Open a module (0 is My FinZoid)'], ['T  P  A  X', 'Market Today, Portfolio Lab, Algo Trader, Paper Trading'], ['?', 'Show this help'], ['Esc', 'Close a window']];
+  const rows = [['Ctrl K  or  /', 'Search pages, stocks, indices and headlines'], ['1 to 9, 0', 'Open a module (0 is My FinZoid)'], ['T  P  A  X  C', 'Market Today, Portfolio Lab, Algo Trader, Paper Trading, Technical Lab'], ['?', 'Show this help'], ['Esc', 'Close a window']];
   const ov = h('div', { class: 'sx-overlay', onclick: (e) => { if (e.target === ov) ov.remove(); } },
     h('div', { class: 'sx-box help' }, h('h3', {}, 'Keyboard shortcuts'),
       h('table', { class: 'tbl' }, h('tbody', {}, ...rows.map(([k, v]) => h('tr', {}, h('td', {}, h('kbd', {}, k)), h('td', {}, v))))),
@@ -215,6 +235,17 @@ async function extras() {
     document.head.append(sc);
   }
   if (cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY) import('./lib/cloud.js').then((m) => m.startSync()).catch(() => {});
+  // delayed intraday prices: refresh while open; offer to redraw pages that use them when newer prices arrive
+  import('./lib/live.js').then((L) => {
+    L.startLive();
+    window.addEventListener('finzoid-live', () => {
+      const page = (location.hash.match(/^#\/(\w+)/) || [])[1];
+      if (!['paper', 'tech', 'plab', 'algo', 'me'].includes(page) || document.querySelector('.live-toast')) return;
+      const box = h('div', { class: 'toast live-toast', role: 'status' }, 'Newer delayed prices are in. ',
+        h('a', { href: '#', onclick: (e) => { e.preventDefault(); box.remove(); window.dispatchEvent(new CustomEvent('finzoid-rerender')); } }, 'Update this page'));
+      document.body.append(box); setTimeout(() => box.remove(), 60000);
+    });
+  }).catch(() => {});
   // price alerts set on My FinZoid
   try {
     const { getMe } = await import('./lib/store.js');

@@ -6,6 +6,7 @@ import { load } from '../lib/data.js';
 import { pct, spct, fmt } from '../lib/format.js';
 import { getMe, setMe } from '../lib/store.js';
 import * as E from '../lib/pengine.js';
+import { ready as liveReady, quote, sessionHours, timeLabel } from '../lib/live.js';
 
 export const meta = {
   title: 'Paper Trading',
@@ -28,14 +29,30 @@ async function usMap(t) {
   return usCache.get(t);
 }
 async function market(m) {
+  await liveReady();
   if (m === 'us') {
     const U = await usMeta();
-    return { cal: U.cal, last: U.date, list: U.rows.map((r) => ({ t: r.t, n: r.n, s: r.s })), name: (t) => (U.rows.find((r) => r.t === t) || {}).n || t, map: usMap };
+    return addLive(m, { cal: U.cal, last: U.date, list: U.rows.map((r) => ({ t: r.t, n: r.n, s: r.s })), name: (t) => (U.rows.find((r) => r.t === t) || {}).n || t, map: usMap });
   }
   const M = await E.meta();
   const list = M.stocks.filter((s) => s.g !== 'Index' && s.t !== 'USDINR').map((s) => ({ t: s.t, n: s.n, s: s.s }));
-  return { cal: M.cal, last: M.cal[M.cal.length - 1], list, name: (t) => (M.byId.get(t) || {}).name || t, map: E.priceMap };
+  return addLive(m, { cal: M.cal, last: M.cal[M.cal.length - 1], list, name: (t) => (M.byId.get(t) || {}).name || t, map: E.priceMap });
 }
+
+// Delayed intraday prices, when they are newer than the last close: used for valuing holdings and for filling
+// orders at the first price published after the order. map() stays closes only.
+function addLive(m, D) {
+  const id = (t) => (m === 'us' ? 'US:' + t : t);
+  const lq = quote(id(MK[m].bench));
+  const liveDate = lq && lq.date > D.last ? lq.date : null;
+  const mapLive = async (t) => {
+    const mp = await D.map(t), q = quote(id(t));
+    if (!liveDate || !q || q.date !== liveDate) return mp;
+    const m2 = new Map(mp); m2.set(liveDate, q.p); return m2;
+  };
+  return { ...D, liveDate, liveLabel: liveDate ? timeLabel(lq.ts, m) : null, quote: (t) => quote(id(t)), mapLive, calLive: liveDate ? [...D.cal, liveDate] : D.cal, lastLive: liveDate || D.last };
+}
+const hits = (o, c) => o.type === 'market' || (o.type === 'limit' && (o.side === 'buy' ? c <= o.lim : c >= o.lim)) || (o.type === 'stop' && c <= o.lim);
 
 // ------------------------------------------------------------------ charges
 export function charges(m, side, value, q) {
@@ -61,7 +78,17 @@ async function settle(m, A, D) {
     let fillD = null, fillPx = null;
     for (const d of after) {
       const c = px.get(d); if (c == null) continue;
-      if (o.type === 'market' || (o.type === 'limit' && (o.side === 'buy' ? c <= o.lim : c >= o.lim)) || (o.type === 'stop' && c <= o.lim)) { fillD = d; fillPx = c; break; }
+      if (hits(o, c)) { fillD = d; fillPx = c; break; }
+    }
+    // during a session: the first delayed intraday price that appeared after the order was placed
+    const q = !fillD && D.liveDate ? D.quote(o.t) : null;
+    if (q && q.date === D.liveDate && q.date > o.placed) {
+      const t0 = Date.parse(o.ts) / 1000;
+      for (let j = 0; j < q.c.length; j++) {
+        const end = q.e0 + 60 * q.m[j] + 300, c = q.c[j];
+        if (end <= t0 || c == null || end > Date.now() / 1000) continue;
+        if (hits(o, c)) { fillD = q.date; fillPx = c; break; }
+      }
     }
     if (fillD) { exec(m, A, o, fillD, fillPx); changed = true; }
     else if (after.length >= 30) { A.orders = A.orders.filter((x) => x.id !== o.id); A.rej.push({ ...o, why: 'expired after 30 trading days', d: D.last }); changed = true; }
@@ -89,10 +116,10 @@ function exec(m, A, o, d, px) {
 
 // Value of the account on every trading day since it was opened.
 async function curve(m, A, D) {
-  const days = D.cal.filter((d) => d >= A.created);
+  const days = D.calLive.filter((d) => d >= A.created);
   const ts = [...new Set(A.fills.map((f) => f.t))];
-  const maps = new Map(await Promise.all(ts.map(async (t) => [t, await D.map(t)])));
-  const bm = await D.map(MK[m].bench);
+  const maps = new Map(await Promise.all(ts.map(async (t) => [t, await D.mapLive(t)])));
+  const bm = await D.mapLive(MK[m].bench);
   let cash = A.cash0; const q = {}; const out = [];
   const byDay = new Map(); A.fills.forEach((f) => { if (!byDay.has(f.d)) byDay.set(f.d, []); byDay.get(f.d).push(f); });
   const lastPx = {};
@@ -118,7 +145,7 @@ export async function render(root, tab, params = {}) {
   if (!getMe().paper) savePaper(P);
   const top = h('div', { class: 'plab-strip' }, h('span', { class: 'faint' }, 'Market:'),
     seg({ options: [['in', 'India · Rs 10 lakh'], ['us', 'US · $10,000']], value: mkSel, onChange: (v) => { setMe({ paperMk: v }); rerender(); } }),
-    h('span', { class: 'grow' }), h('span', { class: 'faint' }, `Prices: close of ${D.last}`),
+    h('span', { class: 'grow' }), h('span', { class: 'faint' }, D.liveDate ? `Prices: delayed, ${D.liveDate} ${D.liveLabel}` : `Prices: close of ${D.last}`),
     seg({ options: [['next', 'Realistic fills'], ['instant', 'Practice fills']], value: P.mode, onChange: (v) => { const p = getPaper(); p.mode = v; savePaper(p); rerender(); } }));
   root.append(top);
   if (tab === 'history') return history(root, mkSel, P, D, c);
@@ -132,21 +159,21 @@ let pre = null; // symbol passed in the link, e.g. from search
 async function trade(root, m, P, D, c) {
   const A = P[m];
   const held = Object.keys(A.pos);
-  const maps = new Map(await Promise.all(held.map(async (t) => [t, await D.map(t)])));
+  const maps = new Map(await Promise.all(held.map(async (t) => [t, await D.mapLive(t)])));
   const lastOf = (mp) => { const v = [...mp.values()]; return [v[v.length - 1], v[v.length - 2]]; };
   const rows = held.map((t) => {
     const [px, prev] = lastOf(maps.get(t)); const p = A.pos[t];
-    const old = A.fills.some((f) => f.t === t && f.side === 'buy' && f.d < D.last); // the day's move counts only for shares held before the last close
+    const old = A.fills.some((f) => f.t === t && f.side === 'buy' && f.d < D.lastLive); // the day's move counts only for shares held before the day began
     return { t, n: D.name(t), q: p.q, avg: p.avg, px, val: p.q * px, pnl: (px - p.avg) * p.q, ret: px / p.avg - 1, day: old ? (px - prev) * p.q : 0, d1: px / prev - 1 };
   });
   const inv = rows.reduce((a, r) => a + r.val, 0), V = A.cash + inv, day = rows.reduce((a, r) => a + r.day, 0);
   rows.forEach((r) => (r.w = r.val / V));
-  const bm = await D.map(MK[m].bench);
+  const bm = await D.mapLive(MK[m].bench);
   const b0 = bm.get(D.cal.find((d) => d >= A.created)), b1 = lastOf(bm)[0];
   const k = kpis([
     { l: 'Account value', v: money(m, V), d: `started with ${money(m, A.cash0)}` },
     { l: 'Total profit or loss', v: money(m, V - A.cash0), d: spct(V / A.cash0 - 1, 2), tone: V >= A.cash0 ? 'pos' : 'neg' },
-    { l: 'Last day', v: money(m, day), d: inv ? spct(day / (inv - day), 2) + ' on holdings' : 'no holdings', tone: day >= 0 ? 'pos' : 'neg' },
+    { l: D.liveDate ? 'Today so far' : 'Last day', v: money(m, day), d: inv ? spct(day / (inv - day), 2) + ' on holdings' : 'no holdings', tone: day >= 0 ? 'pos' : 'neg' },
     { l: 'Cash', v: money(m, A.cash), d: `${pct(A.cash / V, 0)} of the account` },
     { l: `${MK[m].benchName} since you started`, v: b0 && b1 ? spct(b1 / b0 - 1, 2) : '–', d: `account opened ${A.created}` },
   ]);
@@ -165,12 +192,13 @@ async function trade(root, m, P, D, c) {
   const preview = async () => {
     const t = iS.value.trim().toUpperCase(); const q = Math.floor(+iQ.value || 0);
     if (!D.list.some((s) => s.t === t)) { info.textContent = t ? 'Pick a symbol from the list.' : `${D.list.length} symbols available.`; curPx = null; return; }
-    const mp = await D.map(t); const [px, prev] = lastOf(mp); curPx = px;
+    const mp = await D.mapLive(t); const [px, prev] = lastOf(mp); curPx = px;
+    const lq = D.quote(t), isLive = D.liveDate && lq && lq.date === D.liveDate;
     const ref = type === 'market' ? px : +iL.value || px; const val = ref * q, ch = q ? charges(m, side, val, q) : { total: 0 };
     info.innerHTML = '';
-    info.append(h('div', {}, h('b', {}, D.name(t)), ` · last close ${money(m, px, 2)} (${spct(px / prev - 1, 2)})`),
+    info.append(h('div', {}, h('b', {}, D.name(t)), ` · ${isLive ? `delayed price at ${timeLabel(lq.ts, m)}` : 'last close'} ${money(m, px, 2)} (${spct(px / prev - 1, 2)})`),
       q ? h('div', {}, `${side === 'buy' ? 'Cost' : 'Proceeds'} about ${money(m, val, 0)} + charges ${money(m, ch.total, 2)}` + (side === 'buy' ? ` · cash after ${money(m, A.cash - val - ch.total)}` : ` · you hold ${A.pos[t] ? A.pos[t].q : 0}`)) : null,
-      h('div', { class: 'faint' }, P.mode === 'instant' ? 'Practice fill: executes now at the last close.' : type === 'market' ? `Fills at the next closing price after ${D.last}.` : type === 'limit' ? `Fills at the first close ${side === 'buy' ? 'at or below' : 'at or above'} your price, within 30 trading days.` : 'Sells at the first close at or below your price, within 30 trading days.'));
+      h('div', { class: 'faint' }, P.mode === 'instant' ? `Practice fill: executes now at the ${isLive ? 'latest delayed price' : 'last close'}.` : type === 'market' ? (sessionOn() ? 'Fills at the first delayed price published after your order, during this session.' : 'Fills at the first price of the next session that appears after your order (an intraday price, or the close if no intraday price is saved).') : type === 'limit' ? `Fills at the first close ${side === 'buy' ? 'at or below' : 'at or above'} your price, within 30 trading days.` : 'Sells at the first close at or below your price, within 30 trading days.'));
   };
   [iS, iQ, iL].forEach((x) => x.addEventListener('input', preview));
   if (pre) { iS.value = pre; pre = null; }
@@ -183,11 +211,14 @@ async function trade(root, m, P, D, c) {
     const reserved = Acc.orders.filter((o) => o.t === t && o.side === 'sell').reduce((a, o) => a + o.q, 0);
     if (side === 'sell' && (!Acc.pos[t] || Acc.pos[t].q - reserved < q)) { msg.textContent = `You can sell at most ${Acc.pos[t] ? Acc.pos[t].q - reserved : 0} shares of ${t}.`; return; }
     if (side === 'buy' && curPx && curPx * q > Acc.cash) { msg.textContent = `Not enough cash: about ${money(m, curPx * q)} needed, ${money(m, Acc.cash)} available.`; return; }
-    const o = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t, side, q, type, lim: type === 'market' ? null : +iL.value, placed: D.last, ts: new Date().toISOString() };
-    if (p.mode === 'instant' && type === 'market') { o.instant = true; const mp = await D.map(t); exec(m, Acc, o, D.last, lastOf(mp)[0]); }
+    // An order placed after a session has ended waits for the next session, so it can never fill at a price already known.
+    const ended = D.liveDate && Date.now() / 1000 > sessionHours(m, D.liveDate)[1];
+    const o = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t, side, q, type, lim: type === 'market' ? null : +iL.value, placed: ended ? D.liveDate : D.last, ts: new Date().toISOString() };
+    if (p.mode === 'instant' && type === 'market') { o.instant = true; const mp = await D.mapLive(t); exec(m, Acc, o, D.lastLive, lastOf(mp)[0]); }
     else Acc.orders.push(o);
     savePaper(p); rerender();
   };
+  function sessionOn() { if (!D.liveDate) return false; const [a, b] = sessionHours(m, D.liveDate); const now = Date.now() / 1000; return now >= a && now <= b; }
   const pT = panel({ title: 'Place an order', span: 5 });
   pT.body.append(h('div', { class: 'pt-ticket' }, iS, dl, sSide, sType, h('div', { class: 'pt-row' }, iQ, iL), info, button(side === 'buy' ? 'Place order' : 'Place order', place, 'primary'), msg));
   preview();

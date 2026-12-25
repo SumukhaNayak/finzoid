@@ -725,9 +725,181 @@ def build_algo():
     subprocess.run([sys.executable, "-X", "utf8", str(Path(__file__).resolve().parent / "build_algo.py")], check=True)
 
 
+# ---------------------------------------------------------------- technical scanner (part "ta")
+# Same definitions as src/lib/ta.js: averages seeded with a simple average, Wilder smoothing for RSI, ATR and ADX.
+def _expo(x, n, alpha):
+    x = np.asarray(x, float)
+    out = np.full(len(x), np.nan)
+    f = np.flatnonzero(np.isfinite(x))
+    if not len(f) or f[0] + n > len(x):
+        return out
+    f = f[0]
+    e = x[f:f + n].mean()
+    out[f + n - 1] = e
+    for i in range(f + n, len(x)):
+        if np.isfinite(x[i]):
+            e = alpha * x[i] + (1 - alpha) * e
+        out[i] = e
+    return out
+
+
+def _ema(x, n):
+    return _expo(x, n, 2 / (n + 1))
+
+
+def _rma(x, n):
+    return _expo(x, n, 1 / n)
+
+
+def _tr(h, l, c):
+    pc = np.r_[np.nan, c[:-1]]
+    tr = np.nanmax(np.vstack([h - l, np.abs(h - pc), np.abs(l - pc)]), axis=0)
+    tr[0] = h[0] - l[0]
+    return tr
+
+
+def ta_bars(t):
+    r = jload(PORTAL / "px" / f"{t}.json")
+    cal = jload(PORTAL / "cal.json")
+    n = len(r["c"])
+    df = pd.DataFrame({k: r.get(k) or [None] * n for k in ["o", "h", "l", "c", "a", "v"]}, index=cal[int(r["s"]):int(r["s"]) + n]).astype(float)
+    df = df[df.c.notna() & df.a.notna() & (df.c > 0)]
+    f = df.a / df.c
+    out = pd.DataFrame(index=df.index)
+    out["c"] = df.a
+    out["o"] = df.o.fillna(df.c) * f
+    out["h"] = np.maximum(df.h.fillna(df.c) * f, df.a)
+    out["l"] = np.minimum(df.l.fillna(df.c) * f, df.a)
+    out["v"] = df.v / f
+    return out
+
+
+def ta_one(df):
+    c, h, l, v = df.c.values, df.h.values, df.l.values, df.v.values
+    n = len(c)
+    if n < 260:
+        return None
+    s = pd.Series(c)
+    s20, s50, s200 = (s.rolling(k).mean().values for k in (20, 50, 200))
+    d = np.r_[np.nan, np.diff(c)]
+    ag, al = _rma(np.clip(d, 0, None), 14), _rma(np.clip(-d, 0, None), 14)
+    rsi = np.where(al == 0, 100, 100 - 100 / (1 + ag / np.where(al == 0, np.nan, al)))
+    m = _ema(c, 12) - _ema(c, 26)
+    sg = _ema(m, 9)
+    mid = s.rolling(20).mean().values
+    sd = s.rolling(20).std(ddof=0).values
+    bw = 4 * sd / mid
+    tr = _tr(h, l, c)
+    atr = _rma(tr, 14)
+    up, dn = np.r_[0, np.diff(h)], np.r_[0, -np.diff(l)]
+    pdm, mdm = np.where((up > dn) & (up > 0), up, 0.0), np.where((dn > up) & (dn > 0), dn, 0.0)
+    trs = _rma(tr, 14)
+    pdi, mdi = 100 * _rma(pdm, 14) / trs, 100 * _rma(mdm, 14) / trs
+    adx = _rma(100 * np.abs(pdi - mdi) / (pdi + mdi), 14)
+
+    def last_cross(a, b, look):
+        for i in range(n - 1, max(n - 1 - look, 1), -1):
+            if a[i - 1] <= b[i - 1] and a[i] > b[i]:
+                return n - 1 - i, 1
+            if a[i - 1] >= b[i - 1] and a[i] < b[i]:
+                return n - 1 - i, -1
+        return None, 0
+
+    gc_days, gc_dir = last_cross(s50, s200, 250)
+    mc_days, mc_dir = last_cross(m, sg, 60)
+    cmax = s.rolling(252).max().values
+    cmin = s.rolling(252).min().values
+    hi5 = any(c[i] >= cmax[i] for i in range(n - 5, n))
+    lo5 = any(c[i] <= cmin[i] for i in range(n - 5, n))
+    hh20, ll20 = h[-21:-1].max(), l[-21:-1].min()
+    bwr = bw[-252:]
+    bwp = float((bwr[np.isfinite(bwr)] < bw[-1]).mean() * 100)
+    vol_ok = np.isfinite(v[-21:]).all() and np.nanmean(v[-21:-1]) > 0
+    vr = float(v[-1] / np.nanmean(v[-21:-1])) if vol_ok else None
+    x = c[-1]
+    conds = [x > s20[-1], x > s50[-1], x > s200[-1], s50[-1] > s200[-1], m[-1] > sg[-1], rsi[-1] > 50, pdi[-1] > mdi[-1], c[-1] / c[-127] - 1 > 0]
+    trend = "up" if x > s50[-1] > s200[-1] else "down" if x < s50[-1] < s200[-1] else "mixed"
+    setups = []
+    if gc_days is not None and gc_days <= 10:
+        setups.append("gc" if gc_dir > 0 else "dc")
+    if mc_days is not None and mc_days <= 3:
+        setups.append("macd_up" if mc_dir > 0 else "macd_dn")
+    if rsi[-1] < 30:
+        setups.append("rsi_os")
+    if rsi[-1] > 70:
+        setups.append("rsi_ob")
+    if hi5:
+        setups.append("hi52")
+    if lo5:
+        setups.append("lo52")
+    if bwp <= 10:
+        setups.append("squeeze")
+    if vr is not None and vr >= 2:
+        setups.append("vol")
+    if x > hh20:
+        setups.append("brk")
+    if x < ll20:
+        setups.append("brkdn")
+    r = lambda k: round(float(c[-1] / c[-1 - k] - 1), 4)
+    return {
+        "d": df.index[-1], "c": round(float(x), 2), "ch1": r(1), "r1m": r(21), "r3m": r(63), "r6m": r(126), "r1y": r(252),
+        "mom": round(float(c[-22] / c[-253] - 1), 4),
+        "d20": round(float(x / s20[-1] - 1), 4), "d50": round(float(x / s50[-1] - 1), 4), "d200": round(float(x / s200[-1] - 1), 4),
+        "rsi": round(float(rsi[-1]), 1), "hist": round(float(m[-1] - sg[-1]), 3), "mcd": mc_days, "mcs": mc_dir, "gcd": gc_days, "gcs": gc_dir,
+        "pb": round(float((x - (mid[-1] - 2 * sd[-1])) / (4 * sd[-1])), 3) if sd[-1] else 0.5, "bwp": round(bwp, 1),
+        "atrp": round(float(atr[-1] / x), 4), "adx": round(float(adx[-1]), 1), "dip": bool(pdi[-1] > mdi[-1]),
+        "h52": round(float(x / h[-252:].max() - 1), 4), "l52": round(float(x / l[-252:].min() - 1), 4),
+        "vr": round(vr, 2) if vr is not None else None, "trend": trend, "tally": int(sum(bool(q) for q in conds)), "setups": setups,
+        "spark": [round(float(q), 2) for q in c[-60:]],
+    }
+
+
+def build_ta():
+    uni = jload(PORTAL / "universe.json")["series"]
+    rows, closes = [], {}
+    for u in uni:
+        if u["t"] == "USDINR":
+            continue
+        try:
+            df = ta_bars(u["t"])
+            one = ta_one(df)
+        except Exception as e:
+            print("ta skip", u["t"], e)
+            continue
+        if not one:
+            continue
+        rows.append({"t": u["t"], "n": u["n"], "g": u["g"], "s": u["s"], **one})
+        if u["g"] == "NIFTY 100":
+            closes[u["t"]] = df.c
+    stocks = [r for r in rows if r["g"] == "NIFTY 100"]
+    moms = sorted(r["mom"] for r in stocks)
+    for r in stocks:
+        r["mrank"] = round(100 * sum(m <= r["mom"] for m in moms) / len(moms))
+    # breadth: share of NIFTY 100 stocks above their 50- and 200-day averages, last three years
+    P = pd.DataFrame(closes).sort_index()
+    a200 = (P > P.rolling(200).mean()).where(P.rolling(200).mean().notna())
+    a50 = (P > P.rolling(50).mean()).where(P.rolling(50).mean().notna())
+    hist = pd.DataFrame({"a200": a200.mean(axis=1) * 100, "a50": a50.mean(axis=1) * 100}).dropna().iloc[-750:]
+    last = max(r["d"] for r in stocks)
+    today = [r for r in stocks if r["d"] == last]
+    breadth = {
+        "date": last, "n": len(today),
+        "a200": round(100 * np.mean([r["d200"] > 0 for r in today]), 1), "a50": round(100 * np.mean([r["d50"] > 0 for r in today]), 1),
+        "adv": sum(r["ch1"] > 0 for r in today), "dec": sum(r["ch1"] < 0 for r in today),
+        "hi52": sum("hi52" in r["setups"] for r in today), "lo52": sum("lo52" in r["setups"] for r in today),
+        "rsi_med": round(float(np.median([r["rsi"] for r in today])), 1),
+        "up": sum(r["trend"] == "up" for r in today), "down": sum(r["trend"] == "down" for r in today),
+        "hist": {"d": list(hist.index), "a200": [round(float(q), 1) for q in hist.a200], "a50": [round(float(q), 1) for q in hist.a50]},
+    }
+    out = {"built": IST.isoformat(timespec="minutes"), "date": last, "breadth": breadth, "rows": rows,
+           "note": "Prices adjusted for splits, bonuses and dividends. NIFTY 100 is today's list, so breadth history leaves out companies that dropped out."}
+    (OUT / "ta_scan.json").write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
+    print("ta rows", len(rows), "breadth", breadth["a200"], breadth["a50"])
+
+
 if __name__ == "__main__":
-    parts = sys.argv[1:] or ["iv", "flows", "vol", "credit", "mf", "brief", "algo", "us"]
-    fns = {"iv": build_iv, "flows": build_flows, "vol": build_vol, "credit": build_credit, "mf": build_mf, "brief": build_brief, "algo": build_algo, "us": build_us}
+    parts = sys.argv[1:] or ["iv", "flows", "vol", "credit", "mf", "brief", "ta", "algo", "us"]
+    fns = {"iv": build_iv, "flows": build_flows, "vol": build_vol, "credit": build_credit, "mf": build_mf, "brief": build_brief, "algo": build_algo, "us": build_us, "ta": build_ta}
     failed = []
     for p in parts:
         print(p)
