@@ -1,7 +1,7 @@
 {
-  "code": 10,
-  "name": "1.9",
+  "code": 11,
+  "name": "2.0",
   "apk": "https://github.com/SumukhaNayak/finzoid/releases/latest/download/FinZoid.apk",
-  "notes": "Portfolio Lab writes a full PDF report of your portfolio, with 69 metrics, a one-year outlook, market scenarios, the Algo model's view and a decision list. Prices refresh every 10 minutes in market hours. Updates now install from inside the app.",
+  "notes": "New FinZoid logo on the app icon, the start screen, the website and the portfolio reports. Also includes the FinZoid score, the Downside tab, the Signal backtest, plain-language reports and more option Greeks.",
   "date": "2026-12-25"
 }
