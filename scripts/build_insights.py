@@ -665,6 +665,56 @@ def build_brief():
     print(f"  brief {last}: {len(hl)} highlights, regime {out['regime']}")
 
 
+US_LIST = {
+    "SPY": ("SPDR S&P 500 ETF", "ETF"), "QQQ": ("Invesco Nasdaq-100 ETF", "ETF"), "DIA": ("SPDR Dow Jones ETF", "ETF"), "IWM": ("iShares Russell 2000 ETF", "ETF"),
+    "GLD": ("SPDR Gold Shares", "ETF"), "TLT": ("iShares 20+ Year Treasury ETF", "ETF"),
+    "AAPL": ("Apple", "Technology"), "MSFT": ("Microsoft", "Technology"), "NVDA": ("Nvidia", "Technology"), "AVGO": ("Broadcom", "Technology"),
+    "ORCL": ("Oracle", "Technology"), "AMD": ("Advanced Micro Devices", "Technology"), "ADBE": ("Adobe", "Technology"), "CRM": ("Salesforce", "Technology"),
+    "INTC": ("Intel", "Technology"), "CSCO": ("Cisco", "Technology"), "GOOGL": ("Alphabet", "Communication"), "META": ("Meta Platforms", "Communication"),
+    "NFLX": ("Netflix", "Communication"), "DIS": ("Walt Disney", "Communication"), "AMZN": ("Amazon", "Consumer"), "TSLA": ("Tesla", "Consumer"),
+    "HD": ("Home Depot", "Consumer"), "MCD": ("McDonald's", "Consumer"), "NKE": ("Nike", "Consumer"), "COST": ("Costco", "Consumer staples"),
+    "WMT": ("Walmart", "Consumer staples"), "PG": ("Procter & Gamble", "Consumer staples"), "KO": ("Coca-Cola", "Consumer staples"), "PEP": ("PepsiCo", "Consumer staples"),
+    "JPM": ("JPMorgan Chase", "Financials"), "BAC": ("Bank of America", "Financials"), "GS": ("Goldman Sachs", "Financials"), "MS": ("Morgan Stanley", "Financials"),
+    "V": ("Visa", "Financials"), "MA": ("Mastercard", "Financials"), "BRK-B": ("Berkshire Hathaway", "Financials"),
+    "UNH": ("UnitedHealth", "Healthcare"), "LLY": ("Eli Lilly", "Healthcare"), "JNJ": ("Johnson & Johnson", "Healthcare"), "MRK": ("Merck", "Healthcare"), "ABBV": ("AbbVie", "Healthcare"),
+    "XOM": ("Exxon Mobil", "Energy"), "CVX": ("Chevron", "Energy"), "CAT": ("Caterpillar", "Industrials"), "BA": ("Boeing", "Industrials"),
+}
+
+
+def build_us():
+    """Daily closes of US large caps and ETFs for the paper trading platform (public/data/us/)."""
+    import yfinance as yf
+    out = OUT.parent / "us"; (out / "px").mkdir(parents=True, exist_ok=True)
+    raw = yf.download(list(US_LIST), start="2022-01-01", auto_adjust=False, progress=False, group_by="ticker", threads=True)
+    # drop a bar that is still forming (US close is 1:30 or 2:30 am IST)
+    now_ny = pd.Timestamp.now(tz="America/New_York")
+    cutoff = (now_ny if now_ny.hour >= 17 else now_ny - pd.Timedelta(days=1)).normalize().tz_localize(None)
+    raw = raw[raw.index <= cutoff]
+    spy = raw["SPY"]["Close"].dropna()
+    cal = [d.strftime("%Y-%m-%d") for d in spy.index]
+    try:
+        old = json.loads((out / "index.json").read_text())["date"]
+    except Exception:
+        old = None
+    if old and cal[-1] < old:
+        raise RuntimeError(f"Yahoo US data only to {cal[-1]}, older than {old}")
+    rows = []
+    for t, (n, sec) in US_LIST.items():
+        try:
+            df = raw[t].reindex(spy.index)
+        except KeyError:
+            continue
+        c = df["Close"]; a = df["Adj Close"]
+        if c.dropna().empty:
+            continue
+        dump(out / "px" / f"{t}.json", {"t": t, "c": [r2(x) if pd.notna(x) else None for x in c], "a": [round(float(x), 4) if pd.notna(x) else None for x in a]})
+        cc = c.dropna()
+        rows.append({"t": t, "n": n, "s": sec, "c": r2(cc.iloc[-1]), "p": r2(cc.iloc[-2]), "y": r2(cc.iloc[-253]) if len(cc) > 253 else None})
+    dump(out / "cal.json", cal)
+    dump(out / "index.json", {"date": cal[-1], "built": date.today().isoformat(), "rows": rows})
+    print(f"  US: {len(rows)} symbols to {cal[-1]}")
+
+
 def build_algo():
     """Algo Trader backtest and live paper books (scripts/build_algo.py), run after the credit watch it uses."""
     import subprocess
@@ -676,8 +726,8 @@ def build_algo():
 
 
 if __name__ == "__main__":
-    parts = sys.argv[1:] or ["iv", "flows", "vol", "credit", "mf", "brief", "algo"]
-    fns = {"iv": build_iv, "flows": build_flows, "vol": build_vol, "credit": build_credit, "mf": build_mf, "brief": build_brief, "algo": build_algo}
+    parts = sys.argv[1:] or ["iv", "flows", "vol", "credit", "mf", "brief", "algo", "us"]
+    fns = {"iv": build_iv, "flows": build_flows, "vol": build_vol, "credit": build_credit, "mf": build_mf, "brief": build_brief, "algo": build_algo, "us": build_us}
     failed = []
     for p in parts:
         print(p)
