@@ -45,6 +45,7 @@ export async function render(root, tab, params = {}) {
 }
 
 const CHANGES = [
+  ['25 Dec 2026', 'Paper Trading estimates Indian capital gains tax on your trades (20% short-term, 12.5% long-term above Rs 1.25 lakh, 4% cess). 17 new glossary terms; the Overview links the new sections.'],
   ['25 Dec 2026', 'Paper Trading: trade 101 Indian (NIFTY 100 and gold) and 46 US stocks and ETFs with virtual money (Rs 10 lakh and $10,000) at real closing prices with real charges. Market, limit and stop-loss orders fill only at a close published after the order, so results cannot be gamed.'],
   ['25 Dec 2026', 'Algo Trader: a machine-learning stock selection system for the NIFTY 100 with risk management, a walk-forward backtest since 2018 against momentum and NIFTY, and two live paper-trading books (with and without a news-sentiment filter) updated every evening.'],
   ['25 Dec 2026', 'Portfolio Lab: build your own mix of stocks, indices, gold and mutual funds, then run performance, four VaR methods with a backtest, risk contributions, crisis replays, volatility forecasts, an optimiser, a goal planner and a holdings check on it. Share it with a link.'],

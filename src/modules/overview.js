@@ -23,6 +23,11 @@ const MODS = [
   { id: 'corp', code: 'CORP', title: 'Corporate Finance', text: 'Any company: DCF and reverse DCF, sensitivity grids, Monte Carlo, DDM / residual income / EVA / APV, an M&A lab, capex appraisal and real options.', tags: ['DCF', 'Reverse DCF', 'M&A'] },
   { id: 'invest', code: 'INVS', title: 'Investments', text: 'Portfolio optimizer with out-of-sample tests and Black–Litterman, a bond lab (duration, convexity, Nelson–Siegel, immunisation), a market regime monitor and an investor planner.', tags: ['Markowitz', 'Bonds', 'Allocation'] },
 ];
+const MODS3 = [
+  { id: 'plab', code: 'PLAB', title: 'Portfolio Lab', text: 'Build your own mix of stocks, indices, gold and mutual funds, then run four VaR methods with a backtest, crisis replays, volatility forecasts, an optimiser and a goal planner on it.', tags: ['VaR', 'Stress tests', 'Optimiser'] },
+  { id: 'algo', code: 'ALGO', title: 'Algo Trader', text: 'A machine-learning stock picker for the NIFTY 100 with risk management, tested walk-forward since 2018 and paper-traded live every evening, with and without a news filter.', tags: ['Gradient boosting', 'Walk-forward', 'FinBERT'] },
+  { id: 'paper', code: 'PAPER', title: 'Paper Trading', text: 'Trade Indian and US stocks with virtual money at real closing prices with real charges. Orders fill only at a close published after you place them.', tags: ['India', 'US', 'Real charges'] },
+];
 const MODS2 = [
   { id: 'today', code: 'TODAY', title: 'Market Today', text: 'An evening risk report written from live NSE data, next-day volatility forecasts with a public track record, IV rank and skew for every F&O stock, FII and DII positions, and a daily credit early-warning list.', tags: ['VaR', 'Rough vol', 'Credit watch'] },
   { id: 'news', code: 'NEWS', title: 'News and Sentiment', text: 'Live Indian market headlines scored by FinBERT, a finance language model, with the stock\'s abnormal return after each story, a daily tone index and an event study of whether news moves prices.', tags: ['NLP', 'FinBERT', 'Event study'] },
@@ -81,7 +86,10 @@ export async function render(root) {
       h('p', { html: '<b>Beyond the papers.</b> New tools extend each project: a VaR backtester, a general reverse-DCF engine, an M&A lab, real options, a portfolio optimizer and a bond lab. Each tool names the authors of the theory it uses.' }),
       h('p', { html: '<b>Keyboard:</b> Ctrl+K or / to search, 1 to 9 and 0 to switch modules, ? for all shortcuts.' }))));
 
-  root.append(h('div', { class: 'stack' }, hero, strip, h('div', { class: 'cards5' }, ...cards), h('div', { class: 'cards2' }, ...cards2), h('div', { class: 'grid' }, find, how)));
+  const cards3 = MODS3.map((m) => h('a', { class: 'mod-card', href: `#/${m.id}` },
+    h('div', { class: 'top' }, h('span', {}, m.code), h('span', { class: 'new' }, 'NEW')),
+    h('h4', {}, m.title), h('div', { class: 'tags' }, m.tags.join(' · ')), h('p', {}, m.text), h('div', { class: 'go' }, 'Open →')));
+  root.append(h('div', { class: 'stack' }, hero, strip, h('div', { class: 'cards2' }, ...cards3), h('div', { class: 'cards5' }, ...cards), h('div', { class: 'cards2' }, ...cards2), h('div', { class: 'grid' }, find, how)));
 
   // Sparklines from real data
   const sparkLayout = { margin: { l: 0, r: 0, t: 0, b: 0 }, xaxis: { visible: false }, yaxis: { visible: false }, showlegend: false, hovermode: false };

@@ -229,12 +229,38 @@ async function history(root, m, P, D, c) {
   p2.body.append(A.fills.length ? table({ columns: [{ key: 'd', label: 'Filled at close of' }, { key: 't', label: 'Symbol' }, { key: 'side', label: 'Side' }, { key: 'q', label: 'Qty', num: true }, { key: 'px', label: 'Price', num: true, fmt: (v) => fmt(v, 2) },
     { key: 'fee', label: 'Charges', num: true, fmt: (v) => money(m, v, 2) }, { key: 'pnl', label: 'Realised P&L', num: true, fmt: (v) => (v == null ? '–' : money(m, v)), cls: (v) => (v > 0 ? 'pos' : v < 0 ? 'neg' : '') }, { key: 'instant', label: 'Fill', fmt: (v) => (v ? 'practice' : 'realistic') }],
     rows: A.fills.slice().reverse(), maxHeight: 480 }) : read('No fills yet.'));
-  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, k), p1.el, p2.el));
+  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, k), p1.el, p2.el, m === 'in' ? taxPanel(A) : h('div', { class: 's12' }, read('Tax for an Indian resident on US shares: gains on shares held more than 24 months are taxed at 12.5%; shorter holdings at your income-tax slab rate. Dividends are taxed at slab after a 25% US withholding, which can usually be claimed as a foreign tax credit.'))));
   if (cv.length) {
     const tr = [line(cv.map((x) => x[0]), cv.map((x) => x[1]), 'Your account', c.accent)];
     if (b0) tr.push(line(cv.map((x) => x[0]), cv.map((x) => (x[2] == null ? null : A.cash0 * x[2] / b0[2])), MK[m].benchName, c.c[0], { line: { width: 1.3, dash: 'dot', color: c.c[0] } }));
     draw(c1, tr, { yaxis: { title: { text: MK[m].cur } }, hovermode: 'x unified', legend: { orientation: 'h', y: -0.15 }, ...(cv.length < 2 ? { xaxis: { type: 'category' } } : {}) });
   }
+}
+
+// Capital gains tax on Indian listed shares (rules from 23 Jul 2024): held up to 12 months short-term at 20%,
+// longer long-term at 12.5% on gains above Rs 1.25 lakh a financial year, plus 4% cess. Losses are netted.
+function taxPanel(A) {
+  const fy = (d) => { const y = +d.slice(0, 4), mo = +d.slice(5, 7); return mo >= 4 ? `FY ${y}-${String(y + 1).slice(2)}` : `FY ${y - 1}-${String(y).slice(2)}`; };
+  const firstBuy = {}, qty = {};
+  const per = {};
+  for (const f of A.fills) {
+    if (f.side === 'buy') { if (!firstBuy[f.t]) firstBuy[f.t] = f.d; qty[f.t] = (qty[f.t] || 0) + f.q; continue; }
+    const held = (new Date(f.d) - new Date(firstBuy[f.t] || f.d)) / 864e5;
+    const k = fy(f.d); per[k] = per[k] || { st: 0, lt: 0 };
+    per[k][held > 365 ? 'lt' : 'st'] += (f.pnl ?? 0) + 0.001 * f.px * f.q; // STT cannot be deducted from capital gains
+    qty[f.t] = (qty[f.t] || 0) - f.q;
+    if (qty[f.t] <= 1e-9) delete firstBuy[f.t]; // a later buy starts a new holding period
+  }
+  const rows = Object.entries(per).map(([k, v]) => {
+    let st = v.st, lt = v.lt;
+    if (st < 0) { lt += st; st = 0; } // a short-term loss can be set off against long-term gains
+    const ltTax = Math.max(0, lt - 125000);
+    return { k, st: v.st, lt: v.lt, tax: (0.2 * Math.max(st, 0) + 0.125 * ltTax) * 1.04 };
+  });
+  const p = panel({ title: 'Capital gains tax if these were real trades', sub: 'Indian resident, listed shares, estimate', span: 12, flush: true });
+  p.body.append(rows.length ? table({ columns: [{ key: 'k', label: 'Financial year' }, { key: 'st', label: 'Short-term gain', num: true, fmt: (v) => money('in', v), cls: (v) => (v >= 0 ? 'pos' : 'neg') }, { key: 'lt', label: 'Long-term gain', num: true, fmt: (v) => money('in', v), cls: (v) => (v >= 0 ? 'pos' : 'neg') }, { key: 'tax', label: 'Tax with 4% cess', num: true, fmt: (v) => money('in', v) }], rows, maxHeight: 0 }) : read('No sells yet, so no capital gains.'),
+    read('Shares held up to 12 months: short-term, taxed at 20%. Longer: long-term, taxed at 12.5% on gains above Rs 1.25 lakh in a financial year. A 4% cess is added. Short-term losses are set off first against long-term gains; STT is not deductible. The holding period counts from your first buy of the stock. This is an estimate for learning, not tax advice.'));
+  return p.el;
 }
 
 // ------------------------------------------------------------------ Rules
