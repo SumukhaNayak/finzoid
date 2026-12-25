@@ -157,6 +157,8 @@ async function quote(root, c) {
   if (ad) trows.push(['ADX', `${fmt(ad.adx[n], 0)}: ${ad.adx[n] > 25 ? 'a strong trend' : 'no strong trend'}, ${ad.pdi[n] > ad.mdi[n] ? 'buyers stronger' : 'sellers stronger'}`]);
   if (sr && sr.mrank != null) trows.push(['Momentum rank', `${sr.mrank} of 100 among NIFTY 100 stocks (12-month return skipping the last month)`]);
   if (sr && sr.setups.length) trows.push(['Today\'s setups', sr.setups.map((x) => SETUPS[x] || x).join(', ')]);
+  const SC = await load('insights/algo/scores').catch(() => null);
+  if (SC && SC.rows[id]) { const rk = SC.rows[id][1], q = Math.min(5, Math.max(1, Math.ceil(rk * 5))); trows.push(['Algo model', h('span', {}, `rank ${Math.round(rk * 100)}% of ${Object.keys(SC.rows).length} (${['', 'bottom fifth', 'lower middle', 'middle', 'upper middle', 'top fifth'][q]}) as of ${SC.asof}, shown ${SC.delay} trading days late; a weak signal. `, h('a', { href: '#/plab/outlook' }, 'Its record'))]); }
   pT.body.append(table({ columns: [{ key: 0, label: 'Reading', nosort: true }, { key: 1, label: 'What it says', nosort: true }], rows: trows, maxHeight: 0 }));
 
   // options, credit, news

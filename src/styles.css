@@ -487,6 +487,7 @@ input.plab-w { width: 90px; text-align: right; }
 .tape-item.live .p { color: var(--accent); }
 td.warn { color: var(--warn); }
 .wrapcells .tbl td { white-space: normal; line-height: 1.45; }
+.tbl tr.grp-top td { border-top: 1px solid var(--line-2); }
 td.strong { font-weight: 600; }
 .jobs-g { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 @media (max-width: 1100px) { .jobs-g { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

@@ -45,6 +45,9 @@ export async function render(root, tab, params = {}) {
 }
 
 const CHANGES = [
+  ['25 Dec 2026', 'Portfolio Lab report: download a typeset PDF report of your portfolio (summary, scorecard, holdings, performance, every metric, VaR, stress tests, scenarios, volatility, one-year outlook, Algo model view, signals, other mixes, alerts, decision list, method and definitions), or its LaTeX source to edit in Overleaf. Built on your device; nothing is uploaded.'],
+  ['25 Dec 2026', 'Portfolio Lab Outlook and Decisions tabs: the Algo Trader model\'s rank for each NIFTY 100 holding (5 trading days late) with its out-of-sample record, a one-year outlook with a GARCH volatility forecast, market scenarios (NIFTY, banks, IT, gold, the rupee), the sector mix, a scorecard and one decision list from every check. Performance now lists 69 metrics, monthly returns and the worst drawdowns.'],
+  ['25 Dec 2026', 'Delayed prices now refresh every 10 minutes in Indian market hours and every 15 minutes in US hours.'],
   ['25 Dec 2026', 'Technical alerts on My FinZoid: get a note when a stock\'s RSI reaches a level, or when it closes above or below its N-day average.'],
   ['25 Dec 2026', 'Stock Desk Compare: up to four stocks side by side, with growth of 100, falls from the previous high, returns, risk, ratios and the correlation of daily returns.'],
   ['25 Dec 2026', 'Stock Desk Screener: filter the NIFTY 100 on P/E, P/B, ROE, debt, dividend yield, profit growth, returns, RSI, trend and momentum, with seven ready-made screens and a CSV download. Results calendar: the next 60 days of results dates with the options market\'s implied move, and recent dividends.'],

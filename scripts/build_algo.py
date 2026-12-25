@@ -22,7 +22,7 @@ Design (all decisions are made after the close and filled at the NEXT close, so 
   Nov 2026, so it is used only in the live book as a risk filter: skip stocks with clearly negative news in the last
   3 days and nudge the ranking by recent sentiment. A second live book ignores news, so the effect is measured live.
 """
-import json, sys, math
+import json, sys, math, os
 from datetime import date
 from pathlib import Path
 
@@ -180,6 +180,41 @@ nmask = np.asarray(long["y"].isna() & (dl > lab_all.index.get_level_values("d").
 if nmask.any():
     prob[nmask] = final.predict_proba(long[nmask][names].values)[:, 1]
 P = pd.Series(prob, index=long.index).unstack("t").reindex(columns=A.columns)
+
+# ------------------------------------------------------------------ public model scores (Portfolio Lab, Stock Desk)
+# Scores are published DELAY trading days late, the same delay as open positions, so they cannot be copied live.
+# With them goes the out-of-sample record of the ranking: the average 5-day return against the median stock
+# for each fifth of the ranking, from the walk-forward predictions only (2018 onwards).
+def model_scores():
+    scored = P.dropna(how="all")
+    if len(scored) <= DELAY:
+        return
+    d = scored.index[-1 - DELAY]
+    row = scored.loc[d].dropna()
+    rk = row.rank(pct=True)
+    oos = pd.DataFrame({"p": prob, "fx": long["fx"].values, "d": np.asarray(dl)}).dropna()
+    oos = oos[oos.groupby("d")["p"].transform("size") >= 25]
+    oos["q"] = oos.groupby("d")["p"].transform(lambda s: np.floor(s.rank(method="first", pct=True).clip(upper=0.9999) * 5)).astype(int)
+    qs = []
+    for q in range(5):
+        x = oos[oos["q"] == q]["fx"]
+        qs.append({"q": q + 1, "fx": r4(x.mean()), "hit": r4((x > 0).mean())})
+    per = oos.groupby(["d", "q"])["fx"].mean().unstack("q")
+    spread = (per[4] - per[0]).dropna().iloc[::H]   # one value every H days: the 5-day windows do not overlap
+    ics = [f["ic"] for f in folds if f["ic"] is not None]
+    dump(OUT / "scores.json", {
+        "asof": str(d.date()), "newest": str(scored.index[-1].date()), "delay": DELAY, "horizon": H,
+        "rows": {t: [r4(row[t]), r4(rk[t])] for t in row.index},
+        "q": qs, "spread": {"mean": r4(spread.mean()), "t": r4(spread.mean() / (spread.std(ddof=1) / math.sqrt(len(spread)))), "n": int(len(spread))},
+        "ic": r4(float(np.mean(ics))) if ics else None, "ic_pos": int(sum(1 for x in ics if x > 0)), "folds": len(ics),
+        "from": str(oos["d"].min().date()),
+    })
+    print(f"  scores as of {d.date()}: top-minus-bottom fifth {spread.mean():.4%} per {H} days, t {spread.mean() / (spread.std(ddof=1) / math.sqrt(len(spread))):.2f}")
+
+
+model_scores()
+if os.environ.get("ALGO_SCORES_ONLY"):
+    sys.exit(0)
 
 # ------------------------------------------------------------------ portfolio simulation
 cov63 = None

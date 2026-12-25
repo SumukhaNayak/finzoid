@@ -6,12 +6,16 @@ import { pct, spct, rs, fmt, pval } from '../lib/format.js';
 import { getMe, setMe } from '../lib/store.js';
 import * as E from '../lib/pengine.js';
 import { signals as sigTab } from './plab_signals.js';
+import { outlookTab, decisionsTab } from './plab_outlook.js';
+import { full, ROWS, fmtMetric, monthly, episodes } from '../lib/metrics.js';
+import { collect } from '../lib/preport.js';
+import { saveBlob } from '../lib/native.js';
 
 export const meta = {
   title: 'Portfolio Lab',
   sub: 'Build your own mix of stocks, indices, gold and mutual funds, then run every FinZoid model on it.',
-  tabs: [['build', 'Build'], ['perf', 'Performance'], ['signals', 'Signals'], ['risk', 'Risk and VaR'], ['stress', 'Stress tests'], ['vol', 'Volatility forecast'],
-    ['opt', 'Optimise'], ['rebal', 'Rebalance planner'], ['sip', 'SIP backtest'], ['goal', 'Goal planner'], ['intel', 'Holdings check'], ['report', 'Report']],
+  tabs: [['build', 'Build'], ['perf', 'Performance'], ['signals', 'Signals'], ['outlook', 'Outlook'], ['actions', 'Decisions'], ['risk', 'Risk and VaR'], ['stress', 'Stress tests'], ['vol', 'Volatility forecast'],
+    ['opt', 'Optimise'], ['rebal', 'Rebalance planner'], ['sip', 'SIP backtest'], ['goal', 'Goal planner'], ['intel', 'Holdings check'], ['report', 'Report (PDF)']],
 };
 
 const DEFAULT = { h: [{ id: 'HDFCBANK', w: 20 }, { id: 'RELIANCE', w: 15 }, { id: 'INFY', w: 15 }, { id: 'GOLDBEES', w: 15 }, { id: 'MF:118632', w: 35 }], from: '3y', value: 1000000 };
@@ -64,7 +68,7 @@ export async function render(root, tab, params = {}) {
     root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, read(P.empty ? 'Your portfolio is empty. Open the <a href="#/plab/build">Build</a> tab and add a few holdings.' : 'These holdings share fewer than 60 trading days of history. Choose a longer window or a fund with more history on the <a href="#/plab/build">Build</a> tab.'))));
     return;
   }
-  const f = { build, perf, signals: (r, P, c) => sigTab(r, P, c, { getLab, setLab, rerender }), risk, stress, vol, opt, rebal, sip, goal, intel, report }[tab] || build;
+  const f = { build, perf, signals: (r, P, c) => sigTab(r, P, c, { getLab, setLab, rerender }), outlook: (r, P, c) => outlookTab(r, P, c, { getLab }), actions: (r, P, c) => decisionsTab(r, P, c, { getLab }), risk, stress, vol, opt, rebal, sip, goal, intel, report }[tab] || build;
   return f(root, P, c);
 }
 
@@ -174,7 +178,25 @@ async function perf(root, P, c) {
     rows: P.per.map((x, i) => ({ ...x, name: P.names[i], w: P.w[i] })), maxHeight: 0, initialSort: ['w', -1] }));
   const best = Math.max(...P.r), worst = Math.min(...P.r);
   const bi = P.r.indexOf(best), wi = P.r.indexOf(worst);
-  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, k), p1.el, p2.el, p3.el, p4.el, p5.el,
+  const FM = full(P.r, P.rb, P.A.dates), FB = full(P.rb, null, P.A.dates);
+  const BKEY = new Set(['bcagr', 'active', 'beta', 'corr', 'r2', 'alpha', 'alphaT', 'jensen', 'te', 'ir', 'upCap', 'dnCap', 'batting', 'roll1yBeat', 'treynor', 'm2', 'm2x']);
+  const mrows = ROWS.map(([g, l, key, f, ex]) => ({ g, l, p: fmtMetric(FM[key], f), b: BKEY.has(key) ? (key === 'beta' || key === 'corr' ? '1.00' : key === 'r2' ? '100.00%' : key === 'bcagr' ? fmtMetric(FM.bcagr, f) : key === 'm2' ? fmtMetric(FM.bcagr != null ? FB.am : null, f) : '–') : fmtMetric(FB[key], f), ex }));
+  const p6 = panel({ title: `All metrics (${ROWS.length})`, sub: 'Portfolio and NIFTY 50 over the same days', span: 12, flush: true, cls: 'wrapcells',
+    actions: [button('Download (CSV)', () => downloadCSV('finzoid-metrics.csv', mrows.map((r) => ({ group: r.g, metric: r.l, portfolio: r.p, nifty50: r.b, meaning: r.ex }))), 'sm'), h('a', { href: '#/plab/report', class: 'btn sm primary' }, 'PDF report')] });
+  p6.body.append(table({ columns: [{ key: 'g', label: 'Group', nosort: true }, { key: 'l', label: 'Metric', nosort: true }, { key: 'p', label: 'Portfolio', num: true, nosort: true, cls: 'strong' }, { key: 'b', label: 'NIFTY 50', num: true, nosort: true }, { key: 'ex', label: 'What it means', nosort: true, cls: 'faint' }],
+    rows: mrows, maxHeight: 0, rowClass: (r) => (mrows.indexOf(r) > 0 && mrows[mrows.indexOf(r) - 1].g !== r.g ? 'grp-top' : '') }));
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const mm = monthly(P.A.dates, P.r), yrs = [...new Set(mm.map((x) => x[0].slice(0, 4)))];
+  const ymap = new Map(E.yearly(P.A.dates, P.r)), ybm = new Map(E.yearly(P.A.dates, P.rb));
+  const mrow = yrs.map((y) => { const o = { y, yr: ymap.get(y), nf: ybm.get(y) }; mm.filter((x) => x[0].startsWith(y)).forEach((x) => { o['m' + x[0].slice(5)] = x[1]; }); return o; });
+  const tone = (v) => (v == null ? '' : v >= 0 ? 'pos' : 'neg');
+  const p7 = panel({ title: 'Monthly returns', sub: 'Calendar months; the year column compounds them', span: 12, flush: true });
+  p7.body.append(table({ columns: [{ key: 'y', label: 'Year' }, ...MON.map((m, i) => ({ key: 'm' + String(i + 1).padStart(2, '0'), label: m, num: true, nosort: true, fmt: (v) => (v == null ? '' : spct(v, 1)), cls: tone })),
+    { key: 'yr', label: 'Year', num: true, fmt: (v) => spct(v, 1), cls: (v) => tone(v) + ' strong' }, { key: 'nf', label: 'NIFTY 50', num: true, fmt: (v) => spct(v, 1), cls: tone }], rows: mrow, maxHeight: 0 }));
+  const p8 = panel({ title: 'Worst drawdowns', sub: 'Peak, lowest point and recovery', span: 12, flush: true });
+  p8.body.append(table({ columns: [{ key: 'depth', label: 'Fall', num: true, fmt: (v) => spct(v, 1), cls: 'neg' }, { key: 'peak', label: 'Peak' }, { key: 'trough', label: 'Lowest' }, { key: 'rec', label: 'Recovered', fmt: (v) => v || 'not yet' },
+    { key: 'fall', label: 'Days falling', num: true }, { key: 'back', label: 'Days to recover', num: true, fmt: (v) => (v == null ? '–' : v) }, { key: 'total', label: 'Total days', num: true }], rows: FM.ddList, maxHeight: 0 }));
+  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, k), p1.el, p2.el, p3.el, p4.el, p5.el, p6.el, p7.el, p8.el,
     h('div', { class: 's12' }, read(
       `Best day ${spct(best, 2)} on ${P.A.dates[bi + 1]}; worst day ${spct(worst, 2)} on ${P.A.dates[wi + 1]}.`,
       `Alpha is the yearly return left after removing what NIFTY's moves explain (beta × market). A t-statistic below 2 means it could easily be luck. Stocks use prices adjusted for splits and dividends; funds use NAV, which is after fund expenses.`))));
@@ -481,19 +503,35 @@ async function intel(root, P) {
 
 // ------------------------------------------------------------------ Report
 async function report(root, P) {
-  const V = getLab().value || 1000000;
-  const v99 = E.varAll(P.r, P.A.R, P.w, 0.99);
-  const S = await E.stress(P.ids, P.w, P.per.map((x) => x.beta));
-  const rc = E.riskContrib(P.A.R, P.w);
-  const worst = S.slice().sort((a, b) => a.port - b.port).slice(0, 3);
+  const L = getLab();
+  const status = h('span', { class: 'sub' });
+  const go = async (kind) => {
+    status.textContent = 'Running every analysis…';
+    try {
+      const R = await collect(P, L);
+      status.textContent = 'Writing the report…';
+      const { reportDoc } = await import('../lib/report_doc.js');
+      const doc = reportDoc(R);
+      const stamp = R.date;
+      if (kind === 'pdf') {
+        const { renderPDF } = await import('../lib/report_pdf.js');
+        const bytes = await renderPDF(doc);
+        await saveBlob(`FinZoid-portfolio-report-${stamp}.pdf`, bytes, 'application/pdf');
+      } else {
+        const { renderTeX } = await import('../lib/report_tex.js');
+        await saveBlob(`FinZoid-portfolio-report-${stamp}.tex`, new TextEncoder().encode(renderTeX(doc)), 'application/x-tex');
+      }
+      status.textContent = 'Done.';
+    } catch (e) { console.error(e); status.textContent = 'Could not build the report: ' + (e.message || e); }
+  };
   const s = P.st;
-  const pR = panel({ title: `Portfolio report · ${P.A.dates[P.A.dates.length - 1]}`, sub: 'FinZoid Portfolio Lab · Made by Sumukha K Nayak', span: 12, actions: [button('Print or save as PDF', () => window.print(), 'sm primary'), shareBtn(P),
-    button('Download daily values (CSV)', () => { const g = E.growth(P.r), b = E.growth(P.rb); downloadCSV('finzoid-portfolio.csv', P.A.dates.map((d, i) => ({ date: d, portfolio: g[i].toFixed(4), nifty50: b[i].toFixed(4) }))); }, 'sm')] });
-  pR.body.append(kpis(perfKpis(P)), read(
-    `<b>Holdings:</b> ${P.names.map((n, i) => `${n} ${pct(P.w[i])}`).join(', ')}. History ${P.A.dates[0]} to ${P.A.dates[P.A.dates.length - 1]} (${P.r.length} days).`,
-    `<b>Return:</b> ${pct(s.cagr)} a year against ${pct(s.bcagr)} for NIFTY 50, with volatility ${pct(s.vol)} (NIFTY ${pct(s.bvol)}). Sharpe ${fmt(s.sharpe)}, worst fall ${pct(s.mdd)}. Beta ${fmt(s.beta)}; alpha ${spct(s.alpha)} a year (t = ${fmt(s.alphaT)}${Math.abs(s.alphaT) < 2 ? ', not significant' : ''}).`,
-    `<b>Risk:</b> on ${rs(V)}, the one-day 99% VaR is ${rs(v99[2].v * V)} (filtered historical) and ${rs(v99[0].v * V)} (plain historical); the average loss on the worst 1% of days is ${rs(v99[2].es * V)}. The largest share of risk comes from ${P.names[rc.share.indexOf(Math.max(...rc.share))]} (${pct(Math.max(...rc.share))}).`,
-    `<b>Stress:</b> ${worst.map((w) => `${w.n} ${spct(w.port)} (NIFTY ${spct(w.nifty)})`).join('; ')}.`,
+  const pR = panel({ title: 'Portfolio report', sub: 'A typeset PDF of every analysis on this portfolio, ready to download, print or share', span: 12,
+    actions: [button('Download PDF report', () => go('pdf'), 'sm primary'), button('LaTeX source (.tex)', () => go('tex'), 'sm'),
+      button('Daily values (CSV)', () => { const g = E.growth(P.r), b = E.growth(P.rb); downloadCSV('finzoid-portfolio.csv', P.A.dates.map((d, i) => ({ date: d, portfolio: g[i].toFixed(4), nifty50: b[i].toFixed(4) }))); }, 'sm'), shareBtn(P)] });
+  pR.body.append(h('div', { class: 'wl-bar' }, status), kpis(perfKpis(P)), read(
+    `<b>Holdings:</b> ${P.names.map((n, i) => `${n} ${pct(P.w[i])}`).join(', ')}. History ${P.A.dates[0]} to ${P.A.dates[P.A.dates.length - 1]} (${P.r.length} days). Return ${pct(s.cagr)} a year against ${pct(s.bcagr)} for NIFTY 50; volatility ${pct(s.vol)}; Sharpe ${fmt(s.sharpe)}; worst fall ${pct(s.mdd)}.`,
+    '<b>What the PDF contains:</b> summary and scorecard; holdings with each one\'s return and risk contribution; performance charts, trailing and calendar returns, monthly returns and the worst drawdowns; every metric (returns, risk, risk-adjusted ratios and figures against NIFTY 50); VaR and expected shortfall by four methods with a backtest; stress tests and market scenarios; volatility forecasts; a one-year outlook; the Algo Trader model view; rule signals; optimised mixes; holdings alerts; the decision list; method notes and definitions.',
+    'The PDF is typeset in the browser in the style of a LaTeX article (Latin Modern fonts, numbered sections, booktabs tables). The .tex file is the same report as LaTeX source: open it in Overleaf or any TeX installation to edit and compile it. Change the history window above to report a different period. Nothing is uploaded: the report is built on this device.',
     'Past data, study only, not investment advice.'));
   root.append(h('div', { class: 'grid' }, pR.el));
 }

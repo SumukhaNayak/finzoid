@@ -8,6 +8,7 @@ import * as T from '../lib/ta.js';
 import { bars } from '../lib/bars.js';
 import { ready as liveReady, withLive } from '../lib/live.js';
 import { getMe } from '../lib/store.js';
+import { modelView } from '../lib/panalysis.js';
 
 const SETS = {
   trend: { name: 'Trend follower', text: 'Holds what is in an uptrend and exits on a downtrend or a broken trailing stop. Adds only when the trend is up and RSI is below 70.' },
@@ -81,19 +82,13 @@ function record(set, B) {
   return { sh: bt.stats.sharpe, bh: bt.bhStats.sharpe, cagr: bt.stats.cagr, bcagr: bt.bhStats.cagr };
 }
 
-export async function signals(root, P, c, { getLab, setLab, rerender }) {
+// Rule outputs for every holding, used by this tab, the Decisions tab and the report.
+export async function computeSignals(P, L) {
   await liveReady();
-  const L = getLab();
   const o = { set: 'trend', stop: 0.15, maxW: 0.25, ...(L.sig || {}) };
   const costs = L.cost || {};
   const port = getMe2();
-  const save = (patch) => { setLab({ sig: { ...o, ...patch } }); rerender(); };
-  const ctl = h('div', { class: 'plab-goal' },
-    seg({ label: 'Rules', options: Object.entries(SETS).map(([k, s]) => [k, s.name]), value: o.set, onChange: (v) => save({ set: v }) }),
-    numInput({ label: 'Stop-loss below your buy price', value: +(o.stop * 100).toFixed(1), suffix: '%', onChange: (v) => save({ stop: Math.max(1, Math.min(90, v)) / 100 }) }),
-    numInput({ label: 'Largest weight allowed', value: +(o.maxW * 100).toFixed(1), suffix: '%', onChange: (v) => save({ maxW: Math.max(2, Math.min(100, v)) / 100 }) }));
-
-  const [R, credit, iv] = await Promise.all([regime(), load('insights/credit_watch').catch(() => null), load('insights/iv_latest').catch(() => null)]);
+  const [R, credit, iv, MV] = await Promise.all([regime(), load('insights/credit_watch').catch(() => null), load('insights/iv_latest').catch(() => null), modelView(P)]);
   const rc = E.riskContrib(P.A.R, P.w).share;
   const cut = Date.now() - 4 * 864e5;
   const rows = await Promise.all(P.ids.map(async (id, k) => {
@@ -121,9 +116,22 @@ export async function signals(root, P, c, { getLab, setLab, rerender }) {
       const lt = new Date(Date.parse(bd) + 366 * 864e5).toISOString().slice(0, 10);
       tax = held > 365 ? 'long-term: gains taxed at 12.5% above Rs 1.25 lakh a year' : px > cost ? `short-term until ${lt} (${365 - held} days): gains taxed at 20% before that, 12.5% after` : 'short-term loss: can be set off against other gains';
     }
-    return { id, name, px, d1: n ? px / B.c[n - 1] - 1 : null, cost, pnl: cost ? px / cost - 1 : null, trend, rsi, w: P.w[k], v: j.v, why: j.why, rec: record(o.set, B), tax, live: !!B.live };
+    return { id, name, px, d1: n ? px / B.c[n - 1] - 1 : null, cost, pnl: cost ? px / cost - 1 : null, trend, rsi, w: P.w[k], v: j.v, why: j.why, rec: record(o.set, B), tax, live: !!B.live, mdl: MV ? MV.rows[k] : null };
   }));
   rows.sort((x, y) => ORDER[x.v] - ORDER[y.v] || y.w - x.w);
+  return { o, R, rows, MV, set: SETS[o.set] };
+}
+
+export async function signals(root, P, c, { getLab, setLab, rerender }) {
+  const L = getLab();
+  const { o, R, rows, MV } = await computeSignals(P, L);
+  const costs = L.cost || {};
+  const port = getMe2();
+  const save = (patch) => { setLab({ sig: { ...o, ...patch } }); rerender(); };
+  const ctl = h('div', { class: 'plab-goal' },
+    seg({ label: 'Rules', options: Object.entries(SETS).map(([k, s]) => [k, s.name]), value: o.set, onChange: (v) => save({ set: v }) }),
+    numInput({ label: 'Stop-loss below your buy price', value: +(o.stop * 100).toFixed(1), suffix: '%', onChange: (v) => save({ stop: Math.max(1, Math.min(90, v)) / 100 }) }),
+    numInput({ label: 'Largest weight allowed', value: +(o.maxW * 100).toFixed(1), suffix: '%', onChange: (v) => save({ maxW: Math.max(2, Math.min(100, v)) / 100 }) }));
 
   const cnt = (v) => rows.filter((r) => r.v === v).length;
   const k = kpis([
@@ -143,6 +151,7 @@ export async function signals(root, P, c, { getLab, setLab, rerender }) {
     { key: 'w', label: 'Weight', num: true, fmt: (v) => pct(v, 0) }, { key: 'trend', label: 'Trend', cls: (v) => (v === 'up' ? 'pos' : v === 'down' ? 'neg' : '') }, { key: 'rsi', label: 'RSI', num: true, fmt: (v) => fmt(v, 0) },
     { key: 'v', label: 'Rules say', cls: (v) => tone(v) + ' strong' },
     { key: 'why', label: 'Why', nosort: true, fmt: (v, r) => [v.join('; '), r.tax ? `Tax: ${r.tax}.` : ''].filter(Boolean).join('. ') },
+    { key: 'mdl', label: `Algo model (${MV ? MV.asof : 'n/a'})`, nosort: true, fmt: (v) => (v && v.cov ? h('a', { href: '#/plab/outlook', title: `Rank ${Math.round(v.rank * 100)}% of ${MV.n} NIFTY 100 stocks` }, `${v.qn} · ${Math.round(v.rank * 100)}%`) : '–'), cls: (v) => (v && v.cov ? (v.q >= 4 ? 'pos' : v.q <= 2 ? 'neg' : '') : '') },
     { key: 'rec', label: 'Rule vs holding, 5 years (Sharpe)', num: true, nosort: true, fmt: (v) => (v ? `${fmt(v.sh, 2)} vs ${fmt(v.bh, 2)}` : '–'), cls: (v) => (v ? (v.sh > v.bh ? 'pos' : 'neg') : '') }],
     rows, maxHeight: 0 }));
 
@@ -156,7 +165,8 @@ export async function signals(root, P, c, { getLab, setLab, rerender }) {
   root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, ctl), h('div', { class: 's12' }, read(`<b>${SETS[o.set].name}.</b> ${SETS[o.set].text} The last column tests the timing part of these rules on each holding over five years, with charges: where the rule's Sharpe ratio is below the holding's own, the rule did not help on that holding.`)),
     h('div', { class: 's12' }, k), pS.el, pC.el, h('div', { class: 's12' }, read(
       'Add, Hold, Watch, Trim and Exit are the mechanical outputs of the rules described above, applied to public prices; they are not research or advice, and FinZoid is not registered with SEBI as an investment adviser or research analyst. Mutual funds use their daily NAV, so intraday and range-based checks do not apply to them. Delayed prices are from Yahoo Finance and can be up to about 15 minutes old.',
-      'Buy prices from My FinZoid → My portfolio are filled in automatically when the symbols match.'))));
+      'Buy prices from My FinZoid → My portfolio are filled in automatically when the symbols match.',
+      MV ? `<b>Algo model column.</b> The machine-learning model from <a href="#/algo">Algo Trader</a> ranks the NIFTY 100 stocks by the chance of beating the median stock over the next ${MV.horizon} trading days. Ranks are shown ${MV.delay} trading days late (as of ${MV.asof}), like the Algo Trader's open positions. The edge is small: since ${MV.from.slice(0, 4)}, the top fifth beat the bottom fifth by ${(MV.spread.mean * 100).toFixed(2)}% per ${MV.horizon} days on average (t = ${MV.spread.t.toFixed(2)}). Funds, gold, indices and US stocks are not ranked. Details on the <a href="#/plab/outlook">Outlook</a> tab.` : ''))));
 }
 
 function getMe2() {

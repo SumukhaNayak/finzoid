@@ -49,7 +49,8 @@ function results(root, B, c) {
   root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, k), p1.el, p2.el, p3.el, p4.el,
     h('div', { class: 's12' }, read(
       '<b>Read this before trusting any number.</b> The stock list is today\'s NIFTY 100, so companies that were dropped from the index after doing badly are missing (survivorship bias). This flatters every strategy, and most of all the equal-weight NIFTY 100 line. Dividends are included through adjusted prices; taxes are not. Every number is from paper trading on past data.',
-      'No part of this page is a recommendation. Live positions are shown only after a delay. See <a href="#/algo/how">How it works</a>.'))));
+      'No part of this page is a recommendation. Live positions are shown only after a delay. See <a href="#/algo/how">How it works</a>.',
+      '<b>Use the model on your own portfolio.</b> Portfolio Lab shows this model\'s rank for every NIFTY 100 stock you hold, with the same delay, on its <a href="#/plab/outlook">Outlook</a> and <a href="#/plab/signals">Signals</a> tabs, and lists it in the <a href="#/plab/actions">Decisions</a> tab and the <a href="#/plab/report">PDF report</a>.'))));
   const paint = (type) => draw(c1, Object.entries(B.curves).map(([k, v]) => line(B.d, v, k, COL(c)[k], { line: { width: k.startsWith('ML +') ? 2.4 : 1.4, color: COL(c)[k] } })),
     { yaxis: { type, title: { text: 'Rs' } }, hovermode: 'x unified', legend: { orientation: 'h', y: -0.15 } });
   paint('log');
