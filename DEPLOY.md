@@ -77,12 +77,20 @@ The app is the same website packed into an Android app with Capacitor. It works 
 
 **Send it to people:** share `FinZoid.apk` (Google Drive, WhatsApp, email). On their phone: open the file → allow "Install unknown apps" for that app when asked → Install. Android shows a warning because the app is not from the Play Store; that is normal for any APK.
 
-**Make a new version after changing anything:**
+**Link to send friends (always the newest version):**
+https://github.com/SumukhaNayak/finzoid/releases/latest/download/FinZoid.apk
 
-1. Change the code or text as usual and check it with `npm run dev`.
-2. In `android/app/build.gradle`, raise `versionCode` by 1 (and `versionName`, e.g. 1.2).
-3. In Git Bash, in this folder: `./build-apk.sh`
-4. Send the new `FinZoid.apk`. It installs over the old one and keeps the user's settings.
+**In-app updates (from version 1.9).** On every start the app reads `data/app_version.json` from the website. When that file lists a higher `code` than the installed app, a banner says "FinZoid <version> is available" with Update and Later. Update downloads the APK inside the app and opens Android's install screen (the first time, Android asks to allow FinZoid to install apps). If anything fails, the download link opens in the browser instead. Phones on 1.8 or older have no update check: send them the link above once.
+
+**Release a new version (three steps):**
+
+1. **Build.** Raise `versionCode` by 1 and set `versionName` in `android/app/build.gradle`, then in Git Bash in this folder run `./build-apk.sh`. It signs `FinZoid.apk` with the key in `android-signing/`.
+2. **Upload to a GitHub Release.** In Git Bash:
+   `gh release create app-v1.10 FinZoid.apk --repo SumukhaNayak/finzoid --title "FinZoid 1.10" --notes "What changed"`
+   (on github.com: Releases → Draft a new release → tag `app-v1.10` → attach `FinZoid.apk` → Publish). Keep the file name `FinZoid.apk`, so the link above always gives the newest release.
+3. **Bump the version file.** In `public/data/app_version.json` set `code`, `name`, `notes` and `date`, then commit and push. The site deploys by itself, and every installed app (1.9 or newer) shows the update banner at its next start.
+
+Upload the release (step 2) before pushing the version file (step 3), or the banner would point at the old APK. Never commit `FinZoid.apk` or `android-signing/` to git.
 
 **Keep `android-signing/` safe** (copy it to Google Drive). Android only accepts an update signed with the same key. If the key is lost, people must uninstall the old app before installing a new one. Never upload this folder publicly; `.gitignore` already leaves it out.
 
@@ -135,15 +143,11 @@ create policy "own row" on finzoid_profiles for all
    `SUPABASE_ANON_KEY` in `src/config.js`. Commit and push. (The anon key is meant to be public; the policy above
    keeps each person's row private.)
 
-### 4. Delayed intraday prices every 10 minutes (optional)
+### 4. Delayed intraday prices every 10 minutes (switched on 25 Dec 2026)
 
-Without this step, delayed prices (up to about 15 minutes old) still refresh with every news run, which is every 3 hours.
-To refresh them every 10 minutes during NSE and US market hours:
-
-1. On github.com, open the repository, then **Add file → Create new file**.
-2. Name it `.github/workflows/live.yml` and paste the contents of `ops/live.yml` from this folder. Commit it.
-3. Wait for the first run (Actions tab, "live prices"). It creates a branch called `live` holding `quotes.json`.
-4. In `src/config.js` set `LIVE_BRANCH_URL = 'https://raw.githubusercontent.com/SumukhaNayak/finzoid/live/quotes.json'` and push.
+The workflow `.github/workflows/live.yml` (a copy is in `ops/live.yml`) runs every 10 minutes in NSE hours and every 15 minutes in US hours on weekdays. Each run writes `quotes.json` to the `live` branch, and the website and the app (1.9 or newer) read it through `LIVE_BRANCH_URL` in `src/config.js`:
+`https://raw.githubusercontent.com/SumukhaNayak/finzoid/live/quotes.json`.
+Without it, delayed prices still refresh with every news run, every 3 hours.
 
 The job runs about 150 times a weekday for about a minute each, well inside the free GitHub Actions minutes for a public repository.
-Prices come from Yahoo Finance and are delayed; FinZoid does not show real-time exchange data, which needs a paid NSE licence.
+Prices come from Yahoo Finance and are delayed by up to about 15 minutes; FinZoid does not show real-time exchange data, which needs a paid NSE licence.

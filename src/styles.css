@@ -508,3 +508,11 @@ td.strong { font-weight: 600; }
 .scr-grid input { width: 100%; }
 @media (max-width: 1100px) { .scr-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .scr-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+
+/* in-app update banner (Android app) */
+.update-bar { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 9999; background: var(--panel); border: 1px solid var(--accent); border-radius: 10px; padding: 12px 14px; box-shadow: 0 8px 30px rgba(0,0,0,.45); display: flex; flex-direction: column; gap: 6px; max-width: 560px; margin: 0 auto; }
+.update-bar b { color: var(--accent); }
+.update-msg { color: var(--text-2); font-size: 13px; line-height: 1.45; }
+.update-status { font-size: 12px; color: var(--text); }
+.update-status:empty { display: none; }
+.update-btns { display: flex; gap: 8px; justify-content: flex-end; }

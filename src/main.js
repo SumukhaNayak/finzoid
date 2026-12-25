@@ -8,6 +8,7 @@ import './styles.css';
 import { h } from './lib/ui.js';
 import { purgeAll } from './lib/chart.js';
 import { wireExternalLinks } from './lib/native.js';
+import { checkUpdate } from './lib/appupdate.js';
 import { openSearch } from './lib/search.js';
 import { addRecent } from './lib/store.js';
 // read before the first page saves anything: has this browser used FinZoid before?
@@ -283,6 +284,7 @@ async function extras() {
 buildSidebar();
 buildTape();
 extras();
+checkUpdate();
 freshness();
 wireExternalLinks();
 window.addEventListener('hashchange', () => route());
