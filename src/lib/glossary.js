@@ -1,5 +1,11 @@
 // Plain-English definitions of the terms used across FinZoid. [term, area, definition]
 export const GLOSSARY = [
+  ['XIRR', 'Investments', 'The yearly return on a series of payments made on different dates, such as SIP instalments. It is the rate at which the values of all instalments, grown to the end date, add up to the final value. Fund houses report SIP returns this way.'],
+  ['SIP (systematic investment plan)', 'Investments', 'Investing a fixed amount at regular intervals, usually monthly. Each instalment buys more units when prices are low and fewer when they are high.'],
+  ['Step-up SIP', 'Investments', 'A SIP whose amount rises by a fixed percentage each year, usually in line with income. A 10% step-up on Rs 5,000 means Rs 5,500 a month in the second year.'],
+  ['Rebalancing', 'Investments', 'Buying and selling to bring a portfolio back to its target weights after prices have moved. It sells what has risen and buys what has fallen, and it has costs: charges and, on gains, tax.'],
+  ['Repo rate', 'Rates', 'The rate at which the RBI lends overnight to banks against government bonds. It is the main policy rate. Floating-rate loans linked to it change rate at their next reset.'],
+  ['Prepayment', 'Loans', 'Paying back part of a loan before it is due. It cuts the amount owed at once, so later interest falls. Early prepayments save the most interest.'],
   ['EMI (equated monthly instalment)', 'Loans', 'The fixed monthly payment that repays a loan with interest over its tenure. Early EMIs are mostly interest; later ones mostly principal. Prepaying principal early saves the most interest.'],
   ['Value at Risk (VaR)', 'Market risk', 'The loss that should not be exceeded on a given share of days. A 1-day 99% VaR of 2% means that on 99 days out of 100 the loss is below 2%.'],
   ['Expected Shortfall (ES)', 'Market risk', 'The average loss on the days that are worse than VaR. It looks inside the tail, which VaR ignores. Basel market-risk rules now use 97.5% ES.'],
