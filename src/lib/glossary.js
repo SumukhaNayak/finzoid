@@ -1,5 +1,11 @@
 // Plain-English definitions of the terms used across FinZoid. [term, area, definition]
 export const GLOSSARY = [
+  ['Relative rotation graph', 'Technical analysis', 'A chart of sectors by relative strength against the market (across) and the change in that strength (up), created by Julius de Kempenaer. Sectors tend to move clockwise through Improving, Leading, Weakening and Lagging.'],
+  ['Seasonality', 'Statistics', 'A pattern tied to the calendar, such as a month that has often been strong. With only a few years per month, many such patterns are chance; test them before believing them.'],
+  ['Risk-neutral probability', 'Derivatives', 'The odds implied by option prices, as if investors did not care about risk. Useful for pricing, but not a forecast: real-world odds differ by the risk premium.'],
+  ['Straddle and strangle', 'Derivatives', 'Buying a call and a put on the same underlying: at the same strike (straddle) or at strikes away from the price (strangle). They profit from a large move in either direction.'],
+  ['Iron condor', 'Derivatives', 'Selling a put spread and a call spread around the current price. It earns the premium if the price stays in a range, and the bought wings cap the loss.'],
+  ['Put-call parity forward', 'Derivatives', 'The forward price implied by a call and a put at the same strike: F = K + e^(rT)(C − P). It builds in dividends and carry without needing them separately.'],
   ['RSI (relative strength index)', 'Technical analysis', 'An oscillator from 0 to 100 comparing average gains with average losses over 14 days (Wilder 1978). Above 70 is called overbought, below 30 oversold; in strong trends it can stay there for weeks.'],
   ['MACD', 'Technical analysis', 'The 12-day exponential average minus the 26-day one, with a 9-day average of that gap as its signal line. MACD above its signal means short-term momentum is rising.'],
   ['Bollinger bands', 'Technical analysis', 'A 20-day average plus and minus two standard deviations. Very narrow bands (a squeeze) often come before a large move, in either direction.'],

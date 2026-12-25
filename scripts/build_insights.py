@@ -897,9 +897,56 @@ def build_ta():
     print("ta rows", len(rows), "breadth", breadth["a200"], breadth["a50"])
 
 
+# ---------------------------------------------------------------- company fundamentals (part "fund")
+# Only ratios that do not depend on the reporting currency are kept: some Indian companies (Infosys, for one)
+# report revenue and EBITDA in US dollars on Yahoo while prices are in rupees, which breaks amounts and EV/EBITDA.
+FUND_KEYS = {"marketCap": "mcap", "trailingPE": "pe", "forwardPE": "fpe", "priceToBook": "pb", "returnOnEquity": "roe", "returnOnAssets": "roa",
+             "operatingMargins": "opm", "profitMargins": "npm", "revenueGrowth": "revg", "earningsGrowth": "epsg", "debtToEquity": "de",
+             "dividendYield": "dy", "heldPercentInsiders": "insiders", "heldPercentInstitutions": "inst", "trailingEps": "eps", "bookValue": "bv",
+             "fullTimeEmployees": "emp", "industry": "ind", "website": "web"}
+
+
+def build_fund():
+    import time
+    import yfinance as yf
+    uni = [u for u in jload(PORTAL / "universe.json")["series"] if u["g"] == "NIFTY 100"]
+    old = jload(OUT / "fund.json", {"rows": {}})["rows"]
+    rows = {}
+    for u in uni:
+        try:
+            info = yf.Ticker(u["t"] + ".NS").info
+        except Exception as e:
+            print("fund skip", u["t"], e)
+            continue
+        r = {}
+        for k, short in FUND_KEYS.items():
+            v = info.get(k)
+            if isinstance(v, (int, float)) and not math.isfinite(v):
+                v = None
+            r[short] = v
+        if r.get("de") is not None:
+            r["de"] = round(r["de"] / 100, 3)  # Yahoo gives debt to equity in per cent
+        if r.get("dy") is not None:
+            r["dy"] = round(r["dy"] / 100, 5)  # Yahoo now gives dividend yield in per cent
+        if r.get("mcap"):
+            r["mcap"] = round(r["mcap"] / 1e7)  # rupees crore
+        summ = (info.get("longBusinessSummary") or "").strip()
+        r["about"] = summ[:420].rsplit(". ", 1)[0] + "." if len(summ) > 420 else summ
+        if r.get("pe") is None and r.get("mcap") is None:
+            continue
+        rows[u["t"]] = r
+        time.sleep(0.25)
+    if len(rows) < 0.5 * max(1, len(old)):
+        print("fund: too few rows", len(rows), "keeping the last file")
+        return
+    out = {"built": IST.isoformat(timespec="minutes"), "source": "Yahoo Finance company data; ratios only, latest reported figures", "rows": rows}
+    (OUT / "fund.json").write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
+    print("fund rows", len(rows))
+
+
 if __name__ == "__main__":
-    parts = sys.argv[1:] or ["iv", "flows", "vol", "credit", "mf", "brief", "ta", "algo", "us"]
-    fns = {"iv": build_iv, "flows": build_flows, "vol": build_vol, "credit": build_credit, "mf": build_mf, "brief": build_brief, "algo": build_algo, "us": build_us, "ta": build_ta}
+    parts = sys.argv[1:] or ["iv", "flows", "vol", "credit", "mf", "brief", "ta", "fund", "algo", "us"]
+    fns = {"iv": build_iv, "flows": build_flows, "vol": build_vol, "credit": build_credit, "mf": build_mf, "brief": build_brief, "algo": build_algo, "us": build_us, "ta": build_ta, "fund": build_fund}
     failed = []
     for p in parts:
         print(p)

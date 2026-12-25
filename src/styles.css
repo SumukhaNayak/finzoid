@@ -491,3 +491,15 @@ td.strong { font-weight: 600; }
 .jobs-g { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 @media (max-width: 1100px) { .jobs-g { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 860px) { .jobs-g { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+/* Stock Desk quote header */
+.sd-head { display: grid; grid-template-columns: minmax(0, 1.6fr) auto minmax(180px, 1fr) auto; gap: 18px; align-items: center; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.sd-name { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+.sd-sub { color: var(--text2); font-size: 12px; margin-top: 3px; }
+.sd-big { font-family: 'JetBrains Mono', monospace; font-size: 24px; font-weight: 600; }
+.sd-px .pos, .sd-px .neg { font-size: 12px; margin-top: 2px; }
+.sd-rl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
+.sd-bar { position: relative; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--neg), var(--faint), var(--pos)); opacity: .85; }
+.sd-bar i { position: absolute; top: -4px; width: 3px; height: 14px; margin-left: -1px; background: var(--text); border-radius: 2px; }
+.sd-rv { display: flex; justify-content: space-between; font-size: 11px; color: var(--text2); margin-top: 4px; font-family: 'JetBrains Mono', monospace; }
+.sd-act { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 860px) { .sd-head { grid-template-columns: minmax(0, 1fr); } .sd-act { justify-content: flex-start; } }

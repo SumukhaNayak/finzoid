@@ -45,6 +45,8 @@ export async function render(root, tab, params = {}) {
 }
 
 const CHANGES = [
+  ['25 Dec 2026', 'Stock Desk (key Q): a quote page for every stock (price, company ratios, peers, technical picture, options, credit watch, news and seasonality), a NIFTY 100 heatmap with delayed prices, sector rotation against NIFTY 50 with a test of what it predicts, a seasonality heatmap, and an options strategy builder on real NSE option prices with Greeks, breakevens and risk-neutral odds.'],
+  ['25 Dec 2026', 'Fixed: NIFTY Midcap 100, Smallcap 100 and Media had stopped updating in May 2026. They are now filled from NSE\'s daily index-close files.'],
   ['25 Dec 2026', 'Technical Lab (key C): candlestick charts with 14 indicators read in plain words, a daily NIFTY 100 scanner with market breadth, a strategy tester for 8 rules with stops, a parameter grid and a test on all NIFTY 100 stocks, and a guide to the research.'],
   ['25 Dec 2026', 'Portfolio Lab Signals: each holding checked against trend, swing or risk rules, with your buy price, market regime, news and credit flags, a tax note and each rule\'s five-year record on that holding.'],
   ['25 Dec 2026', 'Delayed intraday prices (up to about 15 minutes old) in the market tape, Paper Trading, charts, Signals and the Algo Trader books during market hours.'],

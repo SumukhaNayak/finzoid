@@ -29,7 +29,7 @@ export async function render(root, tab, params = {}) {
 }
 
 let SYMS = null;
-async function symbols() {
+export async function symbols() {
   if (SYMS) return SYMS;
   const [u, us] = await Promise.all([load('portal/universe'), load('us/index').catch(() => ({ rows: [] }))]);
   SYMS = [...u.series.filter((x) => x.t !== 'USDINR').map((x) => ({ id: x.t, name: x.n, grp: x.g === 'NIFTY 100' ? 'India' : x.g })),
@@ -37,7 +37,7 @@ async function symbols() {
   return SYMS;
 }
 
-function picker(syms, cur, onPick) {
+export function picker(syms, cur, onPick) {
   const dl = h('datalist', { id: 'tech-syms' }, ...syms.map((s) => h('option', { value: s.id }, `${s.name} · ${s.grp}`)));
   const i = h('input', { type: 'search', list: 'tech-syms', value: cur, placeholder: 'Symbol, e.g. TCS or US:AAPL', 'aria-label': 'Symbol' });
   const msg = h('span', { class: 'sub' });
@@ -74,7 +74,7 @@ async function chart(root, c) {
   const I = indicators(B);
   const n = B.c.length, N = { '6m': 126, '1y': 252, '2y': 504, '5y': 1260, all: 1e9 }[S.per] || 252;
   const a = Math.max(0, n - N), X = B.D.slice(a), cut = (x) => (x ? x.slice(a) : x);
-  const ctl = h('div', { class: 'plab-goal tech-ctl' }, picker(syms, meta1.id, (id) => { setT({ s: id }); rerender(); }),
+  const ctl = h('div', { class: 'plab-goal tech-ctl' }, picker(syms, meta1.id, (id) => { setT({ s: id }); history.replaceState(null, '', location.hash.split('?')[0] + '?s=' + encodeURIComponent(id)); rerender(); }),
     seg({ label: 'Period', options: [['6m', '6M'], ['1y', '1Y'], ['2y', '2Y'], ['5y', '5Y'], ['all', 'All']], value: S.per, onChange: (v) => { setT({ per: v }); rerender(); } }),
     B.ohlc ? seg({ label: 'Style', options: [['candle', 'Candles'], ['line', 'Line']], value: S.style, onChange: (v) => { setT({ style: v }); rerender(); } }) : null);
   const OV = [['s20', 'SMA 20'], ['s50', 'SMA 50'], ['s200', 'SMA 200'], ['e20', 'EMA 20'], ['bb', 'Bollinger 20, 2'], ['dc', 'Donchian 20'], ['ch', 'Chandelier stop'], ['hl', '52-week high/low']];
@@ -177,7 +177,7 @@ function ruleNow(B, id) {
 }
 
 // ------------------------------------------------------------------ scanner
-const SETUPS = { gc: 'Golden cross (10 days)', dc: 'Death cross (10 days)', macd_up: 'MACD crossed up (3 days)', macd_dn: 'MACD crossed down (3 days)', rsi_os: 'RSI below 30', rsi_ob: 'RSI above 70', hi52: 'New 52-week high (5 days)', lo52: 'New 52-week low (5 days)', squeeze: 'Bollinger squeeze', vol: 'Volume 2× average', brk: 'Above 20-day high', brkdn: 'Below 20-day low' };
+export const SETUPS = { gc: 'Golden cross (10 days)', dc: 'Death cross (10 days)', macd_up: 'MACD crossed up (3 days)', macd_dn: 'MACD crossed down (3 days)', rsi_os: 'RSI below 30', rsi_ob: 'RSI above 70', hi52: 'New 52-week high (5 days)', lo52: 'New 52-week low (5 days)', squeeze: 'Bollinger squeeze', vol: 'Volume 2× average', brk: 'Above 20-day high', brkdn: 'Below 20-day low' };
 async function scan(root, c) {
   const S = getT();
   let D;
@@ -226,7 +226,7 @@ async function test(root, c) {
   const us = isUS(m1.id), cost = S.cost ?? (us ? 0.05 : 0.17), cash = S.cash ?? (us ? 0 : 6.5);
   const setP = (k, v) => { setT({ p: { ...S.p, [S.rule]: { ...p, [k]: v } } }); rerender(); };
   const years = []; for (let y = 2016; y <= 2025; y++) years.push([String(y), String(y)]);
-  const ctl = h('div', { class: 'plab-goal tech-ctl' }, picker(syms, m1.id, (id) => { setT({ s: id }); rerender(); }),
+  const ctl = h('div', { class: 'plab-goal tech-ctl' }, picker(syms, m1.id, (id) => { setT({ s: id }); history.replaceState(null, '', location.hash.split('?')[0] + '?s=' + encodeURIComponent(id)); rerender(); }),
     select({ label: 'Rule', options: Object.entries(T.RULES).map(([k, r]) => [k, r.name]), value: S.rule in T.RULES ? S.rule : 'ma', onChange: (v) => { setT({ rule: v }); rerender(); } }),
     ...R.params.map(([k, lab, , lo, hi]) => numInput({ label: lab, value: p[k], step: k === 'k' ? 0.5 : 1, onChange: (v) => setP(k, Math.min(hi, Math.max(lo, v))) })),
     select({ label: 'Test from', options: years, value: S.from, onChange: (v) => { setT({ from: v }); rerender(); } }));

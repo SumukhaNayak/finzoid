@@ -1,0 +1,369 @@
+// Stock Desk: one page per stock, a market heatmap, sector rotation, seasonality and an options strategy builder.
+import { h, panel, kpis, table, read, chartBox, seg, button } from '../lib/ui.js';
+import { draw, colors, line, bars, withAlpha } from '../lib/chart.js';
+import { load } from '../lib/data.js';
+import { pct, spct, fmt, int } from '../lib/format.js';
+import { getMe, setMe, toggleWatch, isWatched } from '../lib/store.js';
+import * as T from '../lib/ta.js';
+import { bars as getBars } from '../lib/bars.js';
+import { ready as liveReady, withLive, liveData } from '../lib/live.js';
+import { symbols, picker, SETUPS } from './tech.js';
+import { options } from './stock_opt.js';
+
+export const meta = {
+  title: 'Stock Desk',
+  sub: 'Everything known about one stock on one page, the market as a heatmap, which sectors are gaining or losing strength, seasonality, and an options strategy builder on real NSE prices.',
+  tabs: [['quote', 'Quote'], ['map', 'Market map'], ['rotation', 'Sector rotation'], ['season', 'Seasonality'], ['options', 'Options builder']],
+};
+
+const DEF = { s: 'RELIANCE', per: '1y', mapBy: 'd1', mapSize: 'mcap', seas: 'NIFTY50', tail: 8 };
+const getD = () => ({ ...DEF, ...(getMe().desk || {}) });
+const setD = (p) => setMe({ desk: { ...getD(), ...p } });
+const rerender = () => window.dispatchEvent(new CustomEvent('finzoid-rerender'));
+const isUS = (id) => id.startsWith('US:');
+// keep the symbol in the address so the page can be shared, without a second navigation
+const setHashS = (id) => history.replaceState(null, '', location.hash.split('?')[0] + '?s=' + encodeURIComponent(id));
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export async function render(root, tab, params = {}) {
+  if (params.s) { const s = decodeURIComponent(params.s).toUpperCase(); setD(tab === 'season' ? { seas: s } : { s }); }
+  await liveReady();
+  const c = colors();
+  if (tab === 'options') return options(root, c, params);
+  return ({ quote, map, rotation, season }[tab] || quote)(root, c);
+}
+
+// ------------------------------------------------------------------ helpers
+const ret = (B, k) => (B.c.length - 1 - k >= 0 ? B.c[B.c.length - 1] / B.c[B.c.length - 1 - k] - 1 : null);
+const cagr = (B, yrs) => { const k = Math.round(252 * yrs); return B.c.length - 1 - k >= 0 ? (B.c[B.c.length - 1] / B.c[B.c.length - 1 - k]) ** (1 / yrs) - 1 : null; };
+function sd(a) { const m = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / (a.length - 1)); }
+function betaVs(B, N) {
+  const m = new Map(N.D.map((d, i) => [d, N.c[i]]));
+  const x = [], y = [];
+  for (let i = Math.max(1, B.c.length - 252); i < B.c.length; i++) {
+    const a = m.get(B.D[i]), b = m.get(B.D[i - 1]);
+    if (a && b) { y.push(Math.log(B.c[i] / B.c[i - 1])); x.push(Math.log(a / b)); }
+  }
+  if (x.length < 60) return null;
+  const mx = x.reduce((s, v) => s + v, 0) / x.length, my = y.reduce((s, v) => s + v, 0) / y.length;
+  let cv = 0, vx = 0;
+  for (let i = 0; i < x.length; i++) { cv += (x[i] - mx) * (y[i] - my); vx += (x[i] - mx) ** 2; }
+  return cv / vx;
+}
+function maxDD(c) { let pk = c[0], dd = 0; for (const v of c) { pk = Math.max(pk, v); dd = Math.min(dd, v / pk - 1); } return dd; }
+// calendar-month returns: close of the month over the close of the month before; the running month is flagged
+function monthly(B) {
+  const out = []; let cur = null, base = null, last = null;
+  for (let i = 0; i < B.D.length; i++) {
+    const key = B.D[i].slice(0, 7);
+    if (key !== cur) {
+      if (cur !== null && base != null) out.push({ y: +cur.slice(0, 4), m: +cur.slice(5, 7) - 1, r: last / base - 1 });
+      if (cur !== null) base = last;
+      cur = key;
+    }
+    last = B.c[i];
+  }
+  if (cur !== null && base != null) out.push({ y: +cur.slice(0, 4), m: +cur.slice(5, 7) - 1, r: last / base - 1, part: true });
+  return out;
+}
+function tstat(a) { if (a.length < 3) return null; const m = a.reduce((x, y) => x + y, 0) / a.length; return m / (sd(a) / Math.sqrt(a.length)); }
+const median = (a) => { const s = a.filter((x) => x != null && isFinite(x)).sort((x, y) => x - y); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null; };
+
+// ------------------------------------------------------------------ 1. Quote
+async function quote(root, c) {
+  const D = getD();
+  const syms = await symbols();
+  const s1 = syms.find((x) => x.id === D.s) || syms.find((x) => x.id === 'RELIANCE');
+  const id = s1.id, us = isUS(id), cur = us ? '$' : 'Rs ';
+  const bid = us ? 'US:SPY' : 'NIFTY50', bname = us ? 'S&P 500 (SPY)' : 'NIFTY 50';
+  const [B0, N0, scan, fund, iv, cw, news, uni, usx] = await Promise.all([getBars(id), getBars(bid).catch(() => null), load('insights/ta_scan').catch(() => null),
+    load('insights/fund').catch(() => null), load('insights/iv_latest').catch(() => null), load('insights/credit_watch').catch(() => null),
+    load('news').catch(() => null), load('portal/universe'), us ? load('us/index').catch(() => null) : null]);
+  const B = withLive(B0, id), N = N0 ? withLive(N0, bid) : null;
+  const n = B.c.length - 1, px = B.c[n], d1 = px / B.c[n - 1] - 1;
+  const f = fund && fund.rows[id];
+  const u = uni.series.find((x) => x.t === id);
+  const sector = u ? u.s : usx ? (usx.rows.find((r) => 'US:' + r.t === id) || {}).s : '';
+  const sr = scan && scan.rows.find((r) => r.t === id);
+
+  // header
+  const hi = Math.max(...(B.ohlc ? B.h : B.c).slice(-252)), lo = Math.min(...(B.ohlc ? B.l : B.c).slice(-252));
+  const pos = hi > lo ? (px - lo) / (hi - lo) : 0.5;
+  const wb = button(isWatched(id) ? '★ On watchlist' : '☆ Add to watchlist', () => { toggleWatch(id); wb.textContent = isWatched(id) ? '★ On watchlist' : '☆ Add to watchlist'; }, 'sm');
+  const fo = iv && iv.rows[id];
+  const ctl = h('div', { class: 'plab-goal tech-ctl' }, picker(syms, id, (x) => { setD({ s: x }); setHashS(x); rerender(); }));
+  const head = h('div', { class: 'sd-head' },
+    h('div', { class: 'sd-id' }, h('div', { class: 'sd-name' }, s1.name), h('div', { class: 'sd-sub' }, [id.replace('US:', 'US · '), sector, f && f.ind].filter(Boolean).join(' · '))),
+    h('div', { class: 'sd-px' }, h('div', { class: 'sd-big' }, cur + fmt(px, 2)),
+      h('div', { class: d1 >= 0 ? 'pos' : 'neg' }, `${spct(d1, 2)} · ${B.live ? (B.live.open ? 'delayed, ' : 'close, ') + B.live.label : 'close of ' + B.D[n]}`)),
+    h('div', { class: 'sd-range' }, h('div', { class: 'sd-rl' }, '52-week range'), h('div', { class: 'sd-bar' }, h('i', { style: { left: `${(100 * pos).toFixed(1)}%` } })),
+      h('div', { class: 'sd-rv' }, h('span', {}, fmt(lo, 2)), h('span', {}, fmt(hi, 2)))),
+    h('div', { class: 'sd-act' }, wb, h('a', { class: 'btn sm', href: `#/tech/chart?s=${encodeURIComponent(id)}` }, 'Full chart'),
+      h('a', { class: 'btn sm', href: `#/paper/trade?m=${us ? 'us' : 'in'}&s=${encodeURIComponent(id.replace('US:', ''))}` }, 'Paper-trade'),
+      fo ? h('a', { class: 'btn sm', href: `#/stock/options?u=${encodeURIComponent(id)}` }, 'Options') : null));
+
+  // fundamentals
+  let kF = null;
+  if (f) {
+    const peers = uni.series.filter((x) => x.g === 'NIFTY 100' && x.s === sector).map((x) => fund.rows[x.t]).filter(Boolean);
+    const mPE = median(peers.map((p) => p.pe)), mPB = median(peers.map((p) => p.pb)), mROE = median(peers.map((p) => p.roe));
+    kF = kpis([
+      { l: 'Market value', v: f.mcap >= 1e5 ? `Rs ${fmt(f.mcap / 1e5, 2)} lakh cr` : `Rs ${int(f.mcap)} cr`, d: f.emp ? `${int(f.emp)} employees` : '' },
+      { l: 'Price to earnings', v: f.pe ? fmt(f.pe, 1) : '–', d: mPE ? `sector median ${fmt(mPE, 1)}` : '' },
+      { l: 'Price to book', v: f.pb ? fmt(f.pb, 2) : '–', d: mPB ? `sector median ${fmt(mPB, 2)}` : '' },
+      { l: 'Return on equity', v: f.roe != null ? pct(f.roe, 1) : '–', d: mROE != null ? `sector median ${pct(mROE, 1)}` : '' },
+      { l: 'Debt to equity', v: f.de != null ? fmt(f.de, 2) : '–', d: f.de == null ? 'not shown for banks and some others' : 'times' },
+      { l: 'Dividend yield', v: f.dy != null ? pct(f.dy, 2) : '–', d: f.epsg != null ? `profit growth ${spct(f.epsg, 0)} (latest quarter vs a year ago)` : '' },
+    ]);
+  }
+
+  // price chart
+  const PER = { '3m': 63, '6m': 126, '1y': 252, '3y': 756, '5y': 1260, max: 1e9 };
+  const k0 = Math.max(0, n - PER[D.per]);
+  const s200 = T.sma(B.c, 200), s50 = T.sma(B.c, 50);
+  const pC = panel({ title: 'Price', sub: `${cur.trim() === 'Rs' ? 'rupees' : 'US dollars'}, adjusted for splits, bonuses and dividends · ${bname} rebased to the same start, dashed`, span: 8 });
+  const cC = chartBox('tall'); pC.body.append(seg({ options: Object.keys(PER).map((k) => [k, k]), value: D.per, onChange: (v) => { setD({ per: v }); rerender(); } }), cC);
+  const tr = [line(B.D.slice(k0), B.c.slice(k0), s1.name, c.accent), line(B.D.slice(k0), s50.slice(k0), '50-day average', c.c[1], { line: { width: 1 } }), line(B.D.slice(k0), s200.slice(k0), '200-day average', c.c[2], { line: { width: 1 } })];
+  if (N) {
+    const m = new Map(N.D.map((d, i) => [d, N.c[i]]));
+    const b0 = m.get(B.D[k0]);
+    if (b0) tr.push(line(B.D.slice(k0), B.D.slice(k0).map((d) => (m.has(d) ? m.get(d) / b0 * B.c[k0] : null)), bname + ' (rebased)', c.text2, { line: { width: 1, dash: 'dot' }, connectgaps: true }));
+  }
+
+  // returns and risk
+  const pR = panel({ title: 'Returns and risk', sub: `against ${bname}`, span: 4, flush: true });
+  const RR = [['1 week', 5], ['1 month', 21], ['3 months', 63], ['6 months', 126], ['1 year', 252]];
+  const rrows = RR.map(([l, k]) => ({ l, a: ret(B, k), b: N ? ret(N, k) : null }));
+  rrows.push({ l: '3 years, a year', a: cagr(B, 3), b: N ? cagr(N, 3) : null }, { l: '5 years, a year', a: cagr(B, 5), b: N ? cagr(N, 5) : null });
+  const lr = []; for (let i = Math.max(1, n - 252); i <= n; i++) lr.push(Math.log(B.c[i] / B.c[i - 1]));
+  const beta = N ? betaVs(B, N) : null;
+  pR.body.append(table({ columns: [{ key: 'l', label: 'Period', nosort: true }, { key: 'a', label: id.replace('US:', ''), num: true, nosort: true, fmt: (v) => (v == null ? '–' : spct(v, 1)), cls: (v) => (v >= 0 ? 'pos' : 'neg') },
+    { key: 'b', label: us ? 'SPY' : 'NIFTY', num: true, nosort: true, fmt: (v) => (v == null ? '–' : spct(v, 1)), cls: (v) => (v >= 0 ? 'pos' : 'neg') }], rows: rrows, maxHeight: 0 }),
+  kpis([{ l: 'Volatility, 1 year', v: pct(sd(lr) * Math.sqrt(252), 1) }, { l: 'Beta, 1 year', v: beta == null ? '–' : fmt(beta, 2), d: `vs ${us ? 'SPY' : 'NIFTY'}` },
+    { l: 'Worst fall, 5 years', v: pct(maxDD(B.c.slice(-1260)), 1), tone: 'neg' }, { l: 'From 52-week high', v: spct(px / hi - 1, 1) }]));
+
+  // technicals now
+  const rsi = T.rsi(B.c)[n], mc = T.macd(B.c), hist = mc.hist[n];
+  const ad = B.ohlc ? T.adx(B.h, B.l, B.c) : null;
+  const trend = s200[n] == null ? 'not enough history' : px > s50[n] && s50[n] > s200[n] ? 'up' : px < s50[n] && s50[n] < s200[n] ? 'down' : 'mixed';
+  const pT = panel({ title: 'Technical picture', sub: 'on the last price', span: 4, cls: 'wrapcells', flush: true,
+    actions: [h('a', { class: 'btn sm', href: `#/tech/test?s=${encodeURIComponent(id)}` }, 'Test a rule')] });
+  const trows = [
+    ['Trend', trend === 'up' ? 'Up: price above the 50-day, 50-day above the 200-day' : trend === 'down' ? 'Down: price below the 50-day, 50-day below the 200-day' : trend === 'mixed' ? 'Mixed: the averages disagree' : trend],
+    ['RSI (14 days)', `${fmt(rsi, 0)}: ${rsi > 70 ? 'stretched upward' : rsi < 30 ? 'stretched downward' : 'neither stretched nor oversold'}`],
+    ['MACD', hist >= 0 ? 'above its signal line: short-term momentum rising' : 'below its signal line: short-term momentum falling'],
+  ];
+  if (ad) trows.push(['ADX', `${fmt(ad.adx[n], 0)}: ${ad.adx[n] > 25 ? 'a strong trend' : 'no strong trend'}, ${ad.pdi[n] > ad.mdi[n] ? 'buyers stronger' : 'sellers stronger'}`]);
+  if (sr && sr.mrank != null) trows.push(['Momentum rank', `${sr.mrank} of 100 among NIFTY 100 stocks (12-month return skipping the last month)`]);
+  if (sr && sr.setups.length) trows.push(['Today\'s setups', sr.setups.map((x) => SETUPS[x] || x).join(', ')]);
+  pT.body.append(table({ columns: [{ key: 0, label: 'Reading', nosort: true }, { key: 1, label: 'What it says', nosort: true }], rows: trows, maxHeight: 0 }));
+
+  // options, credit, news
+  const extra = [];
+  if (fo) {
+    const p = panel({ title: 'Options market', sub: `implied volatility from NSE option prices, ${iv.date}`, span: 4,
+      actions: [h('a', { class: 'btn sm', href: `#/stock/options?u=${encodeURIComponent(id)}` }, 'Build a strategy')] });
+    p.body.append(kpis([{ l: 'Implied volatility', v: fmt(fo.iv, 1) + '%', d: `IV rank ${fmt(fo.rank, 0)} of 100 over ${fo.n} days` },
+      { l: 'Recent realised', v: fmt(fo.rv20, 1) + '%', d: '20-day' }, { l: 'Volatility premium', v: (fo.vrp >= 0 ? '+' : '') + fmt(fo.vrp, 1), d: 'implied minus realised, points', tone: fo.vrp > 0 ? '' : 'neg' },
+      { l: 'Skew', v: fmt(fo.skew, 1), d: 'put IV minus call IV, points' }]));
+    extra.push(p.el);
+  }
+  const cr = cw && cw.rows.find((r) => r.s === id);
+  if (cr) {
+    const p = panel({ title: 'Credit watch', sub: `market-implied default probability (Merton model), ${cw.date}`, span: 4,
+      actions: [h('a', { class: 'btn sm', href: '#/today/credit' }, 'Credit watch list')] });
+    p.body.append(kpis([{ l: 'One-year default probability', v: pct(cr.pd, 2), tone: cr.flag_hi ? 'neg' : '' }, { l: 'Six months ago', v: pct(cr.pd6m, 2), d: `${fmt(cr.ratio6m, 1)} times now` },
+      { l: 'Distance to default', v: fmt(cr.dd, 2), d: 'standard deviations' }, { l: 'Flags', v: cr.flag_hi ? 'High' : cr.flag_up ? 'Rising fast' : 'None', tone: cr.flag_hi || cr.flag_up ? 'neg' : 'pos' }]));
+    extra.push(p.el);
+  }
+  const items = news && !us ? news.items.filter((it) => (it.cos || []).includes(id)).sort((a, b) => (a.time < b.time ? 1 : -1)).slice(0, 8) : [];
+  if (items.length) {
+    const p = panel({ title: 'In the news', sub: 'headlines that name the company; tone from FinBERT, −1 to +1', span: 4, flush: true, cls: 'wrapcells' });
+    p.body.append(table({ columns: [{ key: 'time', label: 'Date', fmt: (v) => v.slice(0, 10) }, { key: 'title', label: 'Headline', nosort: true, fmt: (v, r) => h('a', { href: r.link, target: '_blank', rel: 'noopener' }, v) },
+      { key: 's', label: 'Tone', num: true, fmt: (v) => fmt(v, 2), cls: (v) => (v > 0.2 ? 'pos' : v < -0.2 ? 'neg' : '') }], rows: items, maxHeight: 340 }));
+    extra.push(p.el);
+  }
+
+  // seasonality, peers, about
+  const mo = monthly(B).filter((x) => !x.part);
+  const avg = MONTHS.map((_, m) => { const a = mo.filter((x) => x.m === m).map((x) => x.r); return { m, a: a.length ? a.reduce((s, v) => s + v, 0) / a.length : null, up: a.filter((v) => v > 0).length / (a.length || 1), n: a.length }; });
+  const pS = panel({ title: 'Average return by calendar month', sub: `${mo.length ? mo[0].y : ''} to ${mo.length ? mo[mo.length - 1].y : ''} · bar colour shows the share of years the month was up`, span: 4,
+    actions: [h('a', { class: 'btn sm', href: `#/stock/season?s=${encodeURIComponent(id)}` }, 'Full seasonality')] });
+  const cS = chartBox(); pS.body.append(cS);
+
+  let pP = null;
+  if (f && fund) {
+    const rows = uni.series.filter((x) => x.g === 'NIFTY 100' && x.s === sector && fund.rows[x.t]).map((x) => {
+      const q = fund.rows[x.t], sc = scan && scan.rows.find((r) => r.t === x.t);
+      return { t: x.t, n: x.n, mcap: q.mcap, pe: q.pe, pb: q.pb, roe: q.roe, r1y: sc ? sc.r1y : null, trend: sc ? sc.trend : null, me: x.t === id };
+    }).sort((a, b) => b.mcap - a.mcap);
+    pP = panel({ title: `Peers in ${sector}`, sub: 'NIFTY 100 companies in the same sector · click a row to open it', span: 8, flush: true });
+    pP.body.append(table({ columns: [{ key: 'n', label: 'Company' }, { key: 'mcap', label: 'Value, Rs cr', num: true, fmt: (v) => int(v) }, { key: 'pe', label: 'P/E', num: true, fmt: (v) => (v ? fmt(v, 1) : '–') },
+      { key: 'pb', label: 'P/B', num: true, fmt: (v) => (v ? fmt(v, 2) : '–') }, { key: 'roe', label: 'ROE', num: true, fmt: (v) => (v == null ? '–' : pct(v, 1)) },
+      { key: 'r1y', label: '1 year', num: true, fmt: (v) => (v == null ? '–' : spct(v, 1)), cls: (v) => (v >= 0 ? 'pos' : 'neg') }, { key: 'trend', label: 'Trend', cls: (v) => (v === 'up' ? 'pos' : v === 'down' ? 'neg' : '') }],
+    rows, maxHeight: 360, rowClass: (r) => (r.me ? 'hl' : ''), onRowClick: (r) => { setD({ s: r.t }); setHashS(r.t); rerender(); } }));
+  }
+  const about = f && f.about ? panel({ title: 'About the company', span: 4 }) : null;
+  if (about) about.body.append(read(f.about, f.web ? `<a href="${f.web}" target="_blank" rel="noopener">${f.web.replace(/^https?:\/\//, '')}</a>` : ''));
+
+  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, ctl), h('div', { class: 's12' }, head), kF ? h('div', { class: 's12' }, kF) : null,
+    pC.el, pR.el, pT.el, ...extra, pS.el, pP ? pP.el : null, about ? about.el : null,
+    h('div', { class: 's12' }, read(`Prices: NSE via Yahoo Finance, delayed by up to about 15 minutes during market hours. Company ratios: Yahoo Finance, latest reported figures${fund ? ', refreshed ' + fund.built.slice(0, 10) : ''}; check them against the annual report before relying on them. Nothing here is a recommendation.`))));
+  await draw(cC, tr, { hovermode: 'x unified', yaxis: { type: D.per === '5y' || D.per === 'max' ? 'log' : 'linear', title: { text: cur.trim() } }, legend: { orientation: 'h', y: -0.15 } });
+  await draw(cS, [bars(MONTHS, avg.map((x) => x.a), 'Average', avg.map((x) => (x.up >= 0.6 ? c.pos : x.up <= 0.4 ? c.neg : c.faint)),
+    { customdata: avg.map((x) => `${pct(x.up, 0)} of ${x.n} years up`), hovertemplate: '%{x}: %{y:.1%}<br>%{customdata}<extra></extra>' })],
+  { yaxis: { tickformat: '.0%' }, xaxis: { tickangle: 0 }, showlegend: false, bargap: 0.25 });
+}
+
+// ------------------------------------------------------------------ 2. Market map
+async function map(root, c) {
+  const D = getD();
+  const [scan, fund, uni] = await Promise.all([load('insights/ta_scan'), load('insights/fund').catch(() => null), load('portal/universe')]);
+  const LQ = liveData();
+  const live = LQ && LQ.in && LQ.in.date > scan.date;
+  const name = new Map(uni.series.map((x) => [x.t, x.n]));
+  const BY = { d1: ['Today', 0.03], r1m: ['1 month', 0.1], r3m: ['3 months', 0.15], r6m: ['6 months', 0.25], r1y: ['1 year', 0.4], d200: ['Distance from 200-day average', 0.15], rsi: ['RSI', 0] };
+  const val = (r) => {
+    if (D.mapBy === 'd1') { const q = live && LQ.in.rows[r.t]; return q && q.prev ? q.p / q.prev - 1 : r.ch1; }
+    return r[D.mapBy];
+  };
+  const rows = scan.rows.filter((r) => r.mrank != null).map((r) => ({ t: r.t, n: name.get(r.t) || r.t, s: r.s, v: val(r), w: D.mapSize === 'mcap' && fund && fund.rows[r.t] ? fund.rows[r.t].mcap : 1 }));
+  const secs = [...new Set(rows.map((r) => r.s))];
+  const secAvg = secs.map((s) => { const a = rows.filter((r) => r.s === s && r.v != null); const w = a.reduce((x, r) => x + r.w, 0); return { s, v: w ? a.reduce((x, r) => x + r.v * r.w, 0) / w : null, n: a.length, w }; }).sort((a, b) => b.w - a.w);
+  const isRsi = D.mapBy === 'rsi';
+  const fv = (v) => (v == null ? '–' : isRsi ? fmt(v, 0) : spct(v, 1));
+  const ctl = h('div', { class: 'plab-goal' },
+    seg({ label: 'Colour by', options: Object.entries(BY).map(([k, [l]]) => [k, l]), value: D.mapBy, onChange: (v) => { setD({ mapBy: v }); rerender(); } }),
+    seg({ label: 'Tile size', options: [['mcap', 'Market value'], ['eq', 'Equal']], value: D.mapSize, onChange: (v) => { setD({ mapSize: v }); rerender(); } }));
+  const p = panel({ title: `NIFTY 100 heatmap: ${BY[D.mapBy][0].toLowerCase()}`, sub: `${D.mapBy === 'd1' && live ? 'delayed prices, ' + LQ.in.date : 'close of ' + scan.date} · grouped by sector · click a sector to zoom, a company to open its page`, span: 12 });
+  const cc = chartBox(); cc.style.height = '640px'; p.body.append(cc);
+  const pT = panel({ title: 'Sectors', sub: 'weighted by tile size', span: 12, flush: true });
+  pT.body.append(table({ columns: [{ key: 's', label: 'Sector' }, { key: 'n', label: 'Companies', num: true }, { key: 'v', label: BY[D.mapBy][0], num: true, fmt: fv, cls: (v) => (isRsi ? '' : v >= 0 ? 'pos' : 'neg') },
+    { key: 'best', label: 'Best', nosort: true }, { key: 'worst', label: 'Worst', nosort: true }],
+  rows: secAvg.map((x) => { const a = rows.filter((r) => r.s === x.s && r.v != null).sort((p1, p2) => p2.v - p1.v); return { ...x, best: a.length ? `${a[0].t} ${fv(a[0].v)}` : '', worst: a.length ? `${a[a.length - 1].t} ${fv(a[a.length - 1].v)}` : '' }; }),
+  maxHeight: 0, initialSort: ['v', -1] }));
+  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, ctl), p.el, pT.el));
+  const lim = BY[D.mapBy][1];
+  const ids = ['NIFTY 100', ...secAvg.map((x) => 'sec:' + x.s), ...rows.map((r) => r.t)];
+  const cv = [isRsi ? 50 : 0, ...secAvg.map((x) => x.v), ...rows.map((r) => r.v)];
+  await draw(cc, [{
+    type: 'treemap', ids, labels: ['NIFTY 100', ...secAvg.map((x) => x.s), ...rows.map((r) => r.t)], parents: ['', ...secAvg.map(() => 'NIFTY 100'), ...rows.map((r) => 'sec:' + r.s)],
+    values: [0, ...secAvg.map(() => 0), ...rows.map((r) => r.w)], branchvalues: 'remainder',
+    text: ['', ...secAvg.map((x) => fv(x.v)), ...rows.map((r) => fv(r.v))], textinfo: 'label+text',
+    hovertext: ['NIFTY 100', ...secAvg.map((x) => `${x.s}, ${x.n} companies`), ...rows.map((r) => r.n)], hovertemplate: '<b>%{hovertext}</b><br>%{text}<extra></extra>',
+    marker: { colors: cv, colorscale: [[0, c.neg], [0.5, c.panel2], [1, c.pos]], cmin: isRsi ? 30 : -lim, cmax: isRsi ? 70 : lim, cmid: isRsi ? 50 : 0, line: { color: c.panel, width: 1 } },
+    tiling: { pad: 2 }, pathbar: { visible: true }, textfont: { color: c.text },
+  }], { margin: { l: 4, r: 4, t: 24, b: 4 } });
+  if (cc.on) cc.on('plotly_click', (e) => { const pt = e.points && e.points[0]; if (pt && pt.id && !pt.id.startsWith('sec:') && pt.id !== 'NIFTY 100') { location.hash = `#/stock/quote?s=${encodeURIComponent(pt.id)}`; return false; } return true; });
+}
+
+// ------------------------------------------------------------------ 3. Sector rotation
+const SECT = ['NIFTY BANK', 'NIFTY FIN SERVICE', 'NIFTY PSU BANK', 'NIFTY IT', 'NIFTY PHARMA', 'NIFTY FMCG', 'NIFTY AUTO', 'NIFTY METAL', 'NIFTY ENERGY', 'NIFTY REALTY', 'NIFTY INFRA', 'NIFTY MEDIA', 'NIFTY MIDCAP 100', 'NIFTY SMLCAP 100'];
+const QUAD = { L: 'Leading', W: 'Weakening', G: 'Lagging', I: 'Improving' };
+export function rrg(dates, sect, bench, { look = 26, mom = 4 } = {}) {
+  const ff = (a) => { let p = null; return a.map((v) => (v == null ? p : (p = v))); };
+  const B = ff(bench), S = ff(sect);
+  const idx = []; for (let i = dates.length - 1; i >= 0; i -= 5) idx.unshift(i);
+  const rs = idx.map((i) => (S[i] && B[i] ? S[i] / B[i] : null));
+  const ratio = rs.map((v, w) => { if (w < look - 1 || v == null) return null; const win = rs.slice(w - look + 1, w + 1); if (win.some((x) => x == null)) return null; return 100 * v / (win.reduce((a, x) => a + x, 0) / look); });
+  const momentum = ratio.map((v, w) => (w >= mom && v != null && ratio[w - mom] != null ? 100 * v / ratio[w - mom] : null));
+  const quad = ratio.map((x, w) => (x == null || momentum[w] == null ? null : x >= 100 ? (momentum[w] >= 100 ? 'L' : 'W') : (momentum[w] >= 100 ? 'I' : 'G')));
+  return { idx, d: idx.map((i) => dates[i]), S: idx.map((i) => S[i]), B: idx.map((i) => B[i]), ratio, momentum, quad };
+}
+async function rotation(root, c) {
+  const D = getD();
+  const mk = await load('market');
+  // leave out an index whose data stopped (the source sometimes drops one)
+  const fresh = (a) => { for (let i = a.length - 1; i >= 0; i--) if (a[i] != null) return i >= a.length - 6; return false; };
+  const stale = SECT.filter((s) => mk.series[s] && !fresh(mk.series[s]));
+  const R = SECT.filter((s) => mk.series[s] && fresh(mk.series[s])).map((s) => ({ s, ...rrg(mk.date, mk.series[s], mk.series['NIFTY 50']) }));
+  const W = R[0].idx.length, tail = D.tail;
+  const qc = { L: c.pos, W: c.warn, G: c.neg, I: c.accent };
+  // does the quadrant tell us anything about the next 4 weeks? non-overlapping 4-week steps
+  const fwd = { L: [], W: [], G: [], I: [] }, spread = [];
+  for (let w = 30; w + 4 < W; w += 4) {
+    const byQ = { L: [], G: [] };
+    for (const r of R) {
+      const q = r.quad[w]; if (!q || !r.S[w] || !r.S[w + 4]) continue;
+      const x = (r.S[w + 4] / r.S[w]) / (r.B[w + 4] / r.B[w]) - 1;
+      fwd[q].push(x); if (byQ[q]) byQ[q].push(x);
+    }
+    if (byQ.L.length && byQ.G.length) spread.push(byQ.L.reduce((a, v) => a + v, 0) / byQ.L.length - byQ.G.reduce((a, v) => a + v, 0) / byQ.G.length);
+  }
+  const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+  const ts = tstat(spread);
+  const ctl = h('div', { class: 'plab-goal' }, seg({ label: 'Tail', options: [[4, '4 weeks'], [8, '8 weeks'], [13, '13 weeks']], value: tail, onChange: (v) => { setD({ tail: +v }); rerender(); } }));
+  const p = panel({ title: 'Relative rotation: sector indices against NIFTY 50', sub: `weekly, to ${R[0].d[W - 1]} · the dot is this week, the line is the path over the tail`, span: 8 });
+  const cc = chartBox(); cc.style.height = '560px'; p.body.append(cc);
+  const pQ = panel({ title: 'Does the quadrant predict the next 4 weeks?', sub: `${R[0].d[30]} to ${R[0].d[W - 5]}, non-overlapping 4-week periods`, span: 4, flush: true });
+  pQ.body.append(table({ columns: [{ key: 'q', label: 'Quadrant' }, { key: 'm', label: 'Next 4 weeks vs NIFTY', num: true, fmt: (v) => spct(v, 2), cls: (v) => (v >= 0 ? 'pos' : 'neg') },
+    { key: 'hit', label: 'Beat NIFTY', num: true, fmt: (v) => pct(v, 0) }, { key: 'n', label: 'Cases', num: true }],
+  rows: ['L', 'W', 'G', 'I'].map((q) => ({ q: QUAD[q], m: mean(fwd[q]), hit: fwd[q].filter((x) => x > 0).length / (fwd[q].length || 1), n: fwd[q].length })), maxHeight: 0 }),
+  read(`Leading minus Lagging averaged <b>${spct(mean(spread), 2)}</b> per 4 weeks over ${spread.length} periods (t = ${fmt(ts, 2)}). ${Math.abs(ts) < 2 ? 'That is within what chance alone would often produce, so the picture describes where strength has been more than it predicts where it goes.' : 'That is unlikely to be chance alone, but it is one test on one market and ignores trading costs.'}`));
+  const rows = R.map((r) => { const w = W - 1; const rr = (k) => (w - k >= 0 ? r.S[w] / r.S[w - k] - 1 : null); return { s: r.s.replace('NIFTY ', ''), q: QUAD[r.quad[w]] || '–', x: r.ratio[w], y: r.momentum[w], w1: rr(1), m1: rr(4), m3: rr(13), m6: rr(26), y1: rr(52), rel3: w >= 13 ? (r.S[w] / r.S[w - 13]) / (r.B[w] / r.B[w - 13]) - 1 : null }; });
+  const pT = panel({ title: 'Sector returns', sub: 'weekly closes', span: 12, flush: true });
+  const P = (v) => (v == null ? '–' : spct(v, 1)), cl = (v) => (v >= 0 ? 'pos' : 'neg');
+  pT.body.append(table({ columns: [{ key: 's', label: 'Index' }, { key: 'q', label: 'Quadrant', cls: (v) => ({ Leading: 'pos', Lagging: 'neg', Weakening: 'warn' }[v] || '') },
+    { key: 'x', label: 'Strength', num: true, fmt: (v) => fmt(v, 1) }, { key: 'y', label: 'Momentum', num: true, fmt: (v) => fmt(v, 1) },
+    { key: 'w1', label: '1 week', num: true, fmt: P, cls: cl }, { key: 'm1', label: '1 month', num: true, fmt: P, cls: cl }, { key: 'm3', label: '3 months', num: true, fmt: P, cls: cl },
+    { key: 'm6', label: '6 months', num: true, fmt: P, cls: cl }, { key: 'y1', label: '1 year', num: true, fmt: P, cls: cl }, { key: 'rel3', label: '3 months vs NIFTY', num: true, fmt: P, cls: cl }],
+  rows, maxHeight: 0, initialSort: ['rel3', -1] }));
+  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, ctl), p.el, pQ.el, pT.el, h('div', { class: 's12' }, read(
+    '<b>How to read it.</b> Strength (across) compares a sector\'s price relative to NIFTY 50 with its own 26-week average: above 100 means the sector has been beating the market lately. Momentum (up) is the change in strength over 4 weeks: above 100 means that lead is growing. Sectors tend to move round the chart clockwise: Improving, Leading, Weakening, Lagging.',
+    'Relative Rotation Graphs were created by Julius de Kempenaer. His exact formulas are not published, so this page uses the simple open version described above; the dots will not match commercial charts exactly. Index data: NSE via the daily market file.' + (stale.length ? ` Left out because their data stopped updating: ${stale.map((s) => s.replace('NIFTY ', '')).join(', ')}.` : '')))));
+  const tr = [];
+  let lim = 2;
+  for (const r of R) {
+    const a = Math.max(0, W - tail), xs = r.ratio.slice(a), ys = r.momentum.slice(a), q = r.quad[W - 1];
+    xs.concat(ys).forEach((v) => { if (v != null) lim = Math.max(lim, Math.abs(v - 100) * 1.15); });
+    tr.push({ type: 'scatter', mode: 'lines+markers', x: xs, y: ys, line: { color: withAlpha(qc[q] || c.faint, 0.5), width: 1.5 }, marker: { size: 4, color: withAlpha(qc[q] || c.faint, 0.5) }, hoverinfo: 'skip', showlegend: false });
+    tr.push({ type: 'scatter', mode: 'markers+text', x: [xs[xs.length - 1]], y: [ys[ys.length - 1]], text: [r.s.replace('NIFTY ', '')], textposition: 'top center', textfont: { size: 10, color: c.text2 },
+      marker: { size: 10, color: qc[q] || c.faint, line: { color: c.panel, width: 2 } }, showlegend: false,
+      hovertemplate: `<b>${r.s}</b><br>${QUAD[q] || ''}<br>Strength %{x:.1f}<br>Momentum %{y:.1f}<extra></extra>` });
+  }
+  const box = (x0, x1, y0, y1, col) => ({ type: 'rect', x0, x1, y0, y1, fillcolor: withAlpha(col, 0.06), line: { width: 0 }, layer: 'below' });
+  const L = 100 + lim, l = 100 - lim;
+  await draw(cc, tr, {
+    xaxis: { range: [l, L], title: { text: 'Strength (relative to NIFTY, vs its 26-week average)' }, zeroline: false }, yaxis: { range: [l, L], title: { text: 'Momentum (4-week change in strength)' }, zeroline: false },
+    shapes: [box(100, L, 100, L, c.pos), box(100, L, l, 100, c.warn), box(l, 100, l, 100, c.neg), box(l, 100, 100, L, c.accent),
+      { type: 'line', x0: 100, x1: 100, y0: l, y1: L, line: { color: c.line2, width: 1 } }, { type: 'line', x0: l, x1: L, y0: 100, y1: 100, line: { color: c.line2, width: 1 } }],
+    annotations: [['Leading', L, L, 'right', 'top', c.pos], ['Weakening', L, l, 'right', 'bottom', c.warn], ['Lagging', l, l, 'left', 'bottom', c.neg], ['Improving', l, L, 'left', 'top', c.accent]]
+      .map(([t, x, y, xa, ya, col]) => ({ text: t, x, y, xanchor: xa, yanchor: ya, showarrow: false, font: { color: col, size: 12 } })),
+    hovermode: 'closest',
+  });
+}
+
+// ------------------------------------------------------------------ 4. Seasonality
+async function season(root, c) {
+  const D = getD();
+  const syms = await symbols();
+  const s1 = syms.find((x) => x.id === D.seas) || syms.find((x) => x.id === 'NIFTY50');
+  const B = await getBars(s1.id);
+  const mo = monthly(B), full = mo.filter((x) => !x.part);
+  const years = [...new Set(mo.map((x) => x.y))];
+  const z = years.map((y) => MONTHS.map((_, m) => { const x = mo.find((q) => q.y === y && q.m === m); return x ? x.r : null; }));
+  const stats = MONTHS.map((l, m) => { const a = full.filter((x) => x.m === m).map((x) => x.r); return { l, avg: a.length ? a.reduce((s, v) => s + v, 0) / a.length : null, med: median(a), up: a.filter((v) => v > 0).length / (a.length || 1), n: a.length, t: tstat(a), best: a.length ? Math.max(...a) : null, worst: a.length ? Math.min(...a) : null }; });
+  // day of the week, from daily closes
+  const dw = [[], [], [], [], []];
+  for (let i = 1; i < B.c.length; i++) { const wd = new Date(B.D[i] + 'T00:00:00Z').getUTCDay(); if (wd >= 1 && wd <= 5) dw[wd - 1].push(B.c[i] / B.c[i - 1] - 1); }
+  const dws = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((l, i) => ({ l, avg: dw[i].reduce((s, v) => s + v, 0) / (dw[i].length || 1), up: dw[i].filter((v) => v > 0).length / (dw[i].length || 1), n: dw[i].length, t: tstat(dw[i]) }));
+  const sig = stats.filter((x) => x.t != null && Math.abs(x.t) >= 2).map((x) => x.l);
+  const ctl = h('div', { class: 'plab-goal tech-ctl' }, picker(syms, s1.id, (x) => { setD({ seas: x }); setHashS(x); rerender(); }));
+  const p = panel({ title: `${s1.name}: return in each calendar month`, sub: `${years[0]} to ${years[years.length - 1]}, the running month is shown but left out of the averages`, span: 12 });
+  const cc = chartBox(); cc.style.height = `${Math.max(320, 26 * years.length + 90)}px`; p.body.append(cc);
+  const pM = panel({ title: 'By month', span: 7, flush: true });
+  pM.body.append(table({ columns: [{ key: 'l', label: 'Month', nosort: true }, { key: 'avg', label: 'Average', num: true, fmt: (v) => spct(v, 2), cls: (v) => (v >= 0 ? 'pos' : 'neg') }, { key: 'med', label: 'Median', num: true, fmt: (v) => spct(v, 2) },
+    { key: 'up', label: 'Years up', num: true, fmt: (v) => pct(v, 0) }, { key: 'n', label: 'Years', num: true }, { key: 't', label: 't-stat', num: true, fmt: (v) => (v == null ? '–' : fmt(v, 2)), cls: (v) => (Math.abs(v) >= 2 ? 'strong' : '') },
+    { key: 'best', label: 'Best', num: true, fmt: (v) => spct(v, 1) }, { key: 'worst', label: 'Worst', num: true, fmt: (v) => spct(v, 1) }], rows: stats, maxHeight: 0 }));
+  const pW = panel({ title: 'By day of the week', sub: 'close to close', span: 5, flush: true });
+  pW.body.append(table({ columns: [{ key: 'l', label: 'Day', nosort: true }, { key: 'avg', label: 'Average', num: true, fmt: (v) => spct(v, 3), cls: (v) => (v >= 0 ? 'pos' : 'neg') },
+    { key: 'up', label: 'Days up', num: true, fmt: (v) => pct(v, 0) }, { key: 'n', label: 'Days', num: true }, { key: 't', label: 't-stat', num: true, fmt: (v) => (v == null ? '–' : fmt(v, 2)) }], rows: dws, maxHeight: 0 }));
+  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, ctl), p.el, pM.el, pW.el, h('div', { class: 's12' }, read(
+    `<b>Reading this honestly.</b> Each month has only about ${stats[0].n} years of data, so one big year can make a month look good or bad. A t-statistic above 2 in size is the usual bar for "probably not chance", but with 12 months tested, about one in two such tables shows a month passing that bar by luck alone. ${sig.length ? `Here ${sig.join(', ')} ${sig.length > 1 ? 'pass' : 'passes'} it; treat that as a lead to check, not a pattern to trade.` : 'Here no month passes it.'}`,
+    'Known seasonal patterns in the research, such as the January effect (Rozeff and Kinney 1976) and "sell in May" (Bouman and Jacobsen 2002), have weakened in many markets since they were published.'))));
+  const lim = 0.1;
+  await draw(cc, [{ type: 'heatmap', x: MONTHS, y: years.map(String), z, zmid: 0, zmin: -lim, zmax: lim, colorscale: [[0, c.neg], [0.5, c.panel2], [1, c.pos]], xgap: 2, ygap: 2,
+    text: z.map((r) => r.map((v) => (v == null ? '' : (v >= 0 ? '+' : '') + (v * 100).toFixed(1)))), texttemplate: '%{text}', textfont: { size: 10, color: c.text },
+    hovertemplate: '%{x} %{y}: %{z:.2%}<extra></extra>', colorbar: { tickformat: '.0%', thickness: 10 } }],
+  { yaxis: { autorange: 'reversed', type: 'category' }, xaxis: { side: 'top' }, margin: { t: 30 } });
+}

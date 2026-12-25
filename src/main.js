@@ -26,6 +26,7 @@ const ICON = {
   plab: 'M12 3a9 9 0 1 0 9 9h-9zM15 3.5A9 9 0 0 1 20.5 9H15z',
   paper: 'M4 19h16M6 16V9M10 16V5M14 16v-6M18 16V7',
   tech: 'M7 4v4M7 16v4M5 8h4v8H5zM17 3v5M17 14v7M15 8h4v6h-4zM12 6v3M12 15v3M10 9h4v6h-4z',
+  stock: 'M4 20V4M4 20h16M8 16l3-4 3 2 5-6M17 8h2v2',
   algo: 'M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3M6 6h12v12H6zM10 10h4v4h-4z',
   me: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm9 3-4.3-4.3',
@@ -46,6 +47,7 @@ export const MODULES = [
   { id: 'algo', label: 'Algo Trader', icon: 'algo', key: 'a', code: 'ALGO', load: () => import('./modules/algo.js') },
   { id: 'paper', label: 'Paper Trading', icon: 'paper', key: 'x', code: 'PAPER', load: () => import('./modules/paper.js') },
   { id: 'tech', label: 'Technical Lab', icon: 'tech', key: 'c', code: 'TECH', load: () => import('./modules/tech.js') },
+  { id: 'stock', label: 'Stock Desk', icon: 'stock', key: 'q', code: 'DESK', load: () => import('./modules/stock.js') },
   { id: 'vol', label: 'Volatility Lab', icon: 'vol', key: '2', code: 'VOL', load: () => import('./modules/vol.js') },
   { id: 'credit', label: 'Credit Risk India', icon: 'credit', key: '3', code: 'CRDT', load: () => import('./modules/credit.js') },
   { id: 'risk', label: 'Market Risk Desk', icon: 'risk', key: '4', code: 'MRSK', load: () => import('./modules/risk.js') },
@@ -99,7 +101,7 @@ async function route(force = false) {
   const { mod, tab, params } = parseHash();
   const found = MODULES.find((x) => x.id === mod);
   const m = found || MODULES[0];
-  const key = `${m.id}/${tab || ''}`;
+  const key = `${m.id}/${tab || ''}?${new URLSearchParams(params).toString()}`; // a new symbol in the address is a new page
   if (!force && key === current.key && !params._) return;
   current.key = key;
   sidebar.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('active', a.dataset.id === m.id));
@@ -189,7 +191,7 @@ async function sharePage(title) {
 }
 function help() {
   if (document.querySelector('.sx-overlay')) return;
-  const rows = [['Ctrl K  or  /', 'Search pages, stocks, indices and headlines'], ['1 to 9, 0', 'Open a module (0 is My FinZoid)'], ['T  P  A  X  C', 'Market Today, Portfolio Lab, Algo Trader, Paper Trading, Technical Lab'], ['?', 'Show this help'], ['Esc', 'Close a window']];
+  const rows = [['Ctrl K  or  /', 'Search pages, stocks, indices and headlines'], ['1 to 9, 0', 'Open a module (0 is My FinZoid)'], ['T  P  A  X  C  Q', 'Market Today, Portfolio Lab, Algo Trader, Paper Trading, Technical Lab'], ['?', 'Show this help'], ['Esc', 'Close a window']];
   const ov = h('div', { class: 'sx-overlay', onclick: (e) => { if (e.target === ov) ov.remove(); } },
     h('div', { class: 'sx-box help' }, h('h3', {}, 'Keyboard shortcuts'),
       h('table', { class: 'tbl' }, h('tbody', {}, ...rows.map(([k, v]) => h('tr', {}, h('td', {}, h('kbd', {}, k)), h('td', {}, v))))),
