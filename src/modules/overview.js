@@ -1,4 +1,5 @@
 // Landing page: what FinZoid is, headline numbers, and a way into each module.
+import { installButton } from '../lib/install.js';
 import { h, kpis, badge } from '../lib/ui.js';
 import { draw, colors, line, withAlpha } from '../lib/chart.js';
 import { load } from '../lib/data.js';
@@ -100,7 +101,10 @@ export async function render(root) {
     ['Read a chart', 'Candles, RSI, MACD and more, each explained in plain words.', '#/tech/chart'],
   ];
   const start = h('div', { class: 'jobs' }, h('div', { class: 'faint' }, 'Start here'), h('div', { class: 'jobs-g' }, ...JOBS.map(([t, d, href]) => h('a', { class: 'job', href }, h('b', {}, t), h('span', {}, d)))));
-  root.append(h('div', { class: 'stack' }, hero, strip, start, h('div', { class: 'cards2' }, ...cards3), h('div', { class: 'cards5' }, ...cards), h('div', { class: 'cards2' }, ...cards2), h('div', { class: 'grid' }, find, how)));
+  const inst = installButton('install-link', 'Install FinZoid');
+  const instLine = h('div', { class: 'install-line faint' }, 'Use FinZoid like an app on your phone or computer, with its own icon: ', inst);
+  if (inst.style.display === 'none') instLine.style.display = 'none';
+  root.append(h('div', { class: 'stack' }, hero, strip, start, instLine, h('div', { class: 'cards2' }, ...cards3), h('div', { class: 'cards5' }, ...cards), h('div', { class: 'cards2' }, ...cards2), h('div', { class: 'grid' }, find, how)));
 
   // Sparklines from real data
   const sparkLayout = { margin: { l: 0, r: 0, t: 0, b: 0 }, xaxis: { visible: false }, yaxis: { visible: false }, showlegend: false, hovermode: false };

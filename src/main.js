@@ -9,6 +9,7 @@ import { h } from './lib/ui.js';
 import { purgeAll } from './lib/chart.js';
 import { wireExternalLinks } from './lib/native.js';
 import { checkUpdate } from './lib/appupdate.js';
+import { installButton } from './lib/install.js';
 import { openSearch } from './lib/search.js';
 import { addRecent } from './lib/store.js';
 // read before the first page saves anything: has this browser used FinZoid before?
@@ -85,7 +86,7 @@ function buildSidebar() {
     h('button', { type: 'button', class: 'search-btn', onclick: () => openSearch(MODULES), title: 'Search pages, stocks and headlines' }, icon('search'), h('span', {}, 'Search'), h('kbd', {}, 'Ctrl K')),
     h('div', { class: 'nav-label' }, 'Modules'),
     nav,
-    h('div', { class: 'side-foot' }, h('div', { class: 'fresh', id: 'fresh' }), themeBtn, h('div', { class: 'made' }, 'Made by ', h('b', {}, 'Sumukha K Nayak'))),
+    h('div', { class: 'side-foot' }, h('div', { class: 'fresh', id: 'fresh' }), installButton('theme-btn install-btn'), themeBtn, h('div', { class: 'made' }, 'Made by ', h('b', {}, 'Sumukha K Nayak'))),
   );
 }
 
