@@ -13,7 +13,7 @@ import { options } from './stock_opt.js';
 export const meta = {
   title: 'Stock Desk',
   sub: 'Everything known about one stock on one page, the market as a heatmap, which sectors are gaining or losing strength, seasonality, and an options strategy builder on real NSE prices.',
-  tabs: [['quote', 'Quote'], ['screen', 'Screener'], ['map', 'Market map'], ['rotation', 'Sector rotation'], ['season', 'Seasonality'], ['events', 'Results calendar'], ['options', 'Options builder']],
+  tabs: [['quote', 'Quote'], ['compare', 'Compare'], ['screen', 'Screener'], ['map', 'Market map'], ['rotation', 'Sector rotation'], ['season', 'Seasonality'], ['events', 'Results calendar'], ['options', 'Options builder']],
 };
 
 const DEF = { s: 'RELIANCE', per: '1y', mapBy: 'd1', mapSize: 'mcap', seas: 'NIFTY50', tail: 8 };
@@ -30,7 +30,7 @@ export async function render(root, tab, params = {}) {
   await liveReady();
   const c = colors();
   if (tab === 'options') return options(root, c, params);
-  return ({ quote, screen, map, rotation, season, events }[tab] || quote)(root, c);
+  return ({ quote, compare, screen, map, rotation, season, events }[tab] || quote)(root, c);
 }
 
 // ------------------------------------------------------------------ helpers
@@ -99,6 +99,7 @@ async function quote(root, c) {
     h('div', { class: 'sd-range' }, h('div', { class: 'sd-rl' }, '52-week range'), h('div', { class: 'sd-bar' }, h('i', { style: { left: `${(100 * pos).toFixed(1)}%` } })),
       h('div', { class: 'sd-rv' }, h('span', {}, fmt(lo, 2)), h('span', {}, fmt(hi, 2)))),
     h('div', { class: 'sd-act' }, wb, h('a', { class: 'btn sm', href: `#/tech/chart?s=${encodeURIComponent(id)}` }, 'Full chart'),
+      h('a', { class: 'btn sm', href: '#/stock/compare', onclick: () => { const cur1 = getD().cmp || ['RELIANCE', 'TCS', 'HDFCBANK', 'INFY']; setD({ cmp: [id, ...cur1.filter((x) => x !== id)].slice(0, 4) }); } }, 'Compare'),
       h('a', { class: 'btn sm', href: `#/paper/trade?m=${us ? 'us' : 'in'}&s=${encodeURIComponent(id.replace('US:', ''))}` }, 'Paper-trade'),
       fo ? h('a', { class: 'btn sm', href: `#/stock/options?u=${encodeURIComponent(id)}` }, 'Options') : null));
 
@@ -477,4 +478,58 @@ async function events(root, c) {
     'Indian companies must tell the exchanges about a board meeting to approve results at least two working days in advance (SEBI listing rules, regulation 29); confirmed dates appear in NSE\'s corporate announcements. The implied move covers every day up to the expiry, not only the results day, so it overstates the move expected from the results alone.'))));
   const W = [...wk.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1));
   await draw(cW, [bars(W.map((x) => x[0]), W.map((x) => x[1]), 'Companies', c.accent, { hovertemplate: 'Week of %{x}: %{y} companies<extra></extra>' })], { showlegend: false, bargap: 0.3, xaxis: { type: 'category' }, yaxis: { title: { text: 'companies' } } });
+}
+
+// ------------------------------------------------------------------ 7. Compare
+async function compare(root, c) {
+  const D = getD();
+  const syms = await symbols();
+  const ids = (D.cmp || ['RELIANCE', 'TCS', 'HDFCBANK', 'INFY']).filter((x) => syms.some((s) => s.id === x)).slice(0, 4);
+  const per = D.cper || '3y';
+  const save = (p) => { setD(p); rerender(); };
+  const dl = h('datalist', { id: 'cmp-syms' }, ...syms.map((s) => h('option', { value: s.id }, `${s.name} · ${s.grp}`)));
+  const inputs = [0, 1, 2, 3].map((k) => {
+    const i = h('input', { type: 'search', list: 'cmp-syms', value: ids[k] || '', placeholder: k < 2 ? 'Symbol' : 'Symbol (optional)', 'aria-label': `Symbol ${k + 1}` });
+    i.addEventListener('change', () => {
+      const v = i.value.trim().toUpperCase(), s = syms.find((x) => x.id === v || x.id === 'US:' + v);
+      const nx = ids.slice(); if (s) nx[k] = s.id; else if (!v) nx.splice(k, 1); else return;
+      save({ cmp: [...new Set(nx.filter(Boolean))] });
+    });
+    return h('label', { class: 'ctl tech-sym' }, h('div', { class: 'ctl-l' }, h('span', {}, `Stock ${k + 1}`)), i);
+  });
+  const PER = { '1y': 252, '3y': 756, '5y': 1260, '10y': 2520 };
+  const ctl = h('div', { class: 'plab-goal tech-ctl' }, dl, ...inputs, seg({ label: 'Period', options: Object.keys(PER).map((k) => [k, k]), value: per, onChange: (v) => save({ cper: v }) }));
+  const [Bs, fund, scan, iv] = await Promise.all([Promise.all(ids.map((id) => getBars(id).then((B) => withLive(B, id)).catch(() => null))), load('insights/fund').catch(() => null), load('insights/ta_scan').catch(() => null), load('insights/iv_latest').catch(() => null)]);
+  const L = ids.map((id, k) => ({ id, B: Bs[k], name: (syms.find((s) => s.id === id) || {}).name || id, col: c.c[k] })).filter((x) => x.B);
+  // common start date for the period, so every line starts together
+  const start = L.reduce((m, x) => { const d = x.B.D[Math.max(0, x.B.D.length - 1 - PER[per])]; return d > m ? d : m; }, '');
+  const cut = (B) => { const i = B.D.findIndex((d) => d >= start); return { D: B.D.slice(i), c: B.c.slice(i) }; };
+  const pC = panel({ title: 'Growth of 100', sub: `from ${start}, prices adjusted for splits, bonuses and dividends; US stocks in dollars`, span: 12 }), cC = chartBox('tall'); pC.body.append(cC);
+  const pU = panel({ title: 'Fall from the previous high', span: 7 }), cU = chartBox(); pU.body.append(cU);
+  // daily returns on common dates for the correlation table
+  const maps = L.map((x) => { const s = cut(x.B); return new Map(s.D.map((d, i) => [d, s.c[i]])); });
+  const common = [...maps[0].keys()].filter((d) => maps.every((m) => m.has(d)));
+  const R = maps.map((m) => common.slice(1).map((d, i) => Math.log(m.get(d) / m.get(common[i]))));
+  const corr = (a, b) => { const n = a.length, ma = a.reduce((s, v) => s + v, 0) / n, mb = b.reduce((s, v) => s + v, 0) / n; let cv = 0, va = 0, vb = 0; for (let i = 0; i < n; i++) { cv += (a[i] - ma) * (b[i] - mb); va += (a[i] - ma) ** 2; vb += (b[i] - mb) ** 2; } return cv / Math.sqrt(va * vb); };
+  const pR = panel({ title: 'Correlation of daily returns', sub: `${common.length} common trading days`, span: 5, flush: true });
+  pR.body.append(table({ columns: [{ key: 'n', label: '', nosort: true }, ...L.map((x, j) => ({ key: 'c' + j, label: x.id.replace('US:', ''), num: true, nosort: true, fmt: (v) => fmt(v, 2), cls: (v) => (v > 0.7 ? 'strong' : '') }))],
+    rows: L.map((x, i) => Object.fromEntries([['n', x.id.replace('US:', '')], ...L.map((_, j) => ['c' + j, R[i].length > 20 ? corr(R[i], R[j]) : null])])), maxHeight: 0 }));
+  // metrics table
+  const met = L.map((x) => {
+    const s = cut(x.B), n = s.c.length - 1, yrs = n / 252;
+    const lr = []; for (let i = 1; i <= n; i++) lr.push(Math.log(s.c[i] / s.c[i - 1]));
+    const vol = sd(lr) * Math.sqrt(252), cg = (s.c[n] / s.c[0]) ** (1 / yrs) - 1;
+    const f = (fund && fund.rows[x.id]) || {}, sr = scan && scan.rows.find((r) => r.t === x.id), o = iv && iv.rows[x.id];
+    return { cagr: cg, tot: s.c[n] / s.c[0] - 1, vol, sharpe: (cg - 0.065) / vol, mdd: maxDD(s.c), r1y: ret(x.B, 252), r3m: ret(x.B, 63), pe: f.pe, pb: f.pb, roe: f.roe, de: f.de, dy: f.dy, mcap: f.mcap, rsi: sr ? sr.rsi : T.rsi(x.B.c)[x.B.c.length - 1], trend: sr ? sr.trend : null, iv: o ? o.iv / 100 : null };
+  });
+  const ROWS = [['Return a year', 'cagr', (v) => spct(v, 1)], ['Total return', 'tot', (v) => spct(v, 0)], ['Volatility a year', 'vol', (v) => pct(v, 1)], ['Sharpe ratio (6.5% risk-free)', 'sharpe', (v) => fmt(v, 2)],
+    ['Worst fall', 'mdd', (v) => pct(v, 1)], ['Last 3 months', 'r3m', (v) => spct(v, 1)], ['Last year', 'r1y', (v) => spct(v, 1)], ['Price to earnings', 'pe', (v) => fmt(v, 1)], ['Price to book', 'pb', (v) => fmt(v, 2)],
+    ['Return on equity', 'roe', (v) => pct(v, 1)], ['Debt to equity', 'de', (v) => fmt(v, 2)], ['Dividend yield', 'dy', (v) => pct(v, 2)], ['Market value, Rs cr', 'mcap', (v) => int(v)], ['RSI', 'rsi', (v) => fmt(v, 0)], ['Trend', 'trend', (v) => v], ['Implied volatility', 'iv', (v) => pct(v, 1)]];
+  const best = { cagr: 1, tot: 1, vol: -1, sharpe: 1, mdd: 1, r3m: 1, r1y: 1, roe: 1, de: -1, dy: 1 };
+  const pM = panel({ title: 'Side by side', sub: `over the period from ${start}; ratios are the latest from Yahoo Finance · the best value in a row is bold`, span: 12, flush: true });
+  pM.body.append(table({ columns: [{ key: 'l', label: '', nosort: true }, ...L.map((x, j) => ({ key: 'v' + j, label: x.name.length > 28 ? x.id.replace('US:', '') : x.name, num: true, nosort: true, fmt: (v, r) => (v == null || (typeof v === 'number' && !isFinite(v)) ? '–' : r.f(v)), cls: (v, r) => (r.b != null && v === r.b ? 'strong' : '') }))],
+    rows: ROWS.map(([l, k, f]) => { const vals = met.map((m) => m[k]); const nums = vals.filter((v) => typeof v === 'number' && isFinite(v)); const b = best[k] && nums.length > 1 ? (best[k] > 0 ? Math.max(...nums) : Math.min(...nums)) : null; return { l, f, b, ...Object.fromEntries(vals.map((v, j) => ['v' + j, v])) }; }), maxHeight: 0 }));
+  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, ctl), pC.el, pM.el, pU.el, pR.el, h('div', { class: 's12' }, read('Past returns and risk over one period can look very different over another; try the period buttons. Correlation near 1 means the two move together and add little diversification to each other.'))));
+  await draw(cC, L.map((x) => { const s = cut(x.B); return line(s.D, s.c.map((v) => 100 * v / s.c[0]), x.id.replace('US:', ''), x.col); }), { hovermode: 'x unified', yaxis: { type: 'log', title: { text: 'growth of 100 (log scale)' } }, legend: { orientation: 'h', y: -0.15 } });
+  await draw(cU, L.map((x) => { const s = cut(x.B); let pk = s.c[0]; return line(s.D, s.c.map((v) => { pk = Math.max(pk, v); return v / pk - 1; }), x.id.replace('US:', ''), x.col, { line: { width: 1.2 } }); }), { hovermode: 'x unified', yaxis: { tickformat: '.0%' }, legend: { orientation: 'h', y: -0.2 } });
 }
