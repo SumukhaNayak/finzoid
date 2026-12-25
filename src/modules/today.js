@@ -51,7 +51,17 @@ async function brief(root) {
   const pV = panel({ title: 'Volatility tomorrow', span: 6 });
   pV.body.append(read(B.vol.fc_next ? `Next-day NIFTY volatility forecasts (annualised): ${Object.entries(B.vol.fc_next).map(([m, v]) => `${MODEL[m]} <b>${f2(v, 1)}%</b>`).join(' · ')}. <a href="#/today/volfc">Track record</a>` : 'Forecasts not available.',
     `VaR backtest: over the last 250 days NIFTY fell more than its plain historical 99% VaR on <b>${B.var.breaches250}</b> days. About 2.5 are expected.`));
-  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, k), head.el, mv(B.gainers, 'Top NIFTY 100 gainers'), mv(B.losers, 'Top NIFTY 100 losers'), pS.el, pF.el, pV.el,
+  // US overnight: last US close of the big ETFs and the largest moves among 40 large caps
+  const pU = panel({ title: 'US overnight', sub: 'Last US close', span: 12, flush: true });
+  load('us/index').then((U) => {
+    const ch = (r) => (r.p ? r.c / r.p - 1 : null);
+    const etf = U.rows.filter((r) => r.s === 'ETF'), st = U.rows.filter((r) => r.s !== 'ETF').map((r) => ({ ...r, ch: ch(r) })).sort((a, b) => b.ch - a.ch);
+    const cell = (r) => h('div', { class: 'us-c' }, h('b', {}, r.t), h('span', {}, r.n), h('span', { class: (ch(r) >= 0 ? 'pos' : 'neg') }, `${r.c.toLocaleString('en-US')} · ${ch(r) >= 0 ? '+' : ''}${(ch(r) * 100).toFixed(2)}%`));
+    pU.el.querySelector('.sub').textContent = `Close of ${U.date} in New York`;
+    pU.body.append(h('div', { class: 'us-g' }, ...etf.map(cell)), h('div', { class: 'us-g' }, ...st.slice(0, 3).map(cell), ...st.slice(-3).reverse().map(cell)),
+      h('div', { class: 'read', style: { margin: '0 14px 12px' } }, h('p', { html: 'Top row: index, gold and bond ETFs. Bottom row: the three biggest gainers and losers among 40 US large caps. <a href="#/paper/trade?m=us">Paper-trade US stocks</a>.' })));
+  }).catch(() => pU.el.remove());
+  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, k), head.el, mv(B.gainers, 'Top NIFTY 100 gainers'), mv(B.losers, 'Top NIFTY 100 losers'), pS.el, pF.el, pV.el, pU.el,
     h('div', { class: 's12' }, read(`Built ${B.built.replace('T', ' ')}. Sources: NSE bhavcopies and participant-wise open interest, Yahoo Finance prices, public news feeds. For study only, not investment advice.`))));
   const s = B.sectors.slice().reverse();
   draw(cS, [bars(s.map((x) => x[1]), s.map((x) => x[0]), 'Change', s.map((x) => (x[1] >= 0 ? c.pos : c.neg)), { orientation: 'h', text: s.map((x) => x[2] + ' stocks'), hovertemplate: '%{y}: %{x:.2f}% (%{text})<extra></extra>' })],

@@ -252,7 +252,7 @@ async function stress(root, P, c) {
   };
   pT.body.append(table({
     columns: [{ key: 'n', label: 'Scenario' }, { key: 'win', label: 'Dates' }, { key: 'port', label: 'Portfolio', num: true, fmt: (v) => spct(v), cls: (v) => (v >= 0 ? 'pos' : 'neg') }, { key: 'nifty', label: 'NIFTY 50', num: true, fmt: (v) => spct(v), cls: (v) => (v >= 0 ? 'pos' : 'neg') },
-      { key: 'rs', label: 'Rs on value', num: true, fmt: (v) => rs(v) }, { key: 'proxy', label: 'Proxied', num: true, tip: 'Holdings without data then, estimated as beta × NIFTY', fmt: (v) => (v ? v : '–') }],
+      { key: 'rs', label: 'Rs', num: true, fmt: (v) => rs(v) }, { key: 'proxy', label: 'Proxy', num: true, tip: 'Holdings without data then, estimated as beta × NIFTY', fmt: (v) => (v ? v : '–') }],
     rows: S.map((s) => ({ ...s, win: s.a === s.b ? s.a : `${s.a} → ${s.b}`, rs: s.port * V })), maxHeight: 0, onRowClick: showDetail }));
   const pS = panel({ title: 'Simple market shocks', sub: 'Each holding moves by its beta × the NIFTY move', span: 12, flush: true });
   pS.body.append(table({ columns: [{ key: 'n', label: 'Shock' }, { key: 'port', label: 'Portfolio', num: true, fmt: (v) => spct(v), cls: (v) => (v >= 0 ? 'pos' : 'neg') }, { key: 'rs', label: 'Rs on value', num: true, fmt: (v) => rs(v) }], rows: shocks.map((s) => ({ ...s, rs: s.port * V })), maxHeight: 0 }));

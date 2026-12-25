@@ -45,6 +45,7 @@ export async function render(root, tab, params = {}) {
 }
 
 const CHANGES = [
+  ['25 Dec 2026', 'Market Today shows a US overnight panel: S&P 500, Nasdaq, Dow, small caps, gold and bonds, plus the biggest moves among 40 US large caps.'],
   ['25 Dec 2026', 'Price alerts on My FinZoid for Indian and US symbols (above, below, or a daily move), shown when FinZoid opens after a new close. Search finds US stocks and opens the trade ticket.'],
   ['25 Dec 2026', 'Portfolio Lab SIP backtest: what a monthly SIP in your mix would be worth today, its XIRR, and the same SIP in NIFTY 50 or as a lump sum.'],
   ['25 Dec 2026', 'Paper Trading estimates Indian capital gains tax on your trades (20% short-term, 12.5% long-term above Rs 1.25 lakh, 4% cess). 17 new glossary terms; the Overview links the new sections.'],
