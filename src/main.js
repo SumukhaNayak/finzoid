@@ -195,8 +195,23 @@ function watchForNewData(newsBuilt, lastDay) {
   }, 10 * 60 * 1000);
 }
 
+// Optional extras switched on in config.js: a cookie-free visitor counter and cross-device sync.
+async function extras() {
+  const cfg = await import('./config.js');
+  if (cfg.COUNTER_CODE && !window.Capacitor && location.protocol === 'https:') {
+    const sc = document.createElement('script');
+    sc.async = true; sc.src = 'https://gc.zgo.at/count.js';
+    sc.dataset.goatcounter = `https://${cfg.COUNTER_CODE}.goatcounter.com/count`;
+    sc.dataset.goatcounterSettings = JSON.stringify({ no_onload: true });
+    sc.onload = () => { const c = () => window.goatcounter?.count({ path: '/' + (location.hash.replace(/^#\/?/, '').split('?')[0] || 'home') }); c(); window.addEventListener('hashchange', c); };
+    document.head.append(sc);
+  }
+  if (cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY) import('./lib/cloud.js').then((m) => m.startSync()).catch(() => {});
+}
+
 buildSidebar();
 buildTape();
+extras();
 freshness();
 wireExternalLinks();
 window.addEventListener('hashchange', () => route());

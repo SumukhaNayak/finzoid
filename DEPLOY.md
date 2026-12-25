@@ -104,3 +104,33 @@ If an App Store version is wanted later, the `ios/` folder is a ready Xcode proj
 - Try the light theme (button at the bottom of the sidebar).
 - Install the APK on your own phone and try the Data Portal download (it opens the share sheet).
 - Put the link on your resume and LinkedIn as "FinZoid: interactive finance terminal".
+
+## Optional extras (all switched off until you add a key)
+
+### 1. Daily Telegram post of the risk report
+1. In Telegram, message **@BotFather**, send `/newbot`, pick a name. It gives you a token like `123456:ABC...`.
+2. Make a channel, add the bot as an admin. The chat id is `@yourchannelname` (for a public channel).
+3. On GitHub: repo **finzoid → Settings → Secrets and variables → Actions → New repository secret**.
+   Add `TELEGRAM_TOKEN` (the token) and `TELEGRAM_CHAT` (e.g. `@finzoid_daily`).
+4. From the next weekday 8 pm run, the report is posted automatically.
+
+### 2. Visitor counter (GoatCounter, free, no cookies)
+1. Sign up at goatcounter.com and choose a code, e.g. `finzoid` (your stats page becomes finzoid.goatcounter.com).
+2. In `src/config.js` set `COUNTER_CODE = 'finzoid'`, then commit and push. The privacy page updates itself.
+
+### 3. Sign-in to sync watchlist and portfolio across devices (Supabase, free)
+1. Create a project at supabase.com. In **SQL Editor** run:
+```sql
+create table finzoid_profiles (
+  user_id uuid primary key references auth.users on delete cascade,
+  data jsonb not null default '{}',
+  updated_at text not null
+);
+alter table finzoid_profiles enable row level security;
+create policy "own row" on finzoid_profiles for all
+  using (auth.uid() = user_id) with check (auth.uid() = user_id);
+```
+2. **Authentication → URL Configuration**: set Site URL to `https://sumukhanayak.github.io/finzoid/`.
+3. **Project Settings → API**: copy the Project URL and the `anon` public key into `SUPABASE_URL` and
+   `SUPABASE_ANON_KEY` in `src/config.js`. Commit and push. (The anon key is meant to be public; the policy above
+   keeps each person's row private.)

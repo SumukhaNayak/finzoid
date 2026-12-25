@@ -1,9 +1,12 @@
 // Plotly wrapper with the dashboard's theme. Plotly is loaded once, on first use.
 
-let PlotlyP = null;
-export function plotly() {
-  if (!PlotlyP) PlotlyP = import('plotly.js-dist-min').then((m) => m.default || m);
-  return PlotlyP;
+// Most charts use the small cartesian bundle (1.4 MB); waterfall and 3D surface charts load the full one (4.7 MB).
+let LiteP = null, FullP = null;
+const FULL_ONLY = new Set(['waterfall', 'surface']);
+export function plotly(full = false) {
+  if (full) { if (!FullP) FullP = import('plotly.js-dist-min').then((m) => m.default || m); return FullP; }
+  if (!LiteP) LiteP = import('plotly.js-cartesian-dist-min').then((m) => m.default || m);
+  return LiteP;
 }
 
 export function cssVar(name) {
@@ -69,7 +72,9 @@ const CONFIG = {
 
 // Draw or redraw a chart in an element. Uses Plotly.react, so repeated calls are cheap.
 export async function draw(el, traces, layout = {}, config = {}) {
-  const P = await plotly();
+  const full = el._fzFull || traces.some((t) => FULL_ONLY.has(t.type));
+  if (full) el._fzFull = true;
+  const P = await plotly(full);
   if (!el.isConnected) return;
   await P.react(el, traces, baseLayout(layout), { ...CONFIG, ...config });
   if (!el._sknResize) {
@@ -80,8 +85,10 @@ export async function draw(el, traces, layout = {}, config = {}) {
 }
 
 export function purgeAll(root) {
-  if (!PlotlyP) return;
-  PlotlyP.then((P) => root.querySelectorAll('.js-plotly-plot').forEach((el) => P.purge(el)));
+  root.querySelectorAll('.js-plotly-plot').forEach((el) => {
+    const p = el._fzFull ? FullP : LiteP;
+    if (p) p.then((P) => P.purge(el));
+  });
 }
 
 // Helpers for common trace styles

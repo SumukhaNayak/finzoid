@@ -1,9 +1,12 @@
 // About: the author, the projects behind each module, data sources and method notes.
-import { h, panel, read } from '../lib/ui.js';
+import { h, panel, read, table, debounce } from '../lib/ui.js';
+import { GLOSSARY } from '../lib/glossary.js';
 
-export const meta = { title: 'About', sub: 'Who built FinZoid, what it is built on, and its limits.', tabs: [['about', 'About']] };
+export const meta = { title: 'About', sub: 'Who built FinZoid, what it is built on, and its limits.', tabs: [['about', 'About'], ['new', "What's new"], ['glossary', 'Glossary']] };
 
-export async function render(root) {
+export async function render(root, tab, params = {}) {
+  if (tab === 'new') return whatsNew(root);
+  if (tab === 'glossary') return glossary(root, params);
   const who = panel({ title: 'Made by Sumukha K Nayak', span: 6 });
   who.body.append(read(
     'I am a dual-degree student at <b>BITS Pilani</b> (B.E. Chemical Engineering and M.Sc. Chemistry) with a minor in finance. FinZoid is where I put my finance research into a form that can be explored instead of read.',
@@ -39,4 +42,32 @@ export async function render(root) {
     'FinZoid is a static site: plain JavaScript with Plotly for charts, built with Vite. All calculations (variograms, fractional Brownian motion, Merton solver, Monte Carlo loss, VaR backtests, DCF, reverse DCF and simulations) run in the browser. The project outputs are stored as compact JSON files, so the site needs no server and can be hosted free.',
   ));
   root.append(h('div', { class: 'grid' }, who.el, proj.el, data.el, lim.el, tech.el));
+}
+
+const CHANGES = [
+  ['25 Dec 2026', 'Market Today: an evening risk report, next-day volatility forecasts with a public track record, IV rank and skew for every F&O stock, FII and DII positions, and a daily credit early-warning list.'],
+  ['25 Dec 2026', 'Data Portal: mutual funds (30 schemes, rolling returns), beta and alpha regressions, and an API page with Python, R and Excel code.'],
+  ['25 Dec 2026', 'My FinZoid: a portfolio tracker with profit and loss, VaR and beta. News: a page to test FinBERT against your own labels. Glossary and faster charts on phones.'],
+  ['24 Dec 2026', 'Search (Ctrl+K), My FinZoid watchlist, disclaimer and privacy page, share links and a notice when new data arrives.'],
+  ['24 Dec 2026', 'The site now refreshes itself: news every 3 hours, prices, futures, options and the full market every weekday evening.'],
+  ['23 Dec 2026', 'News and Sentiment with FinBERT and an event study; the Data Portal with prices, returns, volatility models, futures and option chains.'],
+  ['22 Dec 2026', 'First version: Volatility Lab, Credit Risk India, Market Risk Desk, Corporate Finance and Investments. Android app.'],
+];
+
+function whatsNew(root) {
+  const p = panel({ title: "What's new", span: 12, flush: true });
+  p.body.append(table({ columns: [{ key: 'd', label: 'Date' }, { key: 't', label: 'Change' }], rows: CHANGES.map(([d, t]) => ({ d, t })), maxHeight: 0 }));
+  root.append(h('div', { class: 'grid' }, p.el));
+}
+
+function glossary(root, params) {
+  const q = h('input', { type: 'search', placeholder: 'Find a term, e.g. skew', 'aria-label': 'Find a term', value: params.q || '' });
+  const p = panel({ title: `Glossary · ${GLOSSARY.length} terms`, span: 12, flush: true });
+  const rows = GLOSSARY.map(([t, a, d]) => ({ t, a, d }));
+  const tb = table({ columns: [{ key: 't', label: 'Term' }, { key: 'a', label: 'Area' }, { key: 'd', label: 'Meaning' }], rows, maxHeight: 0, initialSort: ['t', 1] });
+  const f = () => { const s = q.value.trim().toLowerCase(); tb.update(rows.filter((r) => !s || (r.t + ' ' + r.a + ' ' + r.d).toLowerCase().includes(s))); };
+  q.addEventListener('input', debounce(f, 80));
+  p.body.append(h('div', { class: 'wl-bar' }, q), tb);
+  root.append(h('div', { class: 'grid' }, p.el));
+  f();
 }

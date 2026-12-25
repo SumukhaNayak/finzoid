@@ -2,3 +2,13 @@
 // When set, the Android/iOS app loads the freshest data from it while online,
 // and falls back to the copy built into the app when offline. Leave '' to always use the built-in copy.
 export const REMOTE_SITE = 'https://sumukhanayak.github.io/finzoid';
+
+// Visitor counter (GoatCounter, free, no cookies). Put your GoatCounter code here, e.g. 'finzoid'
+// for https://finzoid.goatcounter.com. Leave '' to count nothing.
+export const COUNTER_CODE = '';
+
+// Optional sign-in to sync the watchlist and portfolio across devices (Supabase, free tier).
+// Paste the Project URL and the anon public key from Supabase → Project Settings → API. Leave '' to keep
+// everything on the device only. Setup steps are in DEPLOY.md.
+export const SUPABASE_URL = '';
+export const SUPABASE_ANON_KEY = '';

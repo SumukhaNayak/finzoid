@@ -1,6 +1,7 @@
 // Site-wide search: pages, tabs, the 108 data series and recent headlines. Opens with Ctrl+K or "/".
 import { h } from './ui.js';
 import { load } from './data.js';
+import { GLOSSARY } from './glossary.js';
 
 let index = null, overlay = null;
 
@@ -13,6 +14,7 @@ async function buildIndex(modules) {
     if (meta?.tabs?.length > 1) for (const [id, label] of meta.tabs) out.push({ kind: m.label, title: label, sub: '', href: `#/${m.id}/${id}` });
   });
   out.push({ kind: 'Page', title: 'Disclaimer, privacy and data terms', sub: 'Legal', href: '#/legal' });
+  for (const [t, a, d] of GLOSSARY) out.push({ kind: 'Term', title: t, sub: d.slice(0, 90) + (d.length > 90 ? '…' : ''), href: `#/about/glossary?q=${encodeURIComponent(t.split(' (')[0])}` });
   try {
     const uni = await load('portal/universe');
     for (const u of uni.series) {

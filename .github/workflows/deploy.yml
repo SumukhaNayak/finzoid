@@ -79,6 +79,13 @@ jobs:
         if: env.FULL == 'true'
         run: python -X utf8 scripts/build_insights.py
         continue-on-error: true
+      - name: Post the risk report to Telegram (only if the secrets are set)
+        if: env.FULL == 'true' && github.event_name == 'schedule'
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
+        run: python -X utf8 scripts/post_telegram.py
+        continue-on-error: true
       - name: Check that the data is fresh
         id: check
         run: python -X utf8 scripts/check_data.py

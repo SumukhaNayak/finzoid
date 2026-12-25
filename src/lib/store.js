@@ -1,7 +1,7 @@
 // Personal settings kept in this browser only (watchlist, display name, recent pages).
 // Nothing here is sent anywhere.
 const KEY = 'finzoid-me';
-const blank = () => ({ name: '', watch: ['NIFTY50', 'RELIANCE', 'HDFCBANK', 'INFY', 'TCS'], recent: [], since: new Date().toISOString().slice(0, 10) });
+const blank = () => ({ port: [], name: '', watch: ['NIFTY50', 'RELIANCE', 'HDFCBANK', 'INFY', 'TCS'], recent: [], since: new Date().toISOString().slice(0, 10) });
 
 export function getMe() {
   try { return Object.assign(blank(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return blank(); }
