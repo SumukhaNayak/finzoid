@@ -94,6 +94,7 @@ function parseHash() {
 
 let current = { key: null, cleanup: null };
 
+let routeSeq = 0;
 async function route(force = false) {
   const { mod, tab, params } = parseHash();
   const found = MODULES.find((x) => x.id === mod);
@@ -105,7 +106,9 @@ async function route(force = false) {
   if (current.cleanup) { try { current.cleanup(); } catch (e) { /* ignore */ } current.cleanup = null; }
   purgeAll(view);
   view.innerHTML = '';
+  const seq = ++routeSeq;
   const mod_ = await m.load();
+  if (seq !== routeSeq) return; // a newer navigation started while this page's code was loading
   const meta = mod_.meta;
   const tabId = tab && meta.tabs?.some((t) => t[0] === tab) ? tab : meta.tabs?.[0]?.[0];
   const tabMeta = meta.tabs?.find((t) => t[0] === tabId);

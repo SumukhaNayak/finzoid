@@ -5,11 +5,12 @@ import { load } from '../lib/data.js';
 import { pct, spct, rs, fmt, pval } from '../lib/format.js';
 import { getMe, setMe } from '../lib/store.js';
 import * as E from '../lib/pengine.js';
+import { signals as sigTab } from './plab_signals.js';
 
 export const meta = {
   title: 'Portfolio Lab',
   sub: 'Build your own mix of stocks, indices, gold and mutual funds, then run every FinZoid model on it.',
-  tabs: [['build', 'Build'], ['perf', 'Performance'], ['risk', 'Risk and VaR'], ['stress', 'Stress tests'], ['vol', 'Volatility forecast'],
+  tabs: [['build', 'Build'], ['perf', 'Performance'], ['signals', 'Signals'], ['risk', 'Risk and VaR'], ['stress', 'Stress tests'], ['vol', 'Volatility forecast'],
     ['opt', 'Optimise'], ['rebal', 'Rebalance planner'], ['sip', 'SIP backtest'], ['goal', 'Goal planner'], ['intel', 'Holdings check'], ['report', 'Report']],
 };
 
@@ -63,7 +64,7 @@ export async function render(root, tab, params = {}) {
     root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, read(P.empty ? 'Your portfolio is empty. Open the <a href="#/plab/build">Build</a> tab and add a few holdings.' : 'These holdings share fewer than 60 trading days of history. Choose a longer window or a fund with more history on the <a href="#/plab/build">Build</a> tab.'))));
     return;
   }
-  const f = { build, perf, risk, stress, vol, opt, rebal, sip, goal, intel, report }[tab] || build;
+  const f = { build, perf, signals: (r, P, c) => sigTab(r, P, c, { getLab, setLab, rerender }), risk, stress, vol, opt, rebal, sip, goal, intel, report }[tab] || build;
   return f(root, P, c);
 }
 
