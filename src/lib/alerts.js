@@ -2,8 +2,9 @@
 import { getMe, setMe } from './store.js';
 import { load } from './data.js';
 import { priceMap } from './pengine.js';
+import { rsi, sma } from './ta.js';
 
-async function lastTwo(a) {
+async function series(a) {
   let vals;
   if (a.m === 'us') {
     const [cal, r] = await Promise.all([load('us/cal'), load('us/px/' + a.t)]);
@@ -12,11 +13,16 @@ async function lastTwo(a) {
     const m = await priceMap(a.t);
     vals = [...m.entries()];
   }
-  return [vals[vals.length - 1], vals[vals.length - 2]];
+  return vals;
 }
+const TECH = new Set(['rsi_below', 'rsi_above', 'cross_up', 'cross_dn']);
 
 export function describe(a) {
   const cur = a.m === 'us' ? '$' : 'Rs ';
+  if (a.kind === 'rsi_below') return `${a.t} RSI (14 days) closes at or below ${a.v}`;
+  if (a.kind === 'rsi_above') return `${a.t} RSI (14 days) closes at or above ${a.v}`;
+  if (a.kind === 'cross_up') return `${a.t} closes above its ${a.v}-day average (from below)`;
+  if (a.kind === 'cross_dn') return `${a.t} closes below its ${a.v}-day average (from above)`;
   return a.kind === 'above' ? `${a.t} closes at or above ${cur}${a.v}` : a.kind === 'below' ? `${a.t} closes at or below ${cur}${a.v}` : `${a.t} moves ${a.v}% or more in a day`;
 }
 
@@ -28,10 +34,16 @@ export async function check() {
   for (const a of list) {
     if (a.hit) continue;
     try {
-      const [[d, last], [, prev]] = await lastTwo(a);
+      const vals = await series(a);
+      const [d, last] = vals[vals.length - 1], prev = vals[vals.length - 2][1];
       if (d <= a.created) continue; // only closes published after the alert was set
       const mv = (last / prev - 1) * 100;
-      const ok = a.kind === 'above' ? last >= a.v : a.kind === 'below' ? last <= a.v : Math.abs(mv) >= a.v;
+      let ok;
+      if (TECH.has(a.kind)) {
+        const c = vals.map((x) => x[1]), n = c.length - 1;
+        if (a.kind.startsWith('rsi')) { const r = rsi(c, 14)[n]; ok = r != null && (a.kind === 'rsi_below' ? r <= a.v : r >= a.v); }
+        else { const s = sma(c, Math.round(a.v)); ok = s[n] != null && s[n - 1] != null && (a.kind === 'cross_up' ? c[n] > s[n] && c[n - 1] <= s[n - 1] : c[n] < s[n] && c[n - 1] >= s[n - 1]); }
+      } else ok = a.kind === 'above' ? last >= a.v : a.kind === 'below' ? last <= a.v : Math.abs(mv) >= a.v;
       if (ok) { a.hit = { d, px: last, mv: +mv.toFixed(2) }; fired.push(a); changed = true; }
     } catch (e) { /* symbol data missing */ }
   }

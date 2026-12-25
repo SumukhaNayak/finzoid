@@ -250,13 +250,18 @@ async function alerts(root) {
   const syms = [...uni.series.filter((u) => u.t !== 'USDINR').map((u) => ({ t: u.t, n: u.n, m: 'in' })), ...us.rows.map((r) => ({ t: r.t, n: r.n, m: 'us' }))];
   const dl = h('datalist', { id: 'fz-al' }, ...syms.map((s) => h('option', { value: s.t }, `${s.n} · ${s.m === 'us' ? 'US' : 'India'}`)));
   const iT = h('input', { type: 'search', list: 'fz-al', placeholder: 'Symbol, e.g. INFY or AAPL', 'aria-label': 'Symbol' });
-  const iK = h('select', { 'aria-label': 'Condition' }, h('option', { value: 'below' }, 'closes at or below'), h('option', { value: 'above' }, 'closes at or above'), h('option', { value: 'move' }, 'moves at least (% in a day)'));
+  const iK = h('select', { 'aria-label': 'Condition' }, h('option', { value: 'below' }, 'closes at or below'), h('option', { value: 'above' }, 'closes at or above'), h('option', { value: 'move' }, 'moves at least (% in a day)'),
+    h('option', { value: 'rsi_below' }, 'RSI (14 days) at or below'), h('option', { value: 'rsi_above' }, 'RSI (14 days) at or above'),
+    h('option', { value: 'cross_up' }, 'closes above its N-day average'), h('option', { value: 'cross_dn' }, 'closes below its N-day average'));
+  iK.addEventListener('change', () => { iV.placeholder = iK.value.startsWith('rsi') ? 'RSI level, e.g. 30' : iK.value.startsWith('cross') ? 'days, e.g. 200' : 'Price or %'; });
   const iV = h('input', { type: 'number', min: 0, step: 'any', placeholder: 'Price or %', 'aria-label': 'Value' });
   const msg = h('span', { class: 'sub' });
   const add = async () => {
     const t = iT.value.trim().toUpperCase(); const s = syms.find((x) => x.t === t); const v = +iV.value;
     if (!s) { msg.textContent = 'Pick a symbol from the list.'; return; }
     if (!(v > 0)) { msg.textContent = 'Enter a price or a percentage above zero.'; return; }
+    if (iK.value.startsWith('rsi') && v >= 100) { msg.textContent = 'RSI runs from 0 to 100.'; return; }
+    if (iK.value.startsWith('cross') && (v < 2 || v > 400)) { msg.textContent = 'Use an average of 2 to 400 days.'; return; }
     const created = await AL.latestDate(s.m);
     const list = (getMe().alerts || []).concat([{ id: Date.now().toString(36), t, m: s.m, kind: iK.value, v, created, hit: null }]);
     setMe({ alerts: list.slice(-100) }); window.dispatchEvent(new CustomEvent('finzoid-rerender'));

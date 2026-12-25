@@ -45,6 +45,7 @@ export async function render(root, tab, params = {}) {
 }
 
 const CHANGES = [
+  ['25 Dec 2026', 'Technical alerts on My FinZoid: get a note when a stock\'s RSI reaches a level, or when it closes above or below its N-day average.'],
   ['25 Dec 2026', 'Stock Desk Compare: up to four stocks side by side, with growth of 100, falls from the previous high, returns, risk, ratios and the correlation of daily returns.'],
   ['25 Dec 2026', 'Stock Desk Screener: filter the NIFTY 100 on P/E, P/B, ROE, debt, dividend yield, profit growth, returns, RSI, trend and momentum, with seven ready-made screens and a CSV download. Results calendar: the next 60 days of results dates with the options market\'s implied move, and recent dividends.'],
   ['25 Dec 2026', 'Stock Desk (key Q): a quote page for every stock (price, company ratios, peers, technical picture, options, credit watch, news and seasonality), a NIFTY 100 heatmap with delayed prices, sector rotation against NIFTY 50 with a test of what it predicts, a seasonality heatmap, and an options strategy builder on real NSE option prices with Greeks, breakevens and risk-neutral odds.'],
