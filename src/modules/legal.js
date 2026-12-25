@@ -16,8 +16,8 @@ export async function render(root) {
   const p = panel({ title: 'Privacy', span: 6 });
   p.body.append(read(
     COUNTER_CODE ? 'FinZoid has no cookies and no advertising. It counts page views with GoatCounter, which stores no cookies and no personal data and only keeps totals per page.' : 'FinZoid has no cookies, no analytics and no advertising. It does not collect or send any personal data.',
-    SUPABASE_URL ? 'Signing in is optional. If you sign in, your email address and your watchlist, portfolio and display name are stored with Supabase so they can sync between your devices. Signing out stops the sync on that device.' : '',
-    'Your watchlist, portfolio, display name, theme and recently viewed pages are stored in your own browser (local storage). You can export or delete them at any time on <a href="#/me/settings">My FinZoid → Profile and settings</a>.',
+    SUPABASE_URL ? 'Signing in is optional. If you sign in, your email address and your watchlist, portfolio, Portfolio Lab mix, paper-trading accounts, price alerts and display name are stored with Supabase so they can sync between your devices. Signing out stops the sync on that device.' : '',
+    'Your watchlist, portfolio, Portfolio Lab mix, paper-trading accounts, price alerts, display name, theme and recently viewed pages are stored in your own browser (local storage). You can export or delete them at any time on <a href="#/me/settings">My FinZoid → Profile and settings</a>.',
     'The site is hosted on GitHub Pages, which keeps standard server logs (such as IP addresses) under <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">GitHub\'s privacy statement</a>. Headlines link to their publishers, whose own policies apply once you leave FinZoid.'));
 
   const s = panel({ title: 'Data sources and terms', span: 6 });

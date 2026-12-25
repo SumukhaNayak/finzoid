@@ -164,7 +164,7 @@ async function sharePage(title) {
 }
 function help() {
   if (document.querySelector('.sx-overlay')) return;
-  const rows = [['Ctrl K  or  /', 'Search pages, stocks, indices and headlines'], ['1 to 9, 0', 'Open a module (0 is My FinZoid)'], ['?', 'Show this help'], ['Esc', 'Close a window']];
+  const rows = [['Ctrl K  or  /', 'Search pages, stocks, indices and headlines'], ['1 to 9, 0', 'Open a module (0 is My FinZoid)'], ['T  P  A  X', 'Market Today, Portfolio Lab, Algo Trader, Paper Trading'], ['?', 'Show this help'], ['Esc', 'Close a window']];
   const ov = h('div', { class: 'sx-overlay', onclick: (e) => { if (e.target === ov) ov.remove(); } },
     h('div', { class: 'sx-box help' }, h('h3', {}, 'Keyboard shortcuts'),
       h('table', { class: 'tbl' }, h('tbody', {}, ...rows.map(([k, v]) => h('tr', {}, h('td', {}, h('kbd', {}, k)), h('td', {}, v))))),
