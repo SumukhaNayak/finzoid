@@ -10,6 +10,8 @@ import { purgeAll } from './lib/chart.js';
 import { wireExternalLinks } from './lib/native.js';
 import { openSearch } from './lib/search.js';
 import { addRecent } from './lib/store.js';
+// read before the first page saves anything: has this browser used FinZoid before?
+const WAS_HERE = (() => { try { return !!(localStorage.getItem('finzoid-visited') || localStorage.getItem('finzoid-me')); } catch (e) { return false; } })();
 
 const ICON = {
   home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
@@ -227,6 +229,19 @@ async function extras() {
       }
     }
   } catch (e) { /* alerts are optional */ }
+  // one short note per release for people who used FinZoid before it
+  try {
+    const REL = '2026-12-25';
+    const seen = localStorage.getItem('finzoid-release');
+    localStorage.setItem('finzoid-release', REL);
+    if (seen !== REL && WAS_HERE && !document.querySelector('.toast')) {
+      const box = h('div', { class: 'toast alert-toast', role: 'status' }, h('b', {}, 'New on FinZoid'),
+        h('div', {}, 'Portfolio Lab for your own stocks, funds and US shares, an ML Algo Trader with a live paper record, Paper Trading for India and the US, price alerts and a loan EMI calculator.'),
+        h('div', {}, h('a', { href: '#/about/new', onclick: () => box.remove() }, "See what's new"), ' · ', h('a', { href: '#', onclick: (e) => { e.preventDefault(); box.remove(); } }, 'Close')));
+      document.body.append(box); setTimeout(() => box.remove(), 20000);
+    }
+    localStorage.setItem('finzoid-visited', '1');
+  } catch (e) { /* storage blocked */ }
 }
 
 buildSidebar();
