@@ -190,6 +190,12 @@ export async function api(root) {
     ['insights/credit_watch.json', 'Daily Merton PD for 122 companies'],
     ['insights/mf/index.json', 'Mutual fund list; NAVs in insights/mf/<code>.json'],
     ['news.json', 'Headlines with FinBERT and lexicon scores and stock reactions'],
+    ['us/index.json', '46 US large caps and ETFs: last close, previous close, close a year ago'],
+    ['us/cal.json', 'US trading calendar; us/px files line up with it'],
+    ['us/px/AAPL.json', 'Daily close and adjusted close for one US symbol since 2022'],
+    ['insights/algo/backtest.json', 'Algo Trader walk-forward backtest: equity curves, statistics, folds, feature importance'],
+    ['insights/algo/live.json', 'Algo Trader live paper books (open positions after a 5-day delay)'],
+    ['insights/brief.json', 'The evening risk report as data'],
   ];
   const p2 = panel({ title: 'Files', span: 12, flush: true });
   p2.body.append(table({ columns: [{ key: 'f', label: 'Path', fmt: (v) => h('a', { href: `${base}data/${v}`, target: '_blank', rel: 'noopener' }, v) }, { key: 'd', label: 'Contents' }], rows: files.map(([f_, d]) => ({ f: f_, d })), maxHeight: 0 }));
