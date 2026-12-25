@@ -267,12 +267,12 @@ async function extras() {
   } catch (e) { /* alerts are optional */ }
   // one short note per release for people who used FinZoid before it
   try {
-    const REL = '2026-12-25';
+    const REL = '2026-12-25b';
     const seen = localStorage.getItem('finzoid-release');
     localStorage.setItem('finzoid-release', REL);
     if (seen !== REL && WAS_HERE && !document.querySelector('.toast')) {
       const box = h('div', { class: 'toast alert-toast', role: 'status' }, h('b', {}, 'New on FinZoid'),
-        h('div', {}, 'Portfolio Lab for your own stocks, funds and US shares, an ML Algo Trader with a live paper record, Paper Trading for India and the US, price alerts and a loan EMI calculator.'),
+        h('div', {}, 'Technical Lab with charts, a scanner and a strategy tester; Stock Desk with a quote page for every stock, a screener, a heatmap, sector rotation and an options builder; rule-based signals for your portfolio; delayed intraday prices.'),
         h('div', {}, h('a', { href: '#/about/new', onclick: () => box.remove() }, "See what's new"), ' · ', h('a', { href: '#', onclick: (e) => { e.preventDefault(); box.remove(); } }, 'Close')));
       document.body.append(box); setTimeout(() => box.remove(), 20000);
     }

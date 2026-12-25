@@ -134,3 +134,16 @@ create policy "own row" on finzoid_profiles for all
 3. **Project Settings → API**: copy the Project URL and the `anon` public key into `SUPABASE_URL` and
    `SUPABASE_ANON_KEY` in `src/config.js`. Commit and push. (The anon key is meant to be public; the policy above
    keeps each person's row private.)
+
+### 4. Delayed intraday prices every 10 minutes (optional)
+
+Without this step, delayed prices (up to about 15 minutes old) still refresh with every news run, which is every 3 hours.
+To refresh them every 10 minutes during NSE and US market hours:
+
+1. On github.com, open the repository, then **Add file → Create new file**.
+2. Name it `.github/workflows/live.yml` and paste the contents of `ops/live.yml` from this folder. Commit it.
+3. Wait for the first run (Actions tab, "live prices"). It creates a branch called `live` holding `quotes.json`.
+4. In `src/config.js` set `LIVE_BRANCH_URL = 'https://raw.githubusercontent.com/SumukhaNayak/finzoid/live/quotes.json'` and push.
+
+The job runs about 150 times a weekday for about a minute each, well inside the free GitHub Actions minutes for a public repository.
+Prices come from Yahoo Finance and are delayed; FinZoid does not show real-time exchange data, which needs a paid NSE licence.

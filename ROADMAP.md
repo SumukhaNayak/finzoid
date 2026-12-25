@@ -101,3 +101,12 @@ Next ideas:
 ### Status 25 Dec 13:00
 Done since 12:35: SIP backtest with step-up, rebalance planner, US stocks in Portfolio Lab (in rupees), price alerts, US overnight panel, Overview 'Start here', Loans and EMI calculator, CSV downloads in Paper Trading, US stocks in search, API list of new files, what's-new note, APK 1.7.
 Next, in order: paper-trading leaderboard (needs Sumukha to run the `pt_board` SQL above in Supabase), a US Algo Trader, options paper trading on the stored chains, a replay mode for paper trading (trade through Covid day by day), buy dates in My portfolio for a tax-harvesting planner, point-in-time NIFTY 100 membership for the Algo backtest.
+
+### Status 25 Dec 14:15 (all LIVE)
+- Technical Lab (key C): charts with 14 indicators, NIFTY 100 scanner with breadth (`insights/ta_scan.json`, part "ta"), rule tester (8 rules, stops, parameter grid, all-NIFTY-100 test), research guide. Indicators match pandas to 4 decimals.
+- Delayed intraday prices: `scripts/build_live.py` -> `public/data/live/quotes.json`, run after every news run; `src/lib/live.js` (poll, `withLive`, `quote`). Paper Trading fills at the first delayed price after the order. Tape shows "(DELAYED)". 10-minute job is `ops/live.yml`: Sumukha must add it as `.github/workflows/live.yml` (token has no workflow scope), then set `LIVE_BRANCH_URL` (DEPLOY.md section 4).
+- Portfolio Lab Signals (`plab_signals.js`): trend, swing or risk rules give Add/Hold/Watch/Trim/Exit per holding with reasons, buy price and date, regime, news, credit, tax note and each rule's 5-year record.
+- Algo Trader live tab: book totals marked at delayed prices.
+- Stock Desk (key Q, `stock.js`, `stock_opt.js`): quote page, screener, NIFTY 100 heatmap, sector rotation (open RRG version + test: Leading minus Lagging +0.27% per 4 weeks, t = 0.68, not significant), seasonality, results calendar with implied moves, options builder on NSE chains (Black 1976 on the parity forward, Greeks by bumps, risk-neutral chance of profit). Company ratios: `insights/fund.json`, part "fund" (Yahoo; P/B dropped when off from P/E x ROE by over 2x).
+- Fixed: NIFTY Midcap 100, Smallcap 100, Media stopped in May 2026; `refresh_market.py` now fills them from NSE `ind_close_all` files.
+- Ideas not done yet: compare stocks side by side, technical alerts (RSI, 200-day cross) in My FinZoid, index P/E history from the NSE files, options payoff for calendar spreads, a Portfolio Lab link from the quote page.
