@@ -1,0 +1,404 @@
+// Portfolio Lab: build a custom mix of stocks, indices, gold and mutual funds, then run every FinZoid model on it.
+import { h, panel, kpis, table, button, read, chartBox, seg, numInput, downloadCSV, debounce } from '../lib/ui.js';
+import { draw, colors, line, bars, dots, hline, vline, withAlpha } from '../lib/chart.js';
+import { load } from '../lib/data.js';
+import { pct, spct, rs, fmt, pval } from '../lib/format.js';
+import { getMe, setMe } from '../lib/store.js';
+import * as E from '../lib/pengine.js';
+
+export const meta = {
+  title: 'Portfolio Lab',
+  sub: 'Build your own mix of stocks, indices, gold and mutual funds, then run every FinZoid model on it.',
+  tabs: [['build', 'Build'], ['perf', 'Performance'], ['risk', 'Risk and VaR'], ['stress', 'Stress tests'], ['vol', 'Volatility forecast'],
+    ['opt', 'Optimise'], ['goal', 'Goal planner'], ['intel', 'Holdings check'], ['report', 'Report']],
+};
+
+const DEFAULT = { h: [{ id: 'HDFCBANK', w: 20 }, { id: 'RELIANCE', w: 15 }, { id: 'INFY', w: 15 }, { id: 'GOLDBEES', w: 15 }, { id: 'MF:118632', w: 35 }], from: '3y', value: 1000000 };
+const PRESETS = [
+  ['Starter mix', DEFAULT.h],
+  ['NIFTY heavyweights', [{ id: 'HDFCBANK', w: 13 }, { id: 'RELIANCE', w: 10 }, { id: 'ICICIBANK', w: 9 }, { id: 'INFY', w: 6 }, { id: 'BHARTIARTL', w: 5 }, { id: 'LT', w: 4 }, { id: 'ITC', w: 4 }, { id: 'TCS', w: 4 }]],
+  ['60/40 equity and gold', [{ id: 'NIFTY50', w: 60 }, { id: 'GOLDBEES', w: 40 }]],
+  ['Banks only', [{ id: 'HDFCBANK', w: 25 }, { id: 'ICICIBANK', w: 25 }, { id: 'SBIN', w: 20 }, { id: 'AXISBANK', w: 15 }, { id: 'KOTAKBANK', w: 15 }]],
+  ['IT and pharma', [{ id: 'INFY', w: 20 }, { id: 'TCS', w: 20 }, { id: 'HCLTECH', w: 10 }, { id: 'SUNPHARMA', w: 20 }, { id: 'CIPLA', w: 15 }, { id: 'DRREDDY', w: 15 }]],
+];
+const WIN = [['1y', '1 year'], ['3y', '3 years'], ['5y', '5 years'], ['max', 'Since 2015']];
+
+const getLab = () => { const l = getMe().lab; return l && Array.isArray(l.h) ? { ...DEFAULT, ...l } : { ...DEFAULT }; };
+const setLab = (patch) => setMe({ lab: { ...getLab(), ...patch } });
+
+let cache = { key: null, p: null };
+async function prep() {
+  const lab = getLab();
+  const key = JSON.stringify([lab.h, lab.from]);
+  if (cache.key === key) return cache.p;
+  cache = { key, p: (async () => {
+    const M = await E.meta();
+    const hs = lab.h.filter((x) => M.byId.has(x.id) && x.w > 0);
+    if (!hs.length) return { M, empty: true };
+    const tot = hs.reduce((a, x) => a + x.w, 0);
+    const w = hs.map((x) => x.w / tot), ids = hs.map((x) => x.id);
+    const back = { '1y': 253, '3y': 757, '5y': 1261, max: M.cal.length }[lab.from] || 757;
+    const start = M.cal[Math.max(0, M.cal.length - back)];
+    const A = await E.align(ids, start);
+    if (A.dates.length < 60) return { M, hs, ids, w, short: true, A };
+    const r = E.portRets(A.R, w), rb = A.bench.R;
+    const st = E.stats(r, rb);
+    const per = ids.map((id, i) => ({ id, ...E.stats(A.R[i], rb) }));
+    return { M, hs, ids, w, A, r, rb, st, per, lab, names: ids.map((id) => M.byId.get(id).name) };
+  })() };
+  return cache.p;
+}
+
+export async function render(root, tab, params = {}) {
+  if (params.p) {
+    const hsh = params.p.split(',').map((s) => { const k = s.lastIndexOf('~'); return { id: s.slice(0, k), w: +s.slice(k + 1) }; }).filter((x) => x.id && x.w > 0);
+    if (hsh.length) setLab({ h: hsh });
+    history.replaceState(null, '', location.pathname + location.search + '#/plab/' + (tab || 'build'));
+  }
+  const c = colors();
+  const P = await prep();
+  root.append(strip(P, tab));
+  if (tab !== 'build' && (P.empty || P.short)) {
+    root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, read(P.empty ? 'Your portfolio is empty. Open the <a href="#/plab/build">Build</a> tab and add a few holdings.' : 'These holdings share fewer than 60 trading days of history. Choose a longer window or a fund with more history on the <a href="#/plab/build">Build</a> tab.'))));
+    return;
+  }
+  const f = { build, perf, risk, stress, vol, opt, goal, intel, report }[tab] || build;
+  return f(root, P, c);
+}
+
+function strip(P, tab) {
+  const lab = getLab();
+  const txt = P.empty ? 'No holdings yet' : P.hs.map((x, i) => `${shortName(P, x.id)} ${Math.round(P.w[i] * 100)}%`).join(' · ');
+  const winSeg = seg({ options: WIN, value: lab.from, onChange: (v) => { setLab({ from: v }); rerender(); } });
+  return h('div', { class: 'plab-strip' }, h('span', { class: 'faint' }, 'Portfolio:'), h('span', { class: 'plab-h' }, txt),
+    tab === 'build' ? null : h('a', { href: '#/plab/build', class: 'btn sm ghost' }, 'Edit'), h('span', { class: 'grow' }), h('span', { class: 'faint' }, 'History:'), winSeg);
+}
+const shortName = (P, id) => (id.startsWith('MF:') ? P.M.byId.get(id).name.split(' ').slice(0, 3).join(' ') : id);
+const rerender = () => window.dispatchEvent(new CustomEvent('finzoid-rerender'));
+
+// ------------------------------------------------------------------ Build
+async function build(root, P, c) {
+  const M = P.M, lab = getLab();
+  const list = h('datalist', { id: 'plab-assets' },
+    ...M.stocks.map((s) => h('option', { value: s.t }, `${s.n} (${s.g === 'NIFTY 100' ? s.s : s.g})`)),
+    ...M.funds.map((f) => h('option', { value: 'MF:' + f.code }, `${f.name.replace(/ - Direct Plan.*$/i, '')} (${f.cat} fund)`)));
+  const iA = h('input', { type: 'search', list: 'plab-assets', placeholder: 'Stock, index or fund, e.g. TCS or Parag', 'aria-label': 'Asset' });
+  const iW = h('input', { type: 'number', min: 0, step: 'any', placeholder: 'Weight %', 'aria-label': 'Weight' });
+  const msg = h('span', { class: 'sub' });
+  const add = () => {
+    let id = iA.value.trim();
+    if (!M.byId.has(id)) { const up = id.toUpperCase(); const hit = [...M.byId.values()].find((a) => a.id === up || a.name.toLowerCase().includes(id.toLowerCase())); id = hit ? hit.id : null; }
+    const w = +iW.value || 10;
+    if (!id) { msg.textContent = 'Not found. Pick a name from the list (108 stocks and indices, 30 mutual funds).'; return; }
+    const hs = getLab().h.filter((x) => x.id !== id); hs.push({ id, w });
+    setLab({ h: hs }); rerender();
+  };
+  iA.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
+  const pAdd = panel({ title: 'Add a holding', sub: 'Weights are rescaled to 100%', span: 12 });
+  pAdd.body.append(h('div', { class: 'wl-bar' }, iA, list, iW, button('Add', add, 'primary sm'), msg),
+    h('div', { class: 'plab-presets' }, h('span', { class: 'faint' }, 'Start from:'),
+      ...PRESETS.map(([n, hs]) => button(n, () => { setLab({ h: hs.map((x) => ({ ...x })) }); rerender(); }, 'sm')),
+      button('My portfolio (My FinZoid)', async () => {
+        const port = getMe().port || [];
+        if (!port.length) { msg.textContent = 'My FinZoid → My portfolio is empty.'; return; }
+        const vals = await Promise.all(port.map(async (x) => { const m = await E.priceMap(x.t).catch(() => null); const last = m ? [...m.values()].pop() : x.p; return { id: x.t, w: x.q * last }; }));
+        const tot = vals.reduce((a, v) => a + v.w, 0);
+        setLab({ h: vals.map((v) => ({ id: v.id, w: +(v.w / tot * 100).toFixed(1) })) }); rerender();
+      }, 'sm'),
+      button('Clear', () => { setLab({ h: [] }); rerender(); }, 'sm ghost')));
+
+  const pH = panel({ title: 'Holdings', span: 12, flush: true });
+  const tot = lab.h.reduce((a, x) => a + (+x.w || 0), 0);
+  const rows = lab.h.map((x) => ({ ...x, a: M.byId.get(x.id) }));
+  pH.body.append(table({
+    columns: [
+      { key: 'id', label: 'Holding', fmt: (v, r) => (r.a ? r.a.name : v + ' (not found)') },
+      { key: 'k', label: 'Type', fmt: (v, r) => (r.a ? r.a.kind + (r.a.sector && r.a.kind !== 'index' ? ' · ' + r.a.sector : '') : '') },
+      { key: 'w', label: 'Weight input', num: true, nosort: true, fmt: (v, r) => { const i = h('input', { type: 'number', value: v, min: 0, step: 'any', class: 'plab-w', 'aria-label': 'Weight of ' + r.id }); i.addEventListener('change', () => { setLab({ h: getLab().h.map((y) => (y.id === r.id ? { ...y, w: +i.value } : y)) }); rerender(); }); return i; } },
+      { key: 'n', label: 'Share', num: true, fmt: (v, r) => pct(tot ? r.w / tot : 0) },
+      { key: 'x', label: '', nosort: true, fmt: (v, r) => h('button', { type: 'button', class: 'btn sm ghost', onclick: () => { setLab({ h: getLab().h.filter((y) => y.id !== r.id) }); rerender(); } }, 'Remove') },
+    ], rows, maxHeight: 0 }));
+  root.append(h('div', { class: 'grid' }, pAdd.el, pH.el));
+  if (P.empty) return;
+  if (P.short) { root.append(read('These holdings share fewer than 60 trading days. Choose a longer window or other holdings.')); return; }
+  const k = kpis(perfKpis(P));
+  const pG = panel({ title: 'Growth of Rs 100', sub: `${P.A.dates[0]} to ${P.A.dates[P.A.dates.length - 1]} · ${P.r.length} trading days`, span: 12 });
+  const cg = chartBox('tall'); pG.body.append(cg);
+  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, k), pG.el,
+    h('div', { class: 's12' }, read(`Next: <a href="#/plab/risk">Risk and VaR</a>, <a href="#/plab/stress">Stress tests</a>, <a href="#/plab/opt">Optimise</a>, <a href="#/plab/goal">Goal planner</a>. Share this portfolio with others:`), shareBtn(P))));
+  draw(cg, [line(P.A.dates, E.growth(P.r), 'Your portfolio', c.accent), line(P.A.dates, E.growth(P.rb), 'NIFTY 50', c.c[0], { line: { width: 1.4, color: c.c[0] } })],
+    { yaxis: { title: { text: 'Rs' } }, hovermode: 'x unified', legend: { orientation: 'h', y: -0.15 } });
+}
+
+function shareBtn(P) {
+  return button('Copy share link', async () => {
+    const p = P.hs.map((x, i) => `${x.id}~${(P.w[i] * 100).toFixed(1)}`).join(',');
+    const url = location.origin + location.pathname + '#/plab/build?p=' + encodeURIComponent(p);
+    try { await navigator.clipboard.writeText(url); toastMsg('Link copied. Anyone opening it sees this portfolio.'); } catch (e) { prompt('Copy this link', url); }
+  }, 'sm');
+}
+function toastMsg(t) { const el = h('div', { class: 'toast', role: 'status' }, t); document.body.append(el); setTimeout(() => el.remove(), 2600); }
+
+function perfKpis(P) {
+  const s = P.st;
+  return [
+    { l: 'Return a year (CAGR)', v: pct(s.cagr), d: `NIFTY 50 ${pct(s.bcagr)}`, tone: s.cagr >= s.bcagr ? 'pos' : 'neg' },
+    { l: 'Volatility', v: pct(s.vol), d: `NIFTY 50 ${pct(s.bvol)}` },
+    { l: 'Sharpe ratio', v: fmt(s.sharpe), d: `risk-free ${pct(E.RF)}` },
+    { l: 'Worst fall', v: pct(s.mdd), d: 'peak to trough', tone: 'neg' },
+    { l: 'Beta to NIFTY', v: fmt(s.beta), d: `R² ${pct(s.r2, 0)}` },
+  ];
+}
+
+// ------------------------------------------------------------------ Performance
+async function perf(root, P, c) {
+  const s = P.st;
+  const k = kpis([...perfKpis(P),
+    { l: 'Alpha a year', v: spct(s.alpha), d: `t = ${fmt(s.alphaT)}${Math.abs(s.alphaT) < 2 ? ', not significant' : ', significant'}`, tone: s.alpha >= 0 ? 'pos' : 'neg' },
+    { l: 'Sortino', v: fmt(s.sortino), d: 'downside risk only' },
+    { l: 'Tracking error', v: pct(s.te), d: `information ratio ${fmt(s.ir)}` },
+  ]);
+  const p1 = panel({ title: 'Growth of Rs 100 vs NIFTY 50', span: 7 }), c1 = chartBox(); p1.body.append(c1);
+  const p2 = panel({ title: 'Drawdown', sub: 'Fall from the last peak', span: 5 }), c2 = chartBox(); p2.body.append(c2);
+  const p3 = panel({ title: 'Rolling one-year numbers', span: 7 }), c3 = chartBox(); p3.body.append(c3);
+  const p4 = panel({ title: 'Calendar years', span: 5 }), c4 = chartBox(); p4.body.append(c4);
+  const p5 = panel({ title: 'Each holding over the same days', span: 12, flush: true });
+  p5.body.append(table({
+    columns: [{ key: 'name', label: 'Holding' }, { key: 'w', label: 'Weight', num: true, fmt: (v) => pct(v) }, { key: 'cagr', label: 'CAGR', num: true, fmt: (v) => pct(v), cls: (v) => (v >= 0 ? 'pos' : 'neg') },
+      { key: 'vol', label: 'Volatility', num: true, fmt: (v) => pct(v) }, { key: 'sharpe', label: 'Sharpe', num: true, fmt: (v) => fmt(v) }, { key: 'mdd', label: 'Worst fall', num: true, fmt: (v) => pct(v) },
+      { key: 'beta', label: 'Beta', num: true, fmt: (v) => fmt(v) }, { key: 'alpha', label: 'Alpha', num: true, fmt: (v) => spct(v) }],
+    rows: P.per.map((x, i) => ({ ...x, name: P.names[i], w: P.w[i] })), maxHeight: 0, initialSort: ['w', -1] }));
+  const best = Math.max(...P.r), worst = Math.min(...P.r);
+  const bi = P.r.indexOf(best), wi = P.r.indexOf(worst);
+  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, k), p1.el, p2.el, p3.el, p4.el, p5.el,
+    h('div', { class: 's12' }, read(
+      `Best day ${spct(best, 2)} on ${P.A.dates[bi + 1]}; worst day ${spct(worst, 2)} on ${P.A.dates[wi + 1]}.`,
+      `Alpha is the yearly return left after removing what NIFTY's moves explain (beta × market). A t-statistic below 2 means it could easily be luck. Stocks use prices adjusted for splits and dividends; funds use NAV, which is after fund expenses.`))));
+  const D = P.A.dates;
+  draw(c1, [line(D, E.growth(P.r), 'Portfolio', c.accent), line(D, E.growth(P.rb), 'NIFTY 50', c.c[0], { line: { width: 1.4, color: c.c[0] } })], { hovermode: 'x unified', legend: { orientation: 'h', y: -0.2 } });
+  const dd = E.drawdowns(P.r).dd, ddb = E.drawdowns(P.rb).dd;
+  draw(c2, [line(D, dd.map((x) => x * 100), 'Portfolio', c.neg, { fill: 'tozeroy', fillcolor: withAlpha(c.neg, 0.15) }), line(D, ddb.map((x) => x * 100), 'NIFTY 50', c.muted, { line: { width: 1, color: c.muted } })], { yaxis: { title: { text: '%' } }, hovermode: 'x unified', legend: { orientation: 'h', y: -0.2 } });
+  if (P.r.length > 300) {
+    const ro = E.rolling(P.r, P.rb);
+    const x = ro.idx.map((i) => D[i]);
+    draw(c3, [line(x, ro.ret.map((v) => v * 100), '1-year return %', c.accent), line(x, ro.vol.map((v) => v * 100), 'Volatility %', c.c[1]), line(x, ro.beta.map((v) => v * 100), 'Beta × 100', c.c[2])], { hovermode: 'x unified', legend: { orientation: 'h', y: -0.2 }, shapes: [hline(0, c.line2)] });
+  } else c3.append(read('Needs more than 300 days. Pick a longer window.'));
+  const yp = E.yearly(D, P.r), yb = new Map(E.yearly(D, P.rb));
+  draw(c4, [bars(yp.map((y) => y[0]), yp.map((y) => y[1] * 100), 'Portfolio', c.accent), bars(yp.map((y) => y[0]), yp.map((y) => (yb.get(y[0]) ?? 0) * 100), 'NIFTY 50', c.c[0])], { barmode: 'group', yaxis: { title: { text: '%' } }, legend: { orientation: 'h', y: -0.2 } });
+}
+
+// ------------------------------------------------------------------ Risk
+async function risk(root, P, c) {
+  const lab = getLab();
+  const V = lab.value || 1000000;
+  const v99 = E.varAll(P.r, P.A.R, P.w, 0.99), v95 = E.varAll(P.r, P.A.R, P.w, 0.95);
+  const win = Math.min(500, Math.max(120, P.r.length - 250));
+  const kp = E.kupiec(P.r, win, Math.min(250, P.r.length - win));
+  const rc = E.riskContrib(P.A.R, P.w);
+  const sig = P.A.R.map((x) => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length) * Math.sqrt(252));
+  const dr = P.w.reduce((a, w, i) => a + w * sig[i], 0) / rc.vol;
+  const eff = 1 / P.w.reduce((a, w) => a + w * w, 0);
+  const valIn = numInput({ label: 'Portfolio value', value: V, suffix: 'Rs', onChange: (v) => { setLab({ value: Math.max(1000, v) }); rerender(); } });
+  const k = kpis([
+    { l: '1-day VaR 99% (filtered)', v: rs(v99[2].v * V), d: pct(v99[2].v, 2) + ' of value' },
+    { l: 'Expected shortfall 99%', v: rs(v99[2].es * V), d: 'average loss beyond VaR' },
+    { l: 'Backtest breaches', v: `${kp.x} of ${kp.n}`, d: `expected ${fmt(kp.expected, 1)} · Kupiec p ${pval(kp.p)}`, tone: kp.p < 0.05 ? 'neg' : 'pos' },
+    { l: 'Diversification ratio', v: fmt(dr), d: '1 = no benefit from mixing' },
+    { l: 'Effective holdings', v: fmt(eff, 1), d: `of ${P.w.length} (1 / sum of squared weights)` },
+  ]);
+  const p1 = panel({ title: 'VaR and expected shortfall, four methods', sub: 'One day ahead', span: 12, flush: true });
+  p1.body.append(table({
+    columns: [{ key: 'm', label: 'Method' }, { key: 'v95', label: 'VaR 95%', num: true, fmt: (v) => `${pct(v, 2)} · ${rs(v * V)}` }, { key: 'v', label: 'VaR 99%', num: true, fmt: (v) => `${pct(v, 2)} · ${rs(v * V)}` },
+      { key: 'es', label: 'ES 99%', num: true, fmt: (v) => `${pct(v, 2)} · ${rs(v * V)}` }, { key: 'note', label: 'How it works' }],
+    rows: v99.map((x, i) => ({ ...x, v95: v95[i].v })), maxHeight: 0 }));
+  const p2 = panel({ title: 'Daily returns and the 99% VaR', span: 6 }), c2 = chartBox(); p2.body.append(c2);
+  const p3 = panel({ title: 'VaR backtest', sub: `Rolling ${win}-day historical VaR 99%, last ${kp.n} days`, span: 6 }), c3 = chartBox(); p3.body.append(c3);
+  const p4 = panel({ title: 'Where the risk comes from', sub: 'Share of weight vs share of risk', span: 6 }), c4 = chartBox(); p4.body.append(c4);
+  const p5 = panel({ title: 'Correlation of daily returns', span: 6 }), c5 = chartBox('tall'); p5.body.append(c5);
+  const top = P.w.map((w, i) => [i, rc.share[i] - w]).sort((a, b) => b[1] - a[1])[0];
+  root.append(h('div', { class: 'grid' }, h('div', { class: 's12 plab-val' }, valIn), h('div', { class: 's12' }, k), p1.el, p2.el, p3.el, p4.el, p5.el,
+    h('div', { class: 's12' }, read(
+      `On 99 days out of 100 the loss should stay below the VaR. The backtest counts how often it did not: ${kp.x} breaches against ${fmt(kp.expected, 1)} expected. ${kp.p < 0.05 ? 'The Kupiec test rejects the model at 5%, so the history-based VaR is not reliable for this mix.' : 'The Kupiec test does not reject the model at 5%.'}`,
+      `${P.names[top[0]]} adds the most risk compared with its weight: ${pct(P.w[top[0]])} of the money but ${pct(rc.share[top[0]])} of the risk. Shares of risk use the covariance of returns (component VaR), so they add up to 100%.`))));
+  const sorted = P.r.map((x) => x * 100);
+  draw(c2, [{ type: 'histogram', x: sorted, nbinsx: 70, marker: { color: withAlpha(c.accent, 0.7) }, name: 'days' }], { shapes: [vline(-v99[0].v * 100, c.neg, 'dash'), vline(-v99[2].v * 100, c.warn, 'dot')], xaxis: { title: { text: 'Daily return %' } }, yaxis: { title: { text: 'Days' } }, showlegend: false,
+    annotations: [{ x: -v99[0].v * 100, y: 1, yref: 'paper', text: 'Historical', showarrow: false, font: { color: c.neg, size: 10 }, xanchor: 'right' }, { x: -v99[2].v * 100, y: 0.92, yref: 'paper', text: 'Filtered', showarrow: false, font: { color: c.warn, size: 10 }, xanchor: 'left' }] });
+  const L = kp.lines, xd = L.map((x) => P.A.dates[x[0] + 1]);
+  draw(c3, [bars(xd, L.map((x) => x[2] * 100), 'Return', L.map((x) => (x[3] ? c.neg : withAlpha(c.muted, 0.5)))), line(xd, L.map((x) => x[1] * 100), '−VaR 99%', c.warn, { line: { width: 1.5, color: c.warn } })], { yaxis: { title: { text: '%' } }, bargap: 0, legend: { orientation: 'h', y: -0.2 } });
+  draw(c4, [bars(P.names.map(trim), P.w.map((x) => x * 100), 'Weight %', c.c[0]), bars(P.names.map(trim), rc.share.map((x) => x * 100), 'Risk %', c.neg)], { barmode: 'group', yaxis: { title: { text: '%' } }, legend: { orientation: 'h', y: -0.3 } });
+  const cm = E.corrMatrix(P.A.R);
+  draw(c5, [{ type: 'heatmap', x: P.names.map(trim), y: P.names.map(trim), z: cm, zmin: -1, zmax: 1, colorscale: [[0, '#338ced'], [0.5, c.panel2 || '#333'], [1, '#eb6263']], text: cm.map((r) => r.map((v) => v.toFixed(2))), texttemplate: '%{text}', textfont: { size: 10, color: c.text }, showscale: false, hovertemplate: '%{y} · %{x}: %{z:.2f}<extra></extra>' }], { yaxis: { autorange: 'reversed' }, margin: { l: 110, b: 90 } });
+}
+const trim = (n) => (n.length > 18 ? n.slice(0, 17) + '…' : n);
+
+// ------------------------------------------------------------------ Stress tests
+async function stress(root, P, c) {
+  const V = getLab().value || 1000000;
+  const S = await E.stress(P.ids, P.w, P.per.map((x) => x.beta));
+  const shocks = [-0.05, -0.1, -0.2, -0.3].map((m) => ({ n: `NIFTY ${spct(m, 0)}`, port: P.w.reduce((a, w, i) => a + w * P.per[i].beta * m, 0), nifty: m }));
+  const k = kpis([
+    { l: 'Worst replayed scenario', v: spct(Math.min(...S.map((s) => s.port))), d: S.reduce((a, s) => (s.port < a.port ? s : a)).n, tone: 'neg' },
+    { l: 'Loss in rupees', v: rs(Math.min(...S.map((s) => s.port)) * V), d: `on ${rs(V)}` },
+    { l: 'Beta-implied, NIFTY −20%', v: spct(shocks[2].port), d: 'using each holding\'s beta' },
+  ]);
+  const pT = panel({ title: 'Past crises replayed on today\'s weights', sub: 'Click a row for the holdings', span: 7, flush: true });
+  const pC = panel({ title: 'Portfolio vs NIFTY 50', span: 5 }), cC = chartBox('tall'); pC.body.append(cC);
+  const pD = panel({ title: 'Holdings in the scenario', span: 12, flush: true });
+  const showDetail = (s) => {
+    pD.body.innerHTML = '';
+    pD.el.querySelector('h3').textContent = `Holdings in: ${s.n}`;
+    pD.body.append(table({ columns: [{ key: 'name', label: 'Holding' }, { key: 'w', label: 'Weight', num: true, fmt: (v) => pct(v) }, { key: 'r', label: 'Return in window', num: true, fmt: (v, r) => spct(v) + (r.px ? ' (beta proxy)' : ''), cls: (v) => (v >= 0 ? 'pos' : 'neg') }, { key: 'cn', label: 'Contribution', num: true, fmt: (v) => spct(v, 2), cls: (v) => (v >= 0 ? 'pos' : 'neg') }],
+      rows: s.per.map((x, i) => ({ ...x, name: P.names[i], w: P.w[i], cn: P.w[i] * (x.r ?? 0) })), maxHeight: 0, initialSort: ['cn', 1] }));
+  };
+  pT.body.append(table({
+    columns: [{ key: 'n', label: 'Scenario' }, { key: 'win', label: 'Dates' }, { key: 'port', label: 'Portfolio', num: true, fmt: (v) => spct(v), cls: (v) => (v >= 0 ? 'pos' : 'neg') }, { key: 'nifty', label: 'NIFTY 50', num: true, fmt: (v) => spct(v), cls: (v) => (v >= 0 ? 'pos' : 'neg') },
+      { key: 'rs', label: 'Rs on value', num: true, fmt: (v) => rs(v) }, { key: 'proxy', label: 'Proxied', num: true, tip: 'Holdings without data then, estimated as beta × NIFTY', fmt: (v) => (v ? v : '–') }],
+    rows: S.map((s) => ({ ...s, win: s.a === s.b ? s.a : `${s.a} → ${s.b}`, rs: s.port * V })), maxHeight: 0, onRowClick: showDetail }));
+  const pS = panel({ title: 'Simple market shocks', sub: 'Each holding moves by its beta × the NIFTY move', span: 12, flush: true });
+  pS.body.append(table({ columns: [{ key: 'n', label: 'Shock' }, { key: 'port', label: 'Portfolio', num: true, fmt: (v) => spct(v), cls: (v) => (v >= 0 ? 'pos' : 'neg') }, { key: 'rs', label: 'Rs on value', num: true, fmt: (v) => rs(v) }], rows: shocks.map((s) => ({ ...s, rs: s.port * V })), maxHeight: 0 }));
+  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, k), pT.el, pC.el, pD.el, pS.el,
+    h('div', { class: 's12' }, read('Replays assume you held today\'s weights from the first day of the window without trading. A holding that did not exist yet is estimated as its beta × NIFTY\'s move and marked as a proxy. Beta shocks miss what happens in real crises, when correlations jump towards 1.'))));
+  showDetail(S.reduce((a, s) => (s.port < a.port ? s : a)));
+  draw(cC, [bars(S.map((s) => s.port * 100), S.map((s) => s.n), 'Portfolio', c.accent, { orientation: 'h' }), bars(S.map((s) => s.nifty * 100), S.map((s) => s.n), 'NIFTY 50', c.c[0], { orientation: 'h' })], { barmode: 'group', xaxis: { title: { text: '%' } }, yaxis: { autorange: 'reversed' }, legend: { orientation: 'h', y: -0.12 }, margin: { l: 160 } });
+}
+
+// ------------------------------------------------------------------ Volatility
+async function vol(root, P, c) {
+  if (P.r.length < 400) { root.append(read('The volatility models need at least 400 days. Choose a longer history window above.')); return; }
+  const test = Math.min(250, Math.floor(P.r.length / 3));
+  const M = E.volModels(P.r, test);
+  const ann = (v) => Math.sqrt(v * 252);
+  const best = Object.entries(M.score).sort((a, b) => a[1] - b[1])[0][0];
+  const lr = M.garch.a + M.garch.b;
+  const k = kpis([
+    ...Object.entries(M.next).map(([n, v]) => ({ l: `Tomorrow, ${n}`, v: pct(ann(v)), d: `daily ${pct(Math.sqrt(v), 2)} · VaR99 ${pct(2.326 * Math.sqrt(v), 2)}`, tone: n === best ? 'pos' : '' })),
+    { l: 'GARCH long-run volatility', v: pct(ann(M.garch.om / (1 - lr))), d: `persistence ${fmt(lr, 3)} · half-life ${fmt(Math.log(0.5) / Math.log(lr), 0)} days` },
+  ]);
+  const n = P.r.length, from = Math.max(22, n - 500);
+  const D = P.A.dates.slice(from + 1, n + 1);
+  const rv = []; for (let t = from; t < n; t++) { let s = 0; for (let i = Math.max(0, t - 20); i <= t; i++) s += P.r[i] ** 2; rv.push(Math.sqrt(s / Math.min(21, t + 1) * 252) * 100); }
+  const p1 = panel({ title: 'Volatility forecasts vs what happened', sub: 'Annualised %. Grey: realised volatility over the past 21 days', span: 12 }), c1 = chartBox('tall'); p1.body.append(c1);
+  const p2 = panel({ title: `Out-of-sample score, last ${test} days`, sub: 'QLIKE loss, lower is better', span: 6, flush: true });
+  const base = M.score.EWMA;
+  p2.body.append(table({ columns: [{ key: 'n', label: 'Model' }, { key: 's', label: 'QLIKE', num: true, fmt: (v) => fmt(v, 4) }, { key: 'g', label: 'vs EWMA', num: true, fmt: (v) => (v === 0 ? '–' : spct(v, 2)), cls: (v) => (v < 0 ? 'pos' : v > 0 ? 'neg' : '') }],
+    rows: Object.entries(M.score).map(([n, s]) => ({ n, s, g: s - base })), maxHeight: 0, initialSort: ['s', 1] }));
+  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, k), p1.el, p2.el,
+    h('div', { class: 's6' }, read(
+      `Models were fitted on the days before the test window and then forecast one day at a time. ${best} scored best here.`,
+      'EWMA weights recent squared returns (λ = 0.94). GARCH(1,1) adds mean reversion to a long-run level. HAR uses daily, weekly and monthly averages. With only closing prices, squared returns are a noisy volatility measure, so differences between models are small. The <a href="#/today/volfc">Market Today forecasts</a> use intraday ranges and include the rough-volatility model.'))));
+  const sl = (a) => a.slice(from, n).map((v) => ann(v) * 100);
+  draw(c1, [line(D, rv, 'Realised (21 days)', c.muted, { line: { width: 1, color: c.muted } }), line(D, sl(M.ew), 'EWMA', c.c[0], { line: { width: 1.4, color: c.c[0] } }), line(D, sl(M.ga), 'GARCH(1,1)', c.accent, { line: { width: 1.4, color: c.accent } }), line(D, sl(M.har), 'HAR', c.c[2], { line: { width: 1.4, color: c.c[2] } })],
+    { yaxis: { title: { text: '% a year' } }, hovermode: 'x unified', legend: { orientation: 'h', y: -0.15 }, shapes: [vline(P.A.dates[M.split + 1], c.line2, 'dot')] });
+}
+
+// ------------------------------------------------------------------ Optimise
+async function opt(root, P, c) {
+  if (P.w.length < 2) { root.append(read('Add at least two holdings to optimise.')); return; }
+  const lab = getLab();
+  const cap = lab.cap || 0.4;
+  const O = E.optimise(P.A.R, Math.max(cap, 1 / P.w.length + 1e-9));
+  const cur = O.desc(P.w);
+  const capSeg = seg({ label: 'Largest weight allowed', options: [[0.25, '25%'], [0.4, '40%'], [0.6, '60%'], [1, 'No cap']], value: cap, onChange: (v) => { setLab({ cap: +v }); rerender(); } });
+  const p1 = panel({ title: 'Risk and return of 2,500 random mixes', sub: 'Colour shows the Sharpe ratio', span: 6 }), c1 = chartBox('tall'); p1.body.append(c1);
+  const p2 = panel({ title: 'Suggested weights', sub: 'Study only, not advice', span: 6, flush: true });
+  const sets = { 'Your weights': cur, ...O.sets };
+  const rows = P.names.map((n, i) => { const r = { n }; for (const [k, s] of Object.entries(sets)) r[k] = s.w[i]; return r; });
+  const SH = { 'Your weights': 'Yours', 'Minimum risk': 'Min risk', 'Best Sharpe': 'Max Sharpe', 'Risk parity': 'Parity', 'Equal weight': 'Equal' };
+  p2.body.append(table({ columns: [{ key: 'n', label: 'Holding', fmt: trim }, ...Object.keys(sets).map((k) => ({ key: k, label: SH[k], num: true, fmt: (v) => pct(v, 0) }))], rows, maxHeight: 0 }));
+  const sumRows = Object.entries(sets).map(([k, s]) => ({ k, ret: s.ret, vol: s.vol, sharpe: s.sharpe, x: '' }));
+  p2.body.append(table({ columns: [{ key: 'k', label: 'Mix' }, { key: 'ret', label: 'Exp. return', num: true, fmt: (v) => pct(v) }, { key: 'vol', label: 'Volatility', num: true, fmt: (v) => pct(v) }, { key: 'sharpe', label: 'Sharpe', num: true, fmt: (v) => fmt(v) },
+    { key: 'x', label: '', nosort: true, fmt: (v, r) => (r.k === 'Your weights' ? '' : h('button', { type: 'button', class: 'btn sm', onclick: () => { setLab({ h: P.ids.map((id, i) => ({ id, w: +(sets[r.k].w[i] * 100).toFixed(1) })).filter((x) => x.w > 0.05) }); toastMsg(`Applied ${r.k} weights`); rerender(); } }, 'Use')) }], rows: sumRows, maxHeight: 0 }));
+  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, capSeg), p1.el, p2.el,
+    h('div', { class: 's12' }, read(
+      'Expected returns are past average returns pulled halfway towards the average of your holdings, because past means are a very noisy guide to the future. Minimum risk and risk parity use only the covariance, which is more stable. Risk parity gives each holding the same share of risk.',
+      'Optimisers love whatever did best recently. Treat the output as a way to see trade-offs, not as a recommendation.'))));
+  const cl = O.cloud;
+  const tr = [{ type: 'scatter', mode: 'markers', x: cl.map((p) => p[0] * 100), y: cl.map((p) => p[1] * 100), marker: { size: 4, color: cl.map((p) => p[2]), colorscale: 'Viridis', showscale: true, colorbar: { title: { text: 'Sharpe', font: { size: 10 } }, thickness: 10 } }, name: 'Random mixes', hovertemplate: 'vol %{x:.1f}% · return %{y:.1f}%<extra></extra>' }];
+  const mk = { 'Your weights': ['circle', c.text], 'Minimum risk': ['diamond', c.c[0]], 'Best Sharpe': ['star', c.accent], 'Risk parity': ['square', c.c[2]], 'Equal weight': ['triangle-up', c.c[4]] };
+  for (const [k, s] of Object.entries(sets)) tr.push({ type: 'scatter', mode: 'markers', x: [s.vol * 100], y: [s.ret * 100], name: k, marker: { size: 14, symbol: mk[k][0], color: mk[k][1], line: { width: 1.5, color: c.panel } } });
+  draw(c1, tr, { xaxis: { title: { text: 'Volatility, % a year' } }, yaxis: { title: { text: 'Expected return, % a year' } }, legend: { orientation: 'h', y: -0.18 } });
+}
+
+// ------------------------------------------------------------------ Goal planner
+async function goal(root, P, c) {
+  const g = { lump: 100000, sip: 10000, years: 10, stepUp: 0.05, target: 3000000, ...(getLab().goal || {}) };
+  const save = (patch) => { setLab({ goal: { ...g, ...patch } }); rerender(); };
+  const ctl = h('div', { class: 'plab-goal' },
+    numInput({ label: 'Invest now', value: g.lump, suffix: 'Rs', onChange: (v) => save({ lump: Math.max(0, v) }) }),
+    numInput({ label: 'Every month (SIP)', value: g.sip, suffix: 'Rs', onChange: (v) => save({ sip: Math.max(0, v) }) }),
+    numInput({ label: 'Years', value: g.years, step: 1, onChange: (v) => save({ years: Math.min(40, Math.max(1, Math.round(v))) }) }),
+    numInput({ label: 'SIP step-up each year', value: g.stepUp * 100, suffix: '%', onChange: (v) => save({ stepUp: Math.max(0, v) / 100 }) }),
+    numInput({ label: 'Target amount', value: g.target, suffix: 'Rs', onChange: (v) => save({ target: Math.max(1, v) }) }));
+  const G = E.goalSim(P.r, g);
+  const prob = G.ends.filter((v) => v >= g.target).length / G.ends.length;
+  const q = (p) => G.ends[Math.floor(p * (G.ends.length - 1))];
+  const real = (v) => v / Math.pow(1.06, g.years);
+  // SIP needed for an 80% chance, by bisection on a smaller simulation
+  let lo = 0, hi = Math.max(g.target / (g.years * 12), 1000);
+  const chance = (sip) => { const s = E.goalSim(P.r, { ...g, sip, paths: 1200, seed: 9 }); return s.ends.filter((v) => v >= g.target).length / s.ends.length; };
+  while (chance(hi) < 0.8 && hi < 1e8) hi *= 2;
+  for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (chance(m) >= 0.8) hi = m; else lo = m; }
+  const k = kpis([
+    { l: 'Chance of reaching the target', v: pct(prob, 0), d: `${rs(g.target)} in ${g.years} years`, tone: prob >= 0.7 ? 'pos' : prob < 0.4 ? 'neg' : '' },
+    { l: 'Middle outcome', v: rs(q(0.5)), d: `${rs(real(q(0.5)))} in today\'s money (6% inflation)` },
+    { l: 'Bad case (1 in 10)', v: rs(q(0.1)), d: `good case ${rs(q(0.9))}` },
+    { l: 'You put in', v: rs(G.invested), d: `gain in middle case ${rs(q(0.5) - G.invested)}` },
+    { l: 'SIP for an 80% chance', v: rs(Math.ceil(hi / 100) * 100), d: 'a month, same step-up' },
+  ]);
+  const p1 = panel({ title: 'Range of outcomes', sub: '4,000 simulated paths', span: 12 }), c1 = chartBox('tall'); p1.body.append(c1);
+  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, ctl), h('div', { class: 's12' }, k), p1.el,
+    h('div', { class: 's12' }, read(
+      `Each simulated month draws a real 21-day return of this portfolio from the ${G.nBlocks} windows in the chosen history (a block bootstrap), so bad months and good months come in the proportions seen in the past. Fees beyond fund expenses, taxes and changes in the mix are ignored.`,
+      'A short history window, or one that was mostly a bull market, makes the outcomes look better than they may be. Try the "Since 2015" window.'))));
+  const x = Array.from({ length: G.months + 1 }, (_, i) => i / 12);
+  draw(c1, [line(x, G.p90, 'Good case (90th percentile)', withAlpha(c.pos, 0.6), { line: { width: 1, color: withAlpha(c.pos, 0.8) } }),
+    line(x, G.p10, 'Bad case (10th percentile)', withAlpha(c.neg, 0.6), { fill: 'tonexty', fillcolor: withAlpha(c.accent, 0.12), line: { width: 1, color: withAlpha(c.neg, 0.8) } }),
+    line(x, G.p50, 'Middle', c.accent)], { xaxis: { title: { text: 'Years' } }, yaxis: { title: { text: 'Rs' } }, hovermode: 'x unified', legend: { orientation: 'h', y: -0.15 }, shapes: [hline(g.target, c.text2, 'dash')] });
+}
+
+// ------------------------------------------------------------------ Holdings check
+async function intel(root, P) {
+  const [cw, iv, nw] = await Promise.all([load('insights/credit_watch').catch(() => ({ rows: [] })), load('insights/iv_latest').catch(() => ({ rows: {} })), load('news').catch(() => ({ items: [] }))]);
+  const C = new Map(cw.rows.map((r) => [r.s, r]));
+  const last = nw.items.length ? nw.items.map((x) => x.time).sort().pop() : '';
+  const cut = last ? new Date(new Date(last).getTime() - 14 * 864e5).toISOString().slice(0, 16) : '';
+  const alerts = [];
+  const rows = P.ids.map((id, i) => {
+    const a = P.M.byId.get(id), cr = C.get(id), o = iv.rows[id] || (id === 'NIFTY50' ? iv.rows.NIFTY : null);
+    const news = nw.items.filter((x) => x.time >= cut && (x.cos || []).includes(id));
+    const sent = news.length ? news.reduce((s, x) => s + (x.s || 0), 0) / news.length : null;
+    if (cr && (cr.flag_up || cr.flag_hi)) alerts.push(`<b>${a.name}</b>: credit warning, Merton default probability ${pct(cr.pd, 2)}${cr.flag_up ? `, up ${fmt(cr.ratio6m, 1)}× in six months` : ''}.`);
+    if (o && o.rank >= 80) alerts.push(`<b>${a.name}</b>: options price unusually high volatility (IV rank ${fmt(o.rank, 0)}), often seen before results or news.`);
+    if (sent != null && sent < -0.3 && news.length >= 2) alerts.push(`<b>${a.name}</b>: ${news.length} headlines in two weeks, mostly negative.`);
+    if (P.per[i].mdd < -0.35) alerts.push(`<b>${a.name}</b>: fell ${pct(-P.per[i].mdd, 0)} from a peak in the chosen window.`);
+    return { name: a.name, kind: a.kind, w: P.w[i], pd: cr ? cr.pd : null, dd: cr ? cr.dd : null, iv: o ? o.iv : null, rank: o ? o.rank : null, n: news.length, s: sent, head: news[0] };
+  });
+  const p1 = panel({ title: 'Alerts', span: 12 });
+  p1.body.append(read(...(alerts.length ? alerts : ['No alerts: no credit warnings, unusual option volatility or clearly negative news for these holdings.'])));
+  const p2 = panel({ title: 'Each holding today', sub: 'From the Market Today and News pages', span: 12, flush: true });
+  p2.body.append(table({ columns: [{ key: 'name', label: 'Holding' }, { key: 'w', label: 'Weight', num: true, fmt: (v) => pct(v) },
+    { key: 'pd', label: 'Default prob.', num: true, tip: 'Merton model, 1 year, from the credit project', fmt: (v) => (v == null ? '–' : pct(v, 2)) }, { key: 'dd', label: 'Distance to default', num: true, fmt: (v) => fmt(v) },
+    { key: 'iv', label: 'Option IV', num: true, fmt: (v) => (v == null ? '–' : fmt(v, 1) + '%') }, { key: 'rank', label: 'IV rank', num: true, fmt: (v) => fmt(v, 0) },
+    { key: 'n', label: 'News (14 d)', num: true }, { key: 's', label: 'Sentiment', num: true, fmt: (v) => (v == null ? '–' : fmt(v)), cls: (v) => (v > 0.2 ? 'pos' : v < -0.2 ? 'neg' : '') },
+    { key: 'head', label: 'Latest headline', nosort: true, fmt: (v) => (v ? h('a', { href: v.link, target: '_blank', rel: 'noopener' }, v.title.slice(0, 70)) : '–') }], rows, maxHeight: 0, initialSort: ['w', -1] }));
+  root.append(h('div', { class: 'grid' }, p1.el, p2.el, h('div', { class: 's12' }, read('Default probabilities exist for the companies in the credit project, option data for F&O stocks, and news for companies the headline tagger recognises. Funds and gold have none of these. Sentiment runs from −1 (negative) to +1 (positive).'))));
+}
+
+// ------------------------------------------------------------------ Report
+async function report(root, P) {
+  const V = getLab().value || 1000000;
+  const v99 = E.varAll(P.r, P.A.R, P.w, 0.99);
+  const S = await E.stress(P.ids, P.w, P.per.map((x) => x.beta));
+  const rc = E.riskContrib(P.A.R, P.w);
+  const worst = S.slice().sort((a, b) => a.port - b.port).slice(0, 3);
+  const s = P.st;
+  const pR = panel({ title: `Portfolio report · ${P.A.dates[P.A.dates.length - 1]}`, sub: 'FinZoid Portfolio Lab · Made by Sumukha K Nayak', span: 12, actions: [button('Print or save as PDF', () => window.print(), 'sm primary'), shareBtn(P),
+    button('Download daily values (CSV)', () => { const g = E.growth(P.r), b = E.growth(P.rb); downloadCSV('finzoid-portfolio.csv', P.A.dates.map((d, i) => ({ date: d, portfolio: g[i].toFixed(4), nifty50: b[i].toFixed(4) }))); }, 'sm')] });
+  pR.body.append(kpis(perfKpis(P)), read(
+    `<b>Holdings:</b> ${P.names.map((n, i) => `${n} ${pct(P.w[i])}`).join(', ')}. History ${P.A.dates[0]} to ${P.A.dates[P.A.dates.length - 1]} (${P.r.length} days).`,
+    `<b>Return:</b> ${pct(s.cagr)} a year against ${pct(s.bcagr)} for NIFTY 50, with volatility ${pct(s.vol)} (NIFTY ${pct(s.bvol)}). Sharpe ${fmt(s.sharpe)}, worst fall ${pct(s.mdd)}. Beta ${fmt(s.beta)}; alpha ${spct(s.alpha)} a year (t = ${fmt(s.alphaT)}${Math.abs(s.alphaT) < 2 ? ', not significant' : ''}).`,
+    `<b>Risk:</b> on ${rs(V)}, the one-day 99% VaR is ${rs(v99[2].v * V)} (filtered historical) and ${rs(v99[0].v * V)} (plain historical); the average loss on the worst 1% of days is ${rs(v99[2].es * V)}. The largest share of risk comes from ${P.names[rc.share.indexOf(Math.max(...rc.share))]} (${pct(Math.max(...rc.share))}).`,
+    `<b>Stress:</b> ${worst.map((w) => `${w.n} ${spct(w.port)} (NIFTY ${spct(w.nifty)})`).join('; ')}.`,
+    'Past data, study only, not investment advice.'));
+  root.append(h('div', { class: 'grid' }, pR.el));
+}

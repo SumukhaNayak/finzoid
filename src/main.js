@@ -21,6 +21,7 @@ const ICON = {
   news: 'M4 5h13v14a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2zM17 9h3v10a2 2 0 0 1-2 2M8 9h5M8 13h5M8 17h3',
   data: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
   today: 'M3 12h4l3-8 4 16 3-8h4',
+  plab: 'M12 3a9 9 0 1 0 9 9h-9zM15 3.5A9 9 0 0 1 20.5 9H15z',
   me: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm9 3-4.3-4.3',
   about: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 9a7 7 0 0 1 14 0',
@@ -36,6 +37,7 @@ const icon = (k) => {
 export const MODULES = [
   { id: '', label: 'Overview', icon: 'home', key: '1', code: 'HOME', load: () => import('./modules/overview.js') },
   { id: 'today', label: 'Market Today', icon: 'today', code: 'TODAY', load: () => import('./modules/today.js') },
+  { id: 'plab', label: 'Portfolio Lab', icon: 'plab', key: 'p', code: 'PLAB', load: () => import('./modules/plab.js') },
   { id: 'vol', label: 'Volatility Lab', icon: 'vol', key: '2', code: 'VOL', load: () => import('./modules/vol.js') },
   { id: 'credit', label: 'Credit Risk India', icon: 'credit', key: '3', code: 'CRDT', load: () => import('./modules/credit.js') },
   { id: 'risk', label: 'Market Risk Desk', icon: 'risk', key: '4', code: 'MRSK', load: () => import('./modules/risk.js') },
@@ -215,6 +217,8 @@ extras();
 freshness();
 wireExternalLinks();
 window.addEventListener('hashchange', () => route());
+// a module asks to redraw itself in place (keeps the scroll position)
+window.addEventListener('finzoid-rerender', async () => { const y = window.scrollY; await route(true); window.scrollTo(0, y); });
 window.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(MODULES); return; }
   if (e.target.matches('input, select, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;

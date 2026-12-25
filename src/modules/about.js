@@ -45,6 +45,7 @@ export async function render(root, tab, params = {}) {
 }
 
 const CHANGES = [
+  ['25 Dec 2026', 'Portfolio Lab: build your own mix of stocks, indices, gold and mutual funds, then run performance, four VaR methods with a backtest, risk contributions, crisis replays, volatility forecasts, an optimiser, a goal planner and a holdings check on it. Share it with a link.'],
   ['25 Dec 2026', 'Market Today: an evening risk report, next-day volatility forecasts with a public track record, IV rank and skew for every F&O stock, FII and DII positions, and a daily credit early-warning list.'],
   ['25 Dec 2026', 'Data Portal: mutual funds (30 schemes, rolling returns), beta and alpha regressions, and an API page with Python, R and Excel code.'],
   ['25 Dec 2026', 'Optional sign-in with an email link syncs the watchlist and portfolio across devices. Daily risk report on Telegram (t.me/FinZoidDaily).'],
