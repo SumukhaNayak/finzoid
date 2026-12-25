@@ -10,7 +10,7 @@ export const meta = {
   title: 'Portfolio Lab',
   sub: 'Build your own mix of stocks, indices, gold and mutual funds, then run every FinZoid model on it.',
   tabs: [['build', 'Build'], ['perf', 'Performance'], ['risk', 'Risk and VaR'], ['stress', 'Stress tests'], ['vol', 'Volatility forecast'],
-    ['opt', 'Optimise'], ['sip', 'SIP backtest'], ['goal', 'Goal planner'], ['intel', 'Holdings check'], ['report', 'Report']],
+    ['opt', 'Optimise'], ['rebal', 'Rebalance planner'], ['sip', 'SIP backtest'], ['goal', 'Goal planner'], ['intel', 'Holdings check'], ['report', 'Report']],
 };
 
 const DEFAULT = { h: [{ id: 'HDFCBANK', w: 20 }, { id: 'RELIANCE', w: 15 }, { id: 'INFY', w: 15 }, { id: 'GOLDBEES', w: 15 }, { id: 'MF:118632', w: 35 }], from: '3y', value: 1000000 };
@@ -63,7 +63,7 @@ export async function render(root, tab, params = {}) {
     root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, read(P.empty ? 'Your portfolio is empty. Open the <a href="#/plab/build">Build</a> tab and add a few holdings.' : 'These holdings share fewer than 60 trading days of history. Choose a longer window or a fund with more history on the <a href="#/plab/build">Build</a> tab.'))));
     return;
   }
-  const f = { build, perf, risk, stress, vol, opt, sip, goal, intel, report }[tab] || build;
+  const f = { build, perf, risk, stress, vol, opt, rebal, sip, goal, intel, report }[tab] || build;
   return f(root, P, c);
 }
 
@@ -320,6 +320,52 @@ async function opt(root, P, c) {
   const mk = { 'Your weights': ['circle', c.text], 'Minimum risk': ['diamond', c.c[0]], 'Best Sharpe': ['star', c.accent], 'Risk parity': ['square', c.c[2]], 'Equal weight': ['triangle-up', c.c[4]] };
   for (const [k, s] of Object.entries(sets)) tr.push({ type: 'scatter', mode: 'markers', x: [s.vol * 100], y: [s.ret * 100], name: k, marker: { size: 14, symbol: mk[k][0], color: mk[k][1], line: { width: 1.5, color: c.panel } } });
   draw(c1, tr, { xaxis: { title: { text: 'Volatility, % a year' } }, yaxis: { title: { text: 'Expected return, % a year' } }, legend: { orientation: 'h', y: -0.18 } });
+}
+
+// ------------------------------------------------------------------ Rebalance planner
+// Shares to buy or sell so that current holdings match the Portfolio Lab weights, with Indian delivery charges.
+async function rebal(root, P, c) {
+  const st = { src: 'cash', cash: 500000, ...(getLab().rebal || {}) };
+  const save = (patch) => { setLab({ rebal: { ...st, ...patch } }); rerender(); };
+  const srcSeg = seg({ label: 'Start from', options: [['cash', 'Fresh money'], ['port', 'My portfolio (My FinZoid)'], ['paper', 'Paper account (India)']], value: st.src, onChange: (v) => save({ src: v }) });
+  const cashIn = numInput({ label: st.src === 'cash' ? 'Amount to invest' : 'Add or withdraw cash', value: st.src === 'cash' ? st.cash : (st.extra || 0), suffix: 'Rs', onChange: (v) => save(st.src === 'cash' ? { cash: Math.max(0, v) } : { extra: v }) });
+  // current holdings in quantities
+  let cur = {};
+  if (st.src === 'port') for (const x of getMe().port || []) cur[x.t] = (cur[x.t] || 0) + x.q;
+  if (st.src === 'paper') { const pa = (getMe().paper || {}).in; if (pa) for (const [t, p] of Object.entries(pa.pos)) cur[t] = p.q; }
+  const ids = [...new Set([...P.ids, ...Object.keys(cur)])];
+  const last = new Map(await Promise.all(ids.map(async (id) => { const m = await E.priceMap(id).catch(() => null); const v = m ? [...m.values()] : []; return [id, v[v.length - 1] ?? null]; })));
+  const curVal = ids.reduce((a, id) => a + (cur[id] || 0) * (last.get(id) || 0), 0);
+  const total = st.src === 'cash' ? st.cash : curVal + (st.extra || 0);
+  const tw = new Map(P.ids.map((id, i) => [id, P.w[i]]));
+  const fee = (side, v) => { const stt = 0.001 * v, stamp = side === 'buy' ? 0.00015 * v : 0, ex = 0.0000297 * v * 1.18; return stt + stamp + ex + (side === 'sell' ? 15.34 : 0); };
+  const rows = ids.map((id) => {
+    const px = last.get(id); const isMF = id.startsWith('MF:'), isUS = id.startsWith('US:');
+    const have = cur[id] || 0, hv = have * (px || 0);
+    const want = total * (1 - 0.0015) * (tw.get(id) || 0); // 0.15% kept back for charges
+    const step = isMF ? 1000 : isUS ? 100 : 1;
+    // round down: buys never spend more than the money there is, sells free a little extra
+    const dq = px ? Math.floor(((want - hv) / px) * step) / step : 0;
+    const side = dq > 0 ? 'buy' : dq < 0 ? 'sell' : '';
+    const tv = Math.abs(dq) * (px || 0);
+    const ch = !side ? 0 : isMF ? (side === 'buy' ? 0.00005 * tv : 0) : isUS ? 0 : fee(side, tv);
+    return { id, name: P.M.byId.get(id)?.name || id, px, have, hv, w0: curVal ? hv / curVal : 0, w1: tw.get(id) || 0, dq, side, tv, ch };
+  });
+  const buys = rows.filter((r) => r.side === 'buy').reduce((a, r) => a + r.tv, 0), sells = rows.filter((r) => r.side === 'sell').reduce((a, r) => a + r.tv, 0), ch = rows.reduce((a, r) => a + r.ch, 0);
+  const k = kpis([
+    { l: 'Value after the trades', v: rs(total), d: st.src === 'cash' ? 'fresh money' : `holdings now ${rs(curVal)}` },
+    { l: 'To buy', v: rs(buys), d: `${rows.filter((r) => r.side === 'buy').length} orders` },
+    { l: 'To sell', v: rs(sells), d: `${rows.filter((r) => r.side === 'sell').length} orders` },
+    { l: 'Charges', v: rs(ch), d: pct((buys + sells) ? ch / (buys + sells) : 0, 2) + ' of the money traded' },
+    { l: 'Cash left over', v: rs(total - rows.reduce((a, r) => a + (r.hv + (r.side === 'buy' ? r.tv : r.side === 'sell' ? -r.tv : 0)), 0) - ch), d: 'from rounding to whole shares' },
+  ]);
+  const pT = panel({ title: 'Orders to reach your Portfolio Lab weights', sub: 'At the last close', span: 12, flush: true, actions: [button('Download (CSV)', () => downloadCSV('finzoid-rebalance.csv', rows.map((r) => ({ id: r.id, side: r.side, qty: Math.abs(r.dq), price: r.px, value: Math.round(r.tv), charges: r.ch.toFixed(2) }))), 'sm')] });
+  pT.body.append(table({ columns: [{ key: 'name', label: 'Holding' }, { key: 'px', label: 'Last price (Rs)', num: true, fmt: (v) => fmt(v, 2) }, { key: 'have', label: 'You hold', num: true, fmt: (v) => fmt(v, v % 1 ? 3 : 0) }, { key: 'w0', label: 'Weight now', num: true, fmt: (v) => pct(v) }, { key: 'w1', label: 'Target', num: true, fmt: (v) => pct(v) },
+    { key: 'dq', label: 'Order', num: true, fmt: (v, r) => (r.side ? `${r.side === 'buy' ? 'Buy' : 'Sell'} ${fmt(Math.abs(v), Math.abs(v) % 1 ? 3 : 0)}` : '–'), cls: (v) => (v > 0 ? 'pos' : v < 0 ? 'neg' : '') }, { key: 'tv', label: 'Value', num: true, fmt: (v) => rs(v) }, { key: 'ch', label: 'Charges', num: true, fmt: (v) => rs(v, 2) }],
+    rows, maxHeight: 0, initialSort: ['w1', -1] }));
+  root.append(h('div', { class: 'grid' }, h('div', { class: 's12 plab-goal' }, srcSeg, cashIn), h('div', { class: 's12' }, k), pT.el, h('div', { class: 's12' }, read(
+    'Targets are the weights on the Build tab (change them there, or use the Optimise tab). Holdings you own that are not in the mix are sold. 0.15% of the value is kept back for charges. Buys are rounded down to whole shares and sells rounded up, so the orders never need more cash than there is; fund units to three decimals; US shares to two decimals (fractional shares, priced in rupees).',
+    'Charges for Indian shares: STT 0.1%, stamp duty 0.015% on buys, exchange fees with GST and a DP charge of Rs 15.34 per stock sold; mutual fund purchases pay 0.005% stamp duty. Selling can create a capital gains tax bill, which is not shown. This is arithmetic for learning, not a recommendation.'))));
 }
 
 // ------------------------------------------------------------------ SIP backtest
