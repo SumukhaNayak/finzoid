@@ -97,3 +97,7 @@ Next ideas:
 - US stocks in Portfolio Lab (needs FX conversion with USDINR).
 - Algo Trader for the US list; options paper trading using the F&O bhavcopy.
 - Point-in-time NIFTY 100 membership to remove survivorship bias from the backtest.
+
+### Status 25 Dec 13:00
+Done since 12:35: SIP backtest with step-up, rebalance planner, US stocks in Portfolio Lab (in rupees), price alerts, US overnight panel, Overview 'Start here', Loans and EMI calculator, CSV downloads in Paper Trading, US stocks in search, API list of new files, what's-new note, APK 1.7.
+Next, in order: paper-trading leaderboard (needs Sumukha to run the `pt_board` SQL above in Supabase), a US Algo Trader, options paper trading on the stored chains, a replay mode for paper trading (trade through Covid day by day), buy dates in My portfolio for a tax-harvesting planner, point-in-time NIFTY 100 membership for the Algo backtest.
