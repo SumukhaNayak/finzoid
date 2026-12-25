@@ -1,5 +1,7 @@
 // Plain-English definitions of the terms used across FinZoid. [term, area, definition]
 export const GLOSSARY = [
+  ['Implied move', 'Derivatives', 'The move the options market prices in up to an expiry: about the at-the-money implied volatility times the square root of the time left. Around results it shows how big a surprise traders expect.'],
+  ['Stock screener', 'Equity research', 'A filter that keeps only companies meeting chosen limits, such as P/E below 15 or ROE above 15%. It gives a reading list, not a verdict, and screens built on today\'s data cannot be back-tested without look-ahead bias.'],
   ['Relative rotation graph', 'Technical analysis', 'A chart of sectors by relative strength against the market (across) and the change in that strength (up), created by Julius de Kempenaer. Sectors tend to move clockwise through Improving, Leading, Weakening and Lagging.'],
   ['Seasonality', 'Statistics', 'A pattern tied to the calendar, such as a month that has often been strong. With only a few years per month, many such patterns are chance; test them before believing them.'],
   ['Risk-neutral probability', 'Derivatives', 'The odds implied by option prices, as if investors did not care about risk. Useful for pricing, but not a forecast: real-world odds differ by the risk premium.'],

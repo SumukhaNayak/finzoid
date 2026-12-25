@@ -1,5 +1,5 @@
 // Stock Desk: one page per stock, a market heatmap, sector rotation, seasonality and an options strategy builder.
-import { h, panel, kpis, table, read, chartBox, seg, button } from '../lib/ui.js';
+import { h, panel, kpis, table, read, chartBox, seg, select, button, downloadCSV } from '../lib/ui.js';
 import { draw, colors, line, bars, withAlpha } from '../lib/chart.js';
 import { load } from '../lib/data.js';
 import { pct, spct, fmt, int } from '../lib/format.js';
@@ -13,7 +13,7 @@ import { options } from './stock_opt.js';
 export const meta = {
   title: 'Stock Desk',
   sub: 'Everything known about one stock on one page, the market as a heatmap, which sectors are gaining or losing strength, seasonality, and an options strategy builder on real NSE prices.',
-  tabs: [['quote', 'Quote'], ['map', 'Market map'], ['rotation', 'Sector rotation'], ['season', 'Seasonality'], ['options', 'Options builder']],
+  tabs: [['quote', 'Quote'], ['screen', 'Screener'], ['map', 'Market map'], ['rotation', 'Sector rotation'], ['season', 'Seasonality'], ['events', 'Results calendar'], ['options', 'Options builder']],
 };
 
 const DEF = { s: 'RELIANCE', per: '1y', mapBy: 'd1', mapSize: 'mcap', seas: 'NIFTY50', tail: 8 };
@@ -30,7 +30,7 @@ export async function render(root, tab, params = {}) {
   await liveReady();
   const c = colors();
   if (tab === 'options') return options(root, c, params);
-  return ({ quote, map, rotation, season }[tab] || quote)(root, c);
+  return ({ quote, screen, map, rotation, season, events }[tab] || quote)(root, c);
 }
 
 // ------------------------------------------------------------------ helpers
@@ -366,4 +366,115 @@ async function season(root, c) {
     text: z.map((r) => r.map((v) => (v == null ? '' : (v >= 0 ? '+' : '') + (v * 100).toFixed(1)))), texttemplate: '%{text}', textfont: { size: 10, color: c.text },
     hovertemplate: '%{x} %{y}: %{z:.2%}<extra></extra>', colorbar: { tickformat: '.0%', thickness: 10 } }],
   { yaxis: { autorange: 'reversed', type: 'category' }, xaxis: { side: 'top' }, margin: { t: 30 } });
+}
+
+// ------------------------------------------------------------------ 5. Screener
+const FILTERS = [
+  ['pe_max', 'P/E at most', (r) => r.pe, 'max', 1], ['pb_max', 'P/B at most', (r) => r.pb, 'max', 1],
+  ['roe_min', 'ROE at least, %', (r) => r.roe, 'min', 100], ['de_max', 'Debt to equity at most', (r) => r.de, 'max', 1],
+  ['dy_min', 'Dividend yield at least, %', (r) => r.dy, 'min', 100], ['g_min', 'Profit growth at least, %', (r) => r.epsg, 'min', 100],
+  ['r1y_min', '1-year return at least, %', (r) => r.r1y, 'min', 100], ['mr_min', 'Momentum rank at least', (r) => r.mrank, 'min', 1],
+  ['rsi_min', 'RSI at least', (r) => r.rsi, 'min', 1], ['rsi_max', 'RSI at most', (r) => r.rsi, 'max', 1],
+  ['h52_max', 'Within % of 52-week high', (r) => (r.h52 == null ? null : -r.h52), 'max', 100], ['mcap_min', 'Market value at least, Rs cr', (r) => r.mcap, 'min', 1],
+];
+const SCREENS = {
+  none: ['No preset', {}], quality: ['Quality at a fair price', { roe_min: 15, de_max: 1, pe_max: 35 }], value: ['Value', { pe_max: 15, pb_max: 2 }],
+  divi: ['High dividend', { dy_min: 2.5 }], mom: ['Momentum leaders', { mr_min: 80, trend: 'up' }], pull: ['Pull-back in an uptrend', { above: 'yes', rsi_max: 40 }],
+  high: ['Near 52-week high', { h52_max: 3 }], growth: ['Low debt, growing', { de_max: 0.3, g_min: 15 }],
+};
+async function universeRows() {
+  const [scan, fund, uni] = await Promise.all([load('insights/ta_scan'), load('insights/fund').catch(() => null), load('portal/universe')]);
+  const LQ = liveData(), live = LQ && LQ.in && LQ.in.date > scan.date;
+  const name = new Map(uni.series.map((x) => [x.t, x.n]));
+  return { scan, fund, rows: scan.rows.filter((r) => r.mrank != null).map((r) => {
+    const f = (fund && fund.rows[r.t]) || {}, q = live && LQ.in.rows[r.t];
+    // the scan's pb is the Bollinger position; the company ratio of the same name must win
+    return { ...r, ...f, bbp: r.pb, pb: f.pb ?? null, n: name.get(r.t) || r.t, px: q ? q.p : r.c, d1: q && q.prev ? q.p / q.prev - 1 : r.ch1 };
+  }) };
+}
+async function screen(root) {
+  const D = getD();
+  const S = { pre: 'none', f: {}, trend: 'any', above: 'any', sec: 'all', ...(D.scr || {}) };
+  const save = (p) => { setD({ scr: { ...S, ...p } }); rerender(); };
+  const { scan, fund, rows } = await universeRows();
+  const secs = [...new Set(rows.map((r) => r.s))].sort();
+  const pass = (r) => {
+    for (const [k, , get, kind, sc] of FILTERS) {
+      const t = S.f[k]; if (t == null || t === '') continue;
+      const v = get(r); if (v == null || !isFinite(v)) return false;
+      if (kind === 'min' ? v < t / sc : v > t / sc) return false;
+    }
+    if (S.trend !== 'any' && r.trend !== S.trend) return false;
+    if (S.above !== 'any' && (S.above === 'yes') !== (r.d200 > 0)) return false;
+    if (S.sec !== 'all' && r.s !== S.sec) return false;
+    return true;
+  };
+  const hit = rows.filter(pass);
+  const fbox = h('div', { class: 'scr-grid' }, ...FILTERS.map(([k, l]) => {
+    const i = h('input', { type: 'number', step: 'any', value: S.f[k] ?? '', placeholder: 'any', 'aria-label': l });
+    i.addEventListener('change', () => { const f = { ...S.f }; if (i.value === '') delete f[k]; else f[k] = +i.value; save({ f, pre: 'none' }); });
+    return h('label', { class: 'ctl' }, h('div', { class: 'ctl-l' }, h('span', {}, l)), i);
+  }));
+  const ctl = h('div', { class: 'plab-goal' },
+    select({ label: 'Ready-made screen', options: Object.entries(SCREENS).map(([k, [l]]) => [k, l]), value: S.pre, onChange: (v) => { const p = SCREENS[v][1]; const f = {}; for (const [k, x] of Object.entries(p)) if (FILTERS.some((q) => q[0] === k)) f[k] = x; save({ pre: v, f, trend: p.trend || 'any', above: p.above || 'any' }); } }),
+    seg({ label: 'Trend', options: [['any', 'Any'], ['up', 'Up'], ['mixed', 'Mixed'], ['down', 'Down']], value: S.trend, onChange: (v) => save({ trend: v, pre: 'none' }) }),
+    seg({ label: 'Above 200-day average', options: [['any', 'Any'], ['yes', 'Yes'], ['no', 'No']], value: S.above, onChange: (v) => save({ above: v, pre: 'none' }) }));
+  const sSel = h('select', { 'aria-label': 'Sector' }, h('option', { value: 'all' }, 'All sectors'), ...secs.map((s) => h('option', { value: s, selected: s === S.sec }, s)));
+  sSel.addEventListener('change', () => save({ sec: sSel.value }));
+  const reset = button('Clear all filters', () => save({ pre: 'none', f: {}, trend: 'any', above: 'any', sec: 'all' }), 'sm');
+  const med = (a, k) => median(a.map((r) => r[k]));
+  const k = kpis([
+    { l: 'Companies passing', v: `${hit.length} of ${rows.length}`, d: 'NIFTY 100' },
+    { l: 'Median P/E', v: fmt(med(hit, 'pe'), 1), d: `all: ${fmt(med(rows, 'pe'), 1)}` },
+    { l: 'Median ROE', v: hit.length ? pct(med(hit, 'roe'), 1) : '–', d: `all: ${pct(med(rows, 'roe'), 1)}` },
+    { l: 'Median 1-year return', v: hit.length ? spct(med(hit, 'r1y'), 1) : '–', d: `all: ${spct(med(rows, 'r1y'), 1)}` },
+    { l: 'Median dividend yield', v: hit.length ? pct(med(hit, 'dy'), 2) : '–', d: `all: ${pct(med(rows, 'dy'), 2)}` },
+  ]);
+  const P1 = (v) => (v == null ? '–' : fmt(v, 1)), PC = (v) => (v == null ? '–' : pct(v, 1)), SP = (v) => (v == null ? '–' : spct(v, 1)), cl = (v) => (v >= 0 ? 'pos' : 'neg');
+  const cols = [{ key: 'n', label: 'Company' }, { key: 's', label: 'Sector' }, { key: 'px', label: 'Price', num: true, fmt: (v) => fmt(v, 2) }, { key: 'd1', label: 'Day', num: true, fmt: SP, cls: cl },
+    { key: 'mcap', label: 'Value, Rs cr', num: true, fmt: (v) => (v == null ? '–' : int(v)) }, { key: 'pe', label: 'P/E', num: true, fmt: P1 }, { key: 'pb', label: 'P/B', num: true, fmt: (v) => (v == null ? '–' : fmt(v, 2)) },
+    { key: 'roe', label: 'ROE', num: true, fmt: PC }, { key: 'de', label: 'D/E', num: true, fmt: (v) => (v == null ? '–' : fmt(v, 2)) }, { key: 'dy', label: 'Yield', num: true, fmt: (v) => (v == null ? '–' : pct(v, 2)) },
+    { key: 'epsg', label: 'Profit growth', num: true, fmt: (v) => (v == null ? '–' : spct(v, 0)), cls: cl }, { key: 'r1y', label: '1 year', num: true, fmt: SP, cls: cl },
+    { key: 'rsi', label: 'RSI', num: true, fmt: (v) => fmt(v, 0) }, { key: 'trend', label: 'Trend', cls: (v) => (v === 'up' ? 'pos' : v === 'down' ? 'neg' : '') }, { key: 'mrank', label: 'Mom. rank', num: true }];
+  const p = panel({ title: SCREENS[S.pre] && S.pre !== 'none' ? SCREENS[S.pre][0] : 'Your screen', sub: `ratios: Yahoo Finance${fund ? ', ' + fund.built.slice(0, 10) : ''} · prices and technicals: close of ${scan.date}, day change delayed when the market is open · click a row to open the company`, span: 12, flush: true,
+    actions: [button('Download CSV', () => downloadCSV('finzoid-screen.csv', hit.map((r) => Object.fromEntries(cols.map((c1) => [c1.label, r[c1.key]])))), 'sm')] });
+  p.body.append(table({ columns: cols, rows: hit, maxHeight: 640, initialSort: ['mcap', -1], onRowClick: (r) => { location.hash = `#/stock/quote?s=${encodeURIComponent(r.t)}`; } }));
+  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, ctl), h('div', { class: 's12' }, fbox, h('div', { class: 'plab-goal', style: { marginTop: '8px' } }, h('label', { class: 'ctl' }, h('div', { class: 'ctl-l' }, h('span', {}, 'Sector')), sSel), reset)),
+    h('div', { class: 's12' }, k), p.el, h('div', { class: 's12' }, read(
+      'A blank box means no limit. A company with no value for a filtered ratio (for example debt to equity for banks) is left out of that screen. P/B is left blank where Yahoo\'s figure disagrees with its own P/E and ROE by more than two times, which happens for a few companies. P/E and P/B use the latest reported profit and book value; profit growth compares the latest quarter with the same quarter a year earlier.',
+      'These screens use today\'s ratios only, so they cannot be back-tested honestly here: that would need the ratios exactly as they were known at each past date. A screen is a starting list for reading annual reports, not a list to buy.'))));
+}
+
+// ------------------------------------------------------------------ 6. Results calendar
+async function events(root, c) {
+  const [{ rows }, iv] = await Promise.all([universeRows(), load('insights/iv_latest').catch(() => null)]);
+  const today = new Date(Date.now() + 19800e3).toISOString().slice(0, 10);
+  const add = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+  const up = rows.filter((r) => r.res && r.res >= today && r.res <= add(today, 60)).map((r) => {
+    const o = iv && iv.rows[r.t];
+    let move = null, mexp = null;
+    if (o && o.term) { const t = o.term.find((x) => x[0] >= r.res); if (t) { move = t[2] / 100 * Math.sqrt(t[1] / 365); mexp = t[0]; } }
+    return { ...r, days: Math.round((Date.parse(r.res) - Date.parse(today)) / 864e5), move, mexp, iv: o ? o.iv : null, ivr: o ? o.rank : null };
+  }).sort((a, b) => (a.res < b.res ? -1 : 1));
+  const divs = rows.filter((r) => r.div_d && r.div_d >= add(today, -90) && r.div).sort((a, b) => (a.div_d < b.div_d ? 1 : -1));
+  // companies reporting in each week
+  const wk = new Map();
+  for (const r of up) { const d = new Date(r.res + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); const k1 = d.toISOString().slice(0, 10); wk.set(k1, (wk.get(k1) || 0) + 1); }
+  const pW = panel({ title: 'Companies reporting each week', sub: 'NIFTY 100, week starting Monday', span: 12 }), cW = chartBox(); pW.body.append(cW);
+  const pU = panel({ title: 'Results in the next 60 days', sub: 'dates from Yahoo Finance; "expected" means the company has not confirmed it · implied move: the options market\'s one-standard-deviation move to the first expiry after the results', span: 12, flush: true });
+  pU.body.append(table({ columns: [{ key: 'res', label: 'Date', fmt: (v, r) => v + (r.res_est ? ' (expected)' : '') }, { key: 'days', label: 'Days away', num: true }, { key: 'n', label: 'Company' }, { key: 's', label: 'Sector' },
+    { key: 'move', label: 'Implied move', num: true, fmt: (v, r) => (v == null ? '–' : `±${pct(v, 1)} by ${r.mexp.slice(5)}`) }, { key: 'ivr', label: 'IV rank', num: true, fmt: (v) => (v == null ? '–' : fmt(v, 0)) },
+    { key: 'r3m', label: '3 months', num: true, fmt: (v) => spct(v, 1), cls: (v) => (v >= 0 ? 'pos' : 'neg') }, { key: 'pe', label: 'P/E', num: true, fmt: (v) => (v == null ? '–' : fmt(v, 1)) }],
+  rows: up, maxHeight: 560, onRowClick: (r) => { location.hash = `#/stock/quote?s=${encodeURIComponent(r.t)}`; } }));
+  const pD = panel({ title: 'Dividends in the last 90 days', sub: 'last dividend per share and the yearly rate, from Yahoo Finance', span: 12, flush: true });
+  pD.body.append(table({ columns: [{ key: 'div_d', label: 'Ex-date' }, { key: 'n', label: 'Company' }, { key: 'div', label: 'Dividend, Rs a share', num: true, fmt: (v) => fmt(v, 2) },
+    { key: 'dps', label: 'Yearly rate, Rs', num: true, fmt: (v) => (v == null ? '–' : fmt(v, 2)) }, { key: 'dy', label: 'Yield', num: true, fmt: (v) => (v == null ? '–' : pct(v, 2)) }], rows: divs, maxHeight: 420 }));
+  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, kpis([
+    { l: 'Reporting in the next 60 days', v: String(up.length), d: `${up.filter((r) => !r.res_est).length} dates confirmed` },
+    { l: 'Next confirmed', v: (up.find((r) => !r.res_est) || {}).t || '–', d: (up.find((r) => !r.res_est) || {}).res || '' },
+    { l: 'Largest implied move', v: up.some((r) => r.move) ? up.filter((r) => r.move).sort((a, b) => b.move - a.move)[0].t : '–', d: up.some((r) => r.move) ? '±' + pct(up.filter((r) => r.move).sort((a, b) => b.move - a.move)[0].move, 1) : '' },
+  ])), pW.el, pU.el, pD.el, h('div', { class: 's12' }, read(
+    'Indian companies must tell the exchanges about a board meeting to approve results at least two working days in advance (SEBI listing rules, regulation 29); confirmed dates appear in NSE\'s corporate announcements. The implied move covers every day up to the expiry, not only the results day, so it overstates the move expected from the results alone.'))));
+  const W = [...wk.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  await draw(cW, [bars(W.map((x) => x[0]), W.map((x) => x[1]), 'Companies', c.accent, { hovertemplate: 'Week of %{x}: %{y} companies<extra></extra>' })], { showlegend: false, bargap: 0.3, xaxis: { type: 'category' }, yaxis: { title: { text: 'companies' } } });
 }

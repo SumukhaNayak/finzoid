@@ -930,6 +930,17 @@ def build_fund():
             r["dy"] = round(r["dy"] / 100, 5)  # Yahoo now gives dividend yield in per cent
         if r.get("mcap"):
             r["mcap"] = round(r["mcap"] / 1e7)  # rupees crore
+        # P/B should be close to P/E times ROE; Yahoo's book value is wrong for some companies, so drop a P/B that is off by more than 2 times
+        if r.get("pb") and r.get("pe") and r.get("roe") and r["roe"] > 0 and abs(math.log(r["pb"] / (r["pe"] * r["roe"]))) > math.log(2):
+            r["pb_bad"], r["pb"], r["bv"] = round(r["pb"], 3), None, None
+        # dates: next results (Yahoo marks estimates), last dividend
+        def day(k):
+            v = info.get(k)
+            return datetime.utcfromtimestamp(v).strftime("%Y-%m-%d") if isinstance(v, (int, float)) and v > 1e9 else None
+        r["res"] = day("earningsTimestampStart") or day("earningsTimestamp")
+        r["res_est"] = bool(info.get("isEarningsDateEstimate")) if r["res"] else None
+        r["mrq"] = day("mostRecentQuarter")
+        r["div_d"], r["div"], r["dps"] = day("lastDividendDate") or day("exDividendDate"), info.get("lastDividendValue"), info.get("dividendRate")
         summ = (info.get("longBusinessSummary") or "").strip()
         r["about"] = summ[:420].rsplit(". ", 1)[0] + "." if len(summ) > 420 else summ
         if r.get("pe") is None and r.get("mcap") is None:
