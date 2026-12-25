@@ -114,3 +114,7 @@ Next, in order: paper-trading leaderboard (needs Sumukha to run the `pt_board` S
 
 ### Status 25 Dec 16:40
 - The 10-minute delayed price job is ON (`.github/workflows/live.yml`). First run passed: 108 India and 46 US prices on the `live` branch. The site reads it through `LIVE_BRANCH_URL`.
+
+### Status 25 Dec 17:45
+- Portfolio Lab: Outlook and Decisions tabs, 69 metrics, PDF and LaTeX report with FinZoid by Sumukha branding, Algo model scores (5-day delay) on Signals, Outlook and Stock Desk quote.
+- Android 1.9 (code 10) with in-app updates, on GitHub Release app-v1.9. Needs a test on a real phone: install 1.9, later publish 1.10 and bump app_version.json to see the banner.
