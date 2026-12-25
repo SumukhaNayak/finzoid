@@ -665,9 +665,19 @@ def build_brief():
     print(f"  brief {last}: {len(hl)} highlights, regime {out['regime']}")
 
 
+def build_algo():
+    """Algo Trader backtest and live paper books (scripts/build_algo.py), run after the credit watch it uses."""
+    import subprocess
+    try:
+        import sklearn  # noqa: F401
+    except ImportError:
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "scikit-learn"], check=True)
+    subprocess.run([sys.executable, "-X", "utf8", str(Path(__file__).resolve().parent / "build_algo.py")], check=True)
+
+
 if __name__ == "__main__":
-    parts = sys.argv[1:] or ["iv", "flows", "vol", "credit", "mf", "brief"]
-    fns = {"iv": build_iv, "flows": build_flows, "vol": build_vol, "credit": build_credit, "mf": build_mf, "brief": build_brief}
+    parts = sys.argv[1:] or ["iv", "flows", "vol", "credit", "mf", "brief", "algo"]
+    fns = {"iv": build_iv, "flows": build_flows, "vol": build_vol, "credit": build_credit, "mf": build_mf, "brief": build_brief, "algo": build_algo}
     failed = []
     for p in parts:
         print(p)

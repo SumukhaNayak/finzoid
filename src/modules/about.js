@@ -45,6 +45,7 @@ export async function render(root, tab, params = {}) {
 }
 
 const CHANGES = [
+  ['25 Dec 2026', 'Algo Trader: a machine-learning stock selection system for the NIFTY 100 with risk management, a walk-forward backtest since 2018 against momentum and NIFTY, and two live paper-trading books (with and without a news-sentiment filter) updated every evening.'],
   ['25 Dec 2026', 'Portfolio Lab: build your own mix of stocks, indices, gold and mutual funds, then run performance, four VaR methods with a backtest, risk contributions, crisis replays, volatility forecasts, an optimiser, a goal planner and a holdings check on it. Share it with a link.'],
   ['25 Dec 2026', 'Market Today: an evening risk report, next-day volatility forecasts with a public track record, IV rank and skew for every F&O stock, FII and DII positions, and a daily credit early-warning list.'],
   ['25 Dec 2026', 'Data Portal: mutual funds (30 schemes, rolling returns), beta and alpha regressions, and an API page with Python, R and Excel code.'],
