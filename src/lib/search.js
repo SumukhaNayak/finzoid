@@ -21,7 +21,12 @@ async function buildIndex(modules) {
       out.push({ kind: 'Series', title: `${u.t} · ${u.n}`, sub: `${u.s} · volatility models`, href: `#/data/vol?t=${encodeURIComponent(u.t)}` });
       out.push({ kind: 'Series', title: `${u.t} prices and returns`, sub: 'Download CSV or JSON', href: `#/data/builder?t=${encodeURIComponent(u.t)}`, hidden: true });
     }
+    for (const u of uni.series) if (u.g !== 'Index' && u.t !== 'USDINR') out.push({ kind: 'Trade', title: `Trade ${u.t}`, sub: `${u.n} · paper trading, India`, href: `#/paper/trade?m=in&s=${encodeURIComponent(u.t)}`, hidden: true });
   } catch (e) { /* portal data missing */ }
+  try {
+    const us = await load('us/index');
+    for (const r of us.rows) out.push({ kind: 'US stock', title: `${r.t} · ${r.n}`, sub: `${r.s} · paper trading, US`, href: `#/paper/trade?m=us&s=${encodeURIComponent(r.t)}` });
+  } catch (e) { /* US data missing */ }
   try {
     const news = await load('news');
     for (const it of news.items.slice().sort((a, b) => (a.time < b.time ? 1 : -1)).slice(0, 400)) {

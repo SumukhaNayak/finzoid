@@ -105,8 +105,10 @@ async function curve(m, A, D) {
   return out;
 }
 
-export async function render(root, tab) {
+export async function render(root, tab, params = {}) {
   const c = colors();
+  if (params.m === 'in' || params.m === 'us') setMe({ paperMk: params.m });
+  pre = params.s ? String(params.s).toUpperCase() : null;
   const P = getPaper();
   const mkSel = getMe().paperMk || 'in';
   const D = await market(mkSel);
@@ -124,6 +126,7 @@ export async function render(root, tab) {
   return trade(root, mkSel, P, D, c);
 }
 const rerender = () => window.dispatchEvent(new CustomEvent('finzoid-rerender'));
+let pre = null; // symbol passed in the link, e.g. from search
 
 // ------------------------------------------------------------------ Trade
 async function trade(root, m, P, D, c) {
@@ -170,6 +173,7 @@ async function trade(root, m, P, D, c) {
       h('div', { class: 'faint' }, P.mode === 'instant' ? 'Practice fill: executes now at the last close.' : type === 'market' ? `Fills at the next closing price after ${D.last}.` : type === 'limit' ? `Fills at the first close ${side === 'buy' ? 'at or below' : 'at or above'} your price, within 30 trading days.` : 'Sells at the first close at or below your price, within 30 trading days.'));
   };
   [iS, iQ, iL].forEach((x) => x.addEventListener('input', preview));
+  if (pre) { iS.value = pre; pre = null; }
   const place = async () => {
     const t = iS.value.trim().toUpperCase(); const q = Math.floor(+iQ.value || 0);
     if (!D.list.some((s) => s.t === t)) { msg.textContent = 'Pick a symbol from the list.'; return; }

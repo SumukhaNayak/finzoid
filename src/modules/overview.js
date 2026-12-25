@@ -89,7 +89,14 @@ export async function render(root) {
   const cards3 = MODS3.map((m) => h('a', { class: 'mod-card', href: `#/${m.id}` },
     h('div', { class: 'top' }, h('span', {}, m.code), h('span', { class: 'new' }, 'NEW')),
     h('h4', {}, m.title), h('div', { class: 'tags' }, m.tags.join(' · ')), h('p', {}, m.text), h('div', { class: 'go' }, 'Open →')));
-  root.append(h('div', { class: 'stack' }, hero, strip, h('div', { class: 'cards2' }, ...cards3), h('div', { class: 'cards5' }, ...cards), h('div', { class: 'cards2' }, ...cards2), h('div', { class: 'grid' }, find, how)));
+  const JOBS = [
+    ['Check the risk of my portfolio', 'Add your stocks and funds, see VaR, crisis replays and beta.', '#/plab/build'],
+    ['Practise trading', 'Rs 10 lakh or $10,000 of virtual money at real prices.', '#/paper/trade'],
+    ['Plan a SIP or a goal', 'What a monthly SIP would have made, and the chance of reaching a target.', '#/plab/sip'],
+    ['Understand today\'s market', 'An evening report on risk, volatility, FII positions and credit.', '#/today/brief'],
+  ];
+  const start = h('div', { class: 'jobs' }, h('div', { class: 'faint' }, 'Start here'), h('div', { class: 'jobs-g' }, ...JOBS.map(([t, d, href]) => h('a', { class: 'job', href }, h('b', {}, t), h('span', {}, d)))));
+  root.append(h('div', { class: 'stack' }, hero, strip, start, h('div', { class: 'cards2' }, ...cards3), h('div', { class: 'cards5' }, ...cards), h('div', { class: 'cards2' }, ...cards2), h('div', { class: 'grid' }, find, how)));
 
   // Sparklines from real data
   const sparkLayout = { margin: { l: 0, r: 0, t: 0, b: 0 }, xaxis: { visible: false }, yaxis: { visible: false }, showlegend: false, hovermode: false };

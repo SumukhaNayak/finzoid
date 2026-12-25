@@ -459,3 +459,12 @@ input.plab-w { width: 90px; text-align: right; }
 .pt-foot .read { flex: 1; }
 .pt-ticket input { background: var(--panel-2); border: 1px solid var(--line); color: var(--text); padding: 8px 10px; border-radius: 6px; font: inherit; font-size: 13px; }
 .pt-ticket input:disabled { opacity: .45; }
+
+/* Overview: start here */
+.jobs .faint { font-family: 'JetBrains Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); margin-bottom: 8px; }
+.jobs-g { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.job { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); text-decoration: none; transition: border-color .15s; }
+.job:hover { border-color: var(--accent); }
+.job b { font-size: 13.5px; }
+.job span { font-size: 12px; color: var(--muted); line-height: 1.45; }
+@media (max-width: 860px) { .jobs-g { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
