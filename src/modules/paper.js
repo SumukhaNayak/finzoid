@@ -1,6 +1,6 @@
 // Paper Trading: practise trading Indian and US stocks with virtual money, real end-of-day prices and real charges.
 // Orders fill only at a closing price that appears AFTER the order is placed, so nobody can trade on a known price.
-import { h, panel, kpis, table, button, read, chartBox, seg } from '../lib/ui.js';
+import { h, panel, kpis, table, button, read, chartBox, seg, downloadCSV } from '../lib/ui.js';
 import { draw, colors, line } from '../lib/chart.js';
 import { load } from '../lib/data.js';
 import { pct, spct, fmt } from '../lib/format.js';
@@ -229,7 +229,7 @@ async function history(root, m, P, D, c) {
     { l: 'Charges paid', v: money(m, fees, 0), d: `${A.fills.length} fills` },
   ]);
   const p1 = panel({ title: 'Account value vs the market', sub: `${MK[m].benchName} scaled to the same start`, span: 12 }), c1 = chartBox('tall'); p1.body.append(c1);
-  const p2 = panel({ title: 'Every fill', span: 12, flush: true });
+  const p2 = panel({ title: 'Every fill', span: 12, flush: true, actions: A.fills.length ? [button('Download (CSV)', () => downloadCSV(`finzoid-paper-${m}-fills.csv`, A.fills.map((f) => ({ date: f.d, symbol: f.t, side: f.side, qty: f.q, price: f.px, charges: +(+f.fee).toFixed(2), realised_pnl: f.pnl == null ? '' : +(+f.pnl).toFixed(2), fill: f.instant ? 'practice' : 'realistic' }))), 'sm')] : [] });
   p2.body.append(A.fills.length ? table({ columns: [{ key: 'd', label: 'Filled at close of' }, { key: 't', label: 'Symbol' }, { key: 'side', label: 'Side' }, { key: 'q', label: 'Qty', num: true }, { key: 'px', label: 'Price', num: true, fmt: (v) => fmt(v, 2) },
     { key: 'fee', label: 'Charges', num: true, fmt: (v) => money(m, v, 2) }, { key: 'pnl', label: 'Realised P&L', num: true, fmt: (v) => (v == null ? '–' : money(m, v)), cls: (v) => (v > 0 ? 'pos' : v < 0 ? 'neg' : '') }, { key: 'instant', label: 'Fill', fmt: (v) => (v ? 'practice' : 'realistic') }],
     rows: A.fills.slice().reverse(), maxHeight: 480 }) : read('No fills yet.'));
@@ -261,7 +261,7 @@ function taxPanel(A) {
     const ltTax = Math.max(0, lt - 125000);
     return { k, st: v.st, lt: v.lt, tax: (0.2 * Math.max(st, 0) + 0.125 * ltTax) * 1.04 };
   });
-  const p = panel({ title: 'Capital gains tax if these were real trades', sub: 'Indian resident, listed shares, estimate', span: 12, flush: true });
+  const p = panel({ title: 'Capital gains tax if these were real trades', sub: 'Indian resident, listed shares, estimate', span: 12, flush: true, actions: rows.length ? [button('Download (CSV)', () => downloadCSV('finzoid-paper-tax-estimate.csv', rows.map((r) => ({ financial_year: r.k, short_term_gain: Math.round(r.st), long_term_gain: Math.round(r.lt), tax_estimate: Math.round(r.tax) }))), 'sm')] : [] });
   p.body.append(rows.length ? table({ columns: [{ key: 'k', label: 'Financial year' }, { key: 'st', label: 'Short-term gain', num: true, fmt: (v) => money('in', v), cls: (v) => (v >= 0 ? 'pos' : 'neg') }, { key: 'lt', label: 'Long-term gain', num: true, fmt: (v) => money('in', v), cls: (v) => (v >= 0 ? 'pos' : 'neg') }, { key: 'tax', label: 'Tax with 4% cess', num: true, fmt: (v) => money('in', v) }], rows, maxHeight: 0 }) : read('No sells yet, so no capital gains.'),
     read('Shares held up to 12 months: short-term, taxed at 20%. Longer: long-term, taxed at 12.5% on gains above Rs 1.25 lakh in a financial year. A 4% cess is added. Short-term losses are set off first against long-term gains; STT is not deductible. The holding period counts from your first buy of the stock. This is an estimate for learning, not tax advice.'));
   return p.el;
