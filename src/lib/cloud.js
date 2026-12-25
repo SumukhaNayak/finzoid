@@ -33,7 +33,7 @@ export async function signOut() {
   await sb.auth.signOut();
 }
 
-const pick = (m) => ({ name: m.name, watch: m.watch, port: m.port, lab: m.lab, paper: m.paper });
+const pick = (m) => ({ name: m.name, watch: m.watch, port: m.port, lab: m.lab, paper: m.paper, alerts: m.alerts });
 
 // Pull the saved copy (newer one wins) and then keep pushing local changes.
 export async function startSync() {

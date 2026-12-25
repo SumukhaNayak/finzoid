@@ -468,3 +468,7 @@ input.plab-w { width: 90px; text-align: right; }
 .job b { font-size: 13.5px; }
 .job span { font-size: 12px; color: var(--muted); line-height: 1.45; }
 @media (max-width: 860px) { .jobs-g { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+
+.alert-toast { display: flex; flex-direction: column; gap: 4px; max-width: 420px; text-align: left; bottom: 24px; }
+.alert-toast a { color: var(--accent); }
+.wl-bar select { background: var(--panel-2); border: 1px solid var(--line); color: var(--text); padding: 7px 8px; border-radius: 6px; font: inherit; font-size: 13px; }

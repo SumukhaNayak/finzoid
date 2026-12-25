@@ -213,6 +213,20 @@ async function extras() {
     document.head.append(sc);
   }
   if (cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY) import('./lib/cloud.js').then((m) => m.startSync()).catch(() => {});
+  // price alerts set on My FinZoid
+  try {
+    const { getMe } = await import('./lib/store.js');
+    if ((getMe().alerts || []).some((a) => !a.hit)) {
+      const { check, describe } = await import('./lib/alerts.js');
+      const fired = await check();
+      if (fired.length) {
+        const box = h('div', { class: 'toast alert-toast', role: 'status' }, h('b', {}, fired.length === 1 ? 'Price alert' : `${fired.length} price alerts`),
+          ...fired.map((a) => h('div', {}, `${describe(a)}: ${a.hit.px} on ${a.hit.d} (${a.hit.mv > 0 ? '+' : ''}${a.hit.mv}%)`)),
+          h('div', {}, h('a', { href: '#/me/alerts' }, 'Manage alerts'), ' · ', h('a', { href: '#', onclick: (e) => { e.preventDefault(); box.remove(); } }, 'Close')));
+        document.body.append(box);
+      }
+    }
+  } catch (e) { /* alerts are optional */ }
 }
 
 buildSidebar();

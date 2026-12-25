@@ -7,10 +7,10 @@ import { getMe, setMe, toggleWatch, resetMe } from '../lib/store.js';
 import { saveText } from '../lib/native.js';
 import { cloudOn, currentUser, signIn, signOut } from '../lib/cloud.js';
 
-export const meta = { title: 'My FinZoid', sub: 'Your watchlist and settings. Saved in this browser, no account needed.', tabs: [['watch', 'Watchlist'], ['port', 'My portfolio'], ['settings', 'Profile and settings']] };
+export const meta = { title: 'My FinZoid', sub: 'Your watchlist and settings. Saved in this browser, no account needed.', tabs: [['watch', 'Watchlist'], ['port', 'My portfolio'], ['alerts', 'Price alerts'], ['settings', 'Profile and settings']] };
 
 export async function render(root, tab) {
-  return tab === 'settings' ? settings(root) : tab === 'port' ? portfolio(root) : watch(root);
+  return tab === 'settings' ? settings(root) : tab === 'port' ? portfolio(root) : tab === 'alerts' ? alerts(root) : watch(root);
 }
 
 // Summary numbers for one series from its adjusted closes.
@@ -241,4 +241,42 @@ async function portfolio(root) {
       'These are study numbers on past data, not advice. Dividends received are not counted in profit or loss.'));
   }
   paint();
+}
+
+// ------------------------------------------------------------------ price alerts
+async function alerts(root) {
+  const AL = await import('../lib/alerts.js');
+  const [uni, us] = await Promise.all([load('portal/universe'), load('us/index').catch(() => ({ rows: [] }))]);
+  const syms = [...uni.series.filter((u) => u.t !== 'USDINR').map((u) => ({ t: u.t, n: u.n, m: 'in' })), ...us.rows.map((r) => ({ t: r.t, n: r.n, m: 'us' }))];
+  const dl = h('datalist', { id: 'fz-al' }, ...syms.map((s) => h('option', { value: s.t }, `${s.n} · ${s.m === 'us' ? 'US' : 'India'}`)));
+  const iT = h('input', { type: 'search', list: 'fz-al', placeholder: 'Symbol, e.g. INFY or AAPL', 'aria-label': 'Symbol' });
+  const iK = h('select', { 'aria-label': 'Condition' }, h('option', { value: 'below' }, 'closes at or below'), h('option', { value: 'above' }, 'closes at or above'), h('option', { value: 'move' }, 'moves at least (% in a day)'));
+  const iV = h('input', { type: 'number', min: 0, step: 'any', placeholder: 'Price or %', 'aria-label': 'Value' });
+  const msg = h('span', { class: 'sub' });
+  const add = async () => {
+    const t = iT.value.trim().toUpperCase(); const s = syms.find((x) => x.t === t); const v = +iV.value;
+    if (!s) { msg.textContent = 'Pick a symbol from the list.'; return; }
+    if (!(v > 0)) { msg.textContent = 'Enter a price or a percentage above zero.'; return; }
+    const created = await AL.latestDate(s.m);
+    const list = (getMe().alerts || []).concat([{ id: Date.now().toString(36), t, m: s.m, kind: iK.value, v, created, hit: null }]);
+    setMe({ alerts: list.slice(-100) }); window.dispatchEvent(new CustomEvent('finzoid-rerender'));
+  };
+  const watchAll = button('Alert me on 3% moves in my watchlist', async () => {
+    const created = await AL.latestDate('in');
+    const have = new Set((getMe().alerts || []).filter((a) => a.kind === 'move' && !a.hit).map((a) => a.t));
+    const add2 = getMe().watch.filter((t) => !have.has(t)).map((t) => ({ id: Date.now().toString(36) + t, t, m: 'in', kind: 'move', v: 3, created, hit: null }));
+    setMe({ alerts: (getMe().alerts || []).concat(add2).slice(-100) }); window.dispatchEvent(new CustomEvent('finzoid-rerender'));
+  }, 'sm');
+  const pA = panel({ title: 'New alert', sub: 'Checked against each new daily close', span: 12 });
+  pA.body.append(h('div', { class: 'wl-bar' }, iT, dl, iK, iV, button('Add alert', add, 'primary sm'), watchAll, msg),
+    read('Alerts are checked when you open FinZoid and each new close has been published (Indian closes in the evening, US closes overnight). Each alert fires once; re-arm it to use it again. Alerts live in this browser, and sync across devices if you sign in.'));
+  const fired = await AL.check();
+  const list = getMe().alerts || [];
+  const pL = panel({ title: `Your alerts · ${list.filter((a) => !a.hit).length} waiting, ${list.filter((a) => a.hit).length} fired`, span: 12, flush: true });
+  pL.body.append(list.length ? table({ columns: [{ key: 'd', label: 'Alert', fmt: (v, r) => AL.describe(r) }, { key: 'm', label: 'Market', fmt: (v) => (v === 'us' ? 'US' : 'India') }, { key: 'created', label: 'Set after close of' },
+    { key: 'hit', label: 'Status', fmt: (v) => (v ? `fired ${v.d} at ${v.px} (${v.mv > 0 ? '+' : ''}${v.mv}%)` : 'waiting'), cls: (v) => (v ? 'pos' : '') },
+    { key: 'x', label: '', nosort: true, fmt: (v, r) => h('span', {}, r.hit ? h('button', { type: 'button', class: 'btn sm', onclick: async () => { const created = await AL.latestDate(r.m); setMe({ alerts: getMe().alerts.map((a) => (a.id === r.id ? { ...a, hit: null, created } : a)) }); window.dispatchEvent(new CustomEvent('finzoid-rerender')); } }, 'Re-arm') : null,
+      h('button', { type: 'button', class: 'btn sm ghost', onclick: () => { setMe({ alerts: getMe().alerts.filter((a) => a.id !== r.id) }); window.dispatchEvent(new CustomEvent('finzoid-rerender')); } }, 'Delete')) }],
+    rows: list.slice().reverse().map((a) => ({ ...a, d: '', x: '' })), maxHeight: 0 }) : read('No alerts yet.'));
+  root.append(h('div', { class: 'grid' }, pA.el, pL.el, fired.length ? h('div', { class: 's12' }, read(`${fired.length} alert${fired.length > 1 ? 's' : ''} fired just now.`)) : null));
 }
