@@ -81,3 +81,19 @@ Simulated trading with virtual Rs 10 lakh, no real money (education, SEBI-safe; 
    Plan "AFTER Portfolio Lab: Paper Trading" above, extended with: per-market currency (Rs / $, FX from USDINR),
    market hours and holidays per exchange, US costs (SEC/FINRA fees, zero commission), leaderboards per market,
    the ML trader from step 2 appearing as a "house bot" competitor on the leaderboard.
+
+## Status 25 Dec 2026, 12:35 - the three queued items are LIVE
+Portfolio Lab, Algo Trader and Paper Trading (India + US) are built, tested in headless Chrome and published.
+Next ideas:
+- Paper-trading leaderboard (opt-in nickname). Needs Sumukha to run this in Supabase SQL Editor:
+  create table public.pt_board (user_id uuid primary key references auth.users on delete cascade,
+    nick text not null check (char_length(nick) between 2 and 24), market text not null, ret real, sharpe real,
+    mdd real, trades int, updated_at timestamptz default now());
+  alter table public.pt_board enable row level security;
+  create policy "read all" on public.pt_board for select using (true);
+  create policy "own row" on public.pt_board for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  grant select on public.pt_board to anon, authenticated; grant insert, update, delete on public.pt_board to authenticated;
+  Results are computed in the browser, so label them "self-reported".
+- US stocks in Portfolio Lab (needs FX conversion with USDINR).
+- Algo Trader for the US list; options paper trading using the F&O bhavcopy.
+- Point-in-time NIFTY 100 membership to remove survivorship bias from the backtest.

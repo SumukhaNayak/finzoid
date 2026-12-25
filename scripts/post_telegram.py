@@ -26,6 +26,14 @@ lines = [
     "",
     f'<a href="{site}#/today/brief">Full report</a> · For study only, not investment advice.',
 ]
+# live record of the Algo Trader paper books (no stock names: positions are only shown on the site after a delay)
+try:
+    L = json.loads((Path(__file__).resolve().parent.parent / "public" / "data" / "insights" / "algo" / "live.json").read_text(encoding="utf-8"))
+    bk = L["books"]; c0 = L["cash0"]
+    w, n = bk["with_news"]["eq"][-1][1] / c0 - 1, bk["no_news"]["eq"][-1][1] / c0 - 1
+    lines[-1:-1] = [f"Algo Trader paper books since {L['start']}: with news filter {w * 100:+.2f}%, without {n * 100:+.2f}% (<a href=\"{site}#/algo/live\">live record</a>)", ""]
+except Exception as e:
+    print("no algo summary:", e)
 r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage",
                   json={"chat_id": chat, "text": "\n".join(lines), "parse_mode": "HTML", "disable_web_page_preview": True}, timeout=30)
 print("Telegram:", r.status_code, r.json().get("ok"))
