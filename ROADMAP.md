@@ -111,3 +111,6 @@ Next, in order: paper-trading leaderboard (needs Sumukha to run the `pt_board` S
 - Fixed: NIFTY Midcap 100, Smallcap 100, Media stopped in May 2026; `refresh_market.py` now fills them from NSE `ind_close_all` files.
 - Also live by 14:30: Stock Desk Compare (up to 4 stocks), technical alerts (RSI level, close across an N-day average) in My FinZoid, APK 1.8 (code 9).
 - Ideas not done yet: index P/E history from the NSE `ind_close_all` files (they carry P/E, P/B, dividend yield), calendar spreads in the options builder, a Portfolio Lab link from the quote page, a paper-trading leaderboard (needs the Supabase table in this file).
+
+### Status 25 Dec 16:40
+- The 10-minute delayed price job is ON (`.github/workflows/live.yml`). First run passed: 108 India and 46 US prices on the `live` branch. The site reads it through `LIVE_BRANCH_URL`.

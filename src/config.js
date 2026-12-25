@@ -15,4 +15,4 @@ export const SUPABASE_ANON_KEY = 'sb_publishable_6gKXcQdQ7RQ_1W7bCr4L2A_AcSWbpT3
 
 // Delayed intraday prices saved every 10 minutes to the repository's "live" branch by .github/workflows/live.yml.
 // Leave empty until that workflow runs; the site's own copy (refreshed every 3 hours) is used meanwhile.
-export const LIVE_BRANCH_URL = '';
+export const LIVE_BRANCH_URL = 'https://raw.githubusercontent.com/SumukhaNayak/finzoid/live/quotes.json';
