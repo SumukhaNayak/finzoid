@@ -10,6 +10,13 @@ const K = rgb(0, 0, 0);
 const COL = { blue: rgb(0.08, 0.24, 0.55), red: rgb(0.70, 0.12, 0.12), gray: rgb(0.45, 0.45, 0.45), green: rgb(0.10, 0.45, 0.22), orange: rgb(0.80, 0.42, 0.05) };
 const FONTS = { reg: 'lmroman10-regular', bold: 'lmroman10-bold', it: 'lmroman10-italic', title: 'lmroman17-regular', head: 'lmroman12-bold', r12: 'lmroman12-regular' };
 
+async function assetBytes(rel) {
+  const base = (import.meta.env && import.meta.env.BASE_URL) || './';
+  if (typeof window === 'undefined') { const fs = await import('node:fs'); return fs.readFileSync(new URL(`../../public/${rel}`, import.meta.url)); }
+  const r = await fetch(`${base}${rel}`);
+  if (!r.ok) throw new Error(rel + ' not found');
+  return new Uint8Array(await r.arrayBuffer());
+}
 async function fontBytes(name) {
   const base = (import.meta.env && import.meta.env.BASE_URL) || './';
   if (typeof window === 'undefined') { const fs = await import('node:fs'); return fs.readFileSync(new URL(`../../public/fonts/lm/${name}.otf`, import.meta.url)); }
@@ -28,6 +35,8 @@ export async function renderPDF(doc) {
   const LIG = fk.hasGlyphForCodePoint(0xFB01) && fk.hasGlyphForCodePoint(0xFB00);
   const lig = (s) => (LIG ? s.replace(/ffi/g, '\uFB03').replace(/ffl/g, '\uFB04').replace(/ff/g, '\uFB00').replace(/fi/g, '\uFB01').replace(/fl/g, '\uFB02') : s);
   const W = (t, f, sz) => f.widthOfTextAtSize(t, sz);
+  let MK = null;   // the FinZoid mark, on the title page and in each page header
+  try { MK = await pdf.embedPng(await assetBytes('brand/mark-light-600.png')); } catch (e) { MK = null; }
 
   pdf.setTitle(`FinZoid by Sumukha · ${doc.meta.title} · ${doc.meta.date}`);
   pdf.setAuthor('Sumukha K Nayak');
@@ -47,7 +56,9 @@ export async function renderPDF(doc) {
     page.drawText(fr, { x: PW - MR - W(fr, F.it, 8), y: MB - 34, size: 8, font: F.it, color: rgb(0.35, 0.35, 0.35) });
     if (pno > 1) {
       const lt = 'FinZoid by Sumukha  ·  Portfolio Report', rt = doc.meta.date;
-      page.drawText(lt, { x: ML, y: PH - 48, size: 9, font: F.it, color: K });
+      let lx = ML;
+      if (MK) { const mh = 11, mw = mh * MK.width / MK.height; page.drawImage(MK, { x: ML, y: PH - 49, width: mw, height: mh }); lx += mw + 5; }
+      page.drawText(lt, { x: lx, y: PH - 48, size: 9, font: F.it, color: K });
       page.drawText(rt, { x: PW - MR - W(rt, F.it, 9), y: PH - 48, size: 9, font: F.it, color: K });
       page.drawLine({ start: { x: ML, y: PH - 52 }, end: { x: PW - MR, y: PH - 52 }, thickness: 0.4, color: K });
     }
@@ -112,6 +123,7 @@ export async function renderPDF(doc) {
   newPage();
   for (const b of doc.blocks) {
     if (b.t === 'title') {
+      if (MK) { const mh = 74, mw = mh * MK.width / MK.height; page.drawImage(MK, { x: PW / 2 - mw / 2, y: y - mh, width: mw, height: mh }); y -= mh + 8; }
       y -= 30;
       const bs = 28, bw = W(b.brand, F.head, bs); page.drawText(b.brand, { x: PW / 2 - bw / 2, y, size: bs, font: F.head });
       y -= 30;

@@ -15,3 +15,6 @@ __pycache__/
 
 # private test data (a real person's holdings): never upload
 test portfolio/
+
+# logo source picture kept only on this PC
+FINZOID LOGO.png

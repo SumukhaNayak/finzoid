@@ -1,5 +1,5 @@
 // FinZoid offline support: pages and data are saved on first visit so the app opens without internet.
-const CACHE = 'finzoid-v2';
+const CACHE = 'finzoid-v3';
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest']))); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));

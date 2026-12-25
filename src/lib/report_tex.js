@@ -10,6 +10,7 @@ function esc(s) {
 // **bold** markup to \textbf
 const tx = (s) => String(s ?? '').split(/\*\*(.+?)\*\*/g).map((p, i) => (i % 2 ? `\\textbf{${esc(p)}}` : esc(p))).join('');
 const num = (v) => (Number.isFinite(v) ? (Math.abs(v) < 1e-4 ? '0' : v.toFixed(Math.abs(v) >= 100 ? 1 : 3)) : 'nan');
+import { FZMARK_TEX } from './brand_tex.js';
 const COL = { blue: 'fzblue', red: 'fzred', gray: 'fzgray', green: 'fzgreen', orange: 'fzorange' };
 
 export function renderTeX(doc) {
@@ -33,10 +34,10 @@ export function renderTeX(doc) {
 \\usepackage[hidelinks,pdftitle={FinZoid by Sumukha: Portfolio Report, ${date}},pdfauthor={Sumukha K Nayak},pdfcreator={FinZoid by Sumukha}]{hyperref}
 \\definecolor{fzblue}{rgb}{0.08,0.24,0.55}\\definecolor{fzred}{rgb}{0.70,0.12,0.12}\\definecolor{fzgray}{rgb}{0.45,0.45,0.45}
 \\definecolor{fzgreen}{rgb}{0.10,0.45,0.22}\\definecolor{fzorange}{rgb}{0.80,0.42,0.05}
-\\pgfplotsset{every axis/.append style={font=\\footnotesize, tick align=inside, legend style={font=\\footnotesize, draw=black, line width=0.3pt, legend cell align=left}, legend pos=north west,
+${FZMARK_TEX}\\pgfplotsset{every axis/.append style={font=\\footnotesize, tick align=inside, legend style={font=\\footnotesize, draw=black, line width=0.3pt, legend cell align=left}, legend pos=north west,
   scaled y ticks=false, yticklabel style={/pgf/number format/fixed, /pgf/number format/1000 sep={,}}}}
 \\pagestyle{fancy}\\fancyhf{}
-\\fancyhead[L]{\\small\\itshape FinZoid by Sumukha \\textperiodcentered{} Portfolio Report}\\fancyhead[R]{\\small\\itshape ${date}}
+\\fancyhead[L]{\\raisebox{-0.2em}{\\fzmark{0.0155}}\\hspace{0.45em}\\small\\itshape FinZoid by Sumukha \\textperiodcentered{} Portfolio Report}\\fancyhead[R]{\\small\\itshape ${date}}
 \\fancyfoot[L]{\\footnotesize\\itshape\\color{darkgray}FinZoid by Sumukha}\\fancyfoot[C]{\\thepage}\\fancyfoot[R]{\\footnotesize\\itshape\\color{darkgray}Made by Sumukha K Nayak}
 \\renewcommand{\\headrulewidth}{0.4pt}
 \\fancypagestyle{plain}{\\fancyhf{}\\renewcommand{\\headrulewidth}{0pt}\\fancyfoot[L]{\\footnotesize\\itshape\\color{darkgray}FinZoid by Sumukha}\\fancyfoot[C]{\\thepage}\\fancyfoot[R]{\\footnotesize\\itshape\\color{darkgray}Made by Sumukha K Nayak}}
@@ -45,7 +46,7 @@ export function renderTeX(doc) {
   let app = false;
   for (const b of doc.blocks) {
     if (b.t === 'title') {
-      o.push(`\\title{{\\fontsize{28}{34}\\selectfont\\bfseries ${esc(b.brand)}}\\\\[12pt]{\\LARGE ${esc(b.title)}}\\\\[2pt]\\rule{6.3cm}{0.5pt}}\n\\author{${esc(b.author)}}\n\\date{${esc(b.date)}}\n\\begin{document}\n\\maketitle\\thispagestyle{plain}\n`);
+      o.push(`\\title{\\fzmark{0.105}\\\\[10pt]{\\fontsize{28}{34}\\selectfont\\bfseries ${esc(b.brand)}}\\\\[12pt]{\\LARGE ${esc(b.title)}}\\\\[2pt]\\rule{6.3cm}{0.5pt}}\n\\author{${esc(b.author)}}\n\\date{${esc(b.date)}}\n\\begin{document}\n\\maketitle\\thispagestyle{plain}\n`);
     } else if (b.t === 'abstract') o.push(`\\begin{abstract}\n${tx(b.text)}\n\\end{abstract}\n`);
     else if (b.t === 'appendix') { app = true; o.push('\\appendix\n'); }
     else if (b.t === 'sec') o.push(`\n\\section{${tx(b.title)}}\n`);

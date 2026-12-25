@@ -41,10 +41,14 @@ export async function render(root, tab, params = {}) {
   tech.body.append(read(
     'FinZoid is a static site: plain JavaScript with Plotly for charts, built with Vite. All calculations (variograms, fractional Brownian motion, Merton solver, Monte Carlo loss, VaR backtests, DCF, reverse DCF and simulations) run in the browser. The project outputs are stored as compact JSON files, so the site needs no server and can be hosted free.',
   ));
-  root.append(h('div', { class: 'grid' }, who.el, proj.el, data.el, lim.el, tech.el));
+  const logo = h('div', { class: 'about-logo' },
+    h('img', { class: 'brand-logo dark', src: './brand/logo-stacked-dark.svg', alt: 'FinZoid by Sumukha' }),
+    h('img', { class: 'brand-logo light', src: './brand/logo-stacked-light.svg', alt: 'FinZoid by Sumukha' }));
+  root.append(logo, h('div', { class: 'grid' }, who.el, proj.el, data.el, lim.el, tech.el));
 }
 
 const CHANGES = [
+  ['25 Dec 2026', 'New FinZoid logo: the F and Z with a rising arrow, now in the sidebar, the browser tab, the app icon and start screen (app 2.0), the share image and the title page and page headers of both portfolio reports.'],
   ['25 Dec 2026', 'FinZoid score: Portfolio Lab → Score rates a portfolio out of 10 for the long term (return against the NIFTY 50, Sharpe, Sortino, worst fall, downside beta, down capture, diversification, consistency, liquidity) and the short term (the stock-ranking model, sell signals, momentum, the one-year outlook, current volatility, the VaR backtest, news sentiment, market conditions, credit warnings), with every part and its scale shown. The score is also at the end of both reports.'],
   ['25 Dec 2026', 'Downside analysis: Portfolio Lab → Downside shows downside and upside beta, the semi-variance beta, downside correlation, daily capture, tail beta, tail dependence, semi-deviation, expected shortfall, worst stretches and time under water, for the portfolio and each holding, with a rolling downside beta chart. Added to both reports.'],
   ['25 Dec 2026', 'Signal backtest: Portfolio Lab → Signal backtest replays the last N trading days (you choose N) on your holdings under three plans: hold everything, the automated trading system (machine-learning rank, news sentiment, trend, volatility, market regime and a stop-loss) and technical rules. It shows net profit or loss after charges, by holding, with every trade.'],

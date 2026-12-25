@@ -78,8 +78,10 @@ function buildSidebar() {
     route(true);
   });
   sidebar.append(
-    h('a', { class: 'brand', href: '#/' }, h('div', { class: 'brand-mark' }, 'FZ'),
-      h('div', {}, h('div', { class: 'brand-name', html: 'Fin<em>Zoid</em>' }), h('div', { class: 'brand-sub' }, 'by Sumukha'))),
+    h('a', { class: 'brand', href: '#/', title: 'FinZoid by Sumukha', 'aria-label': 'FinZoid by Sumukha, home' },
+      h('img', { class: 'brand-logo dark', src: './brand/logo-horizontal-dark.svg', alt: 'FinZoid by Sumukha', width: 178, height: 46 }),
+      h('img', { class: 'brand-logo light', src: './brand/logo-horizontal-light.svg', alt: 'FinZoid by Sumukha', width: 178, height: 46 }),
+      h('img', { class: 'brand-icon', src: './brand/mark-dark.svg', alt: 'FinZoid', width: 34, height: 30 })),
     h('button', { type: 'button', class: 'search-btn', onclick: () => openSearch(MODULES), title: 'Search pages, stocks and headlines' }, icon('search'), h('span', {}, 'Search'), h('kbd', {}, 'Ctrl K')),
     h('div', { class: 'nav-label' }, 'Modules'),
     nav,
@@ -268,12 +270,12 @@ async function extras() {
   } catch (e) { /* alerts are optional */ }
   // one short note per release for people who used FinZoid before it
   try {
-    const REL = '2026-12-25e';
+    const REL = '2026-12-25f';
     const seen = localStorage.getItem('finzoid-release');
     localStorage.setItem('finzoid-release', REL);
     if (seen !== REL && WAS_HERE && !document.querySelector('.toast')) {
       const box = h('div', { class: 'toast alert-toast', role: 'status' }, h('b', {}, 'New on FinZoid'),
-        h('div', {}, 'Portfolio Lab now gives your portfolio a FinZoid score out of 10 (long term and short term), a Downside tab (downside beta, capture, tail risk) and a Signal backtest: what following the automated trading system or technical rules would have made over any number of past days. Reports come in a full version and a plain-language version. The options pages now show every Greek up to third order with new charts.'),
+        h('div', {}, 'FinZoid has its own logo, on the website, the app icon, the start screen and the portfolio reports.'),
         h('div', {}, h('a', { href: '#/about/new', onclick: () => box.remove() }, "See what's new"), ' · ', h('a', { href: '#', onclick: (e) => { e.preventDefault(); box.remove(); } }, 'Close')));
       document.body.append(box); setTimeout(() => box.remove(), 20000);
     }
