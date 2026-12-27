@@ -61,128 +61,176 @@ const DESC = {
 
 const INDICES = [['NIFTY50', 'NIFTY 50', 'NIFTY 50'], ['BANKNIFTY', 'Bank Nifty', 'NIFTY BANK'], ['NIFTYIT', 'Nifty IT', 'NIFTY IT'], ['INDIAVIX', 'India VIX', 'INDIA VIX'], ['GOLDBEES', 'Gold (GOLDBEES)', 'GOLD (GOLDBEES)'], ['USDINR', 'USD / INR', null]];
 
-// ------------------------------------------------------------------ home
+// ------------------------------------------------------------------ home (a front page)
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const longDay = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const NS = 'http://www.w3.org/2000/svg';
+const sv = (tag, at = {}) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); return e; };
+
+// The lead chart: six months of the NIFTY 50, with its high and low marked.
+function leadChart(D, C) {
+  const W = 640, H = 230, pt = 18, pb = 26, pr = 64;
+  const lo = Math.min(...C), hi = Math.max(...C), pad = (hi - lo) * 0.12 || 1;
+  const X = (i) => (i / (C.length - 1)) * (W - pr), Y = (v) => pt + (1 - (v - lo + pad) / (hi - lo + 2 * pad)) * (H - pt - pb);
+  const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, class: 'fp-chart', role: 'img', 'aria-label': `NIFTY 50 over six months, from ${inr(C[0], 0)} to ${inr(C[C.length - 1], 0)}` });
+  let last = '';
+  D.forEach((d, i) => { const m = d.slice(0, 7); if (m !== last) { last = m; if (i < 8 && i > 0) return; if (i > 3) { svg.append(sv('line', { x1: X(i), x2: X(i), y1: pt, y2: H - pb, class: 'g' })); } const t = sv('text', { x: X(i) + 4, y: H - 8, class: 'ax' }); t.textContent = MON[+d.slice(5, 7) - 1]; svg.append(t); } });
+  const path = C.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
+  svg.append(sv('path', { d: `${path}L${X(C.length - 1)} ${H - pb}L0 ${H - pb}Z`, class: 'ar' }), sv('path', { d: path, class: 'ln' }));
+  const mark = (i, label, below) => {
+    svg.append(sv('circle', { cx: X(i), cy: Y(C[i]), r: 3, class: 'mk' }));
+    const t = sv('text', { x: Math.min(X(i), W - pr - 60), y: Y(C[i]) + (below ? 16 : -9), class: 'an' }); t.textContent = `${label} ${inr(C[i], 0)}`; svg.append(t);
+  };
+  const iHi = C.indexOf(hi), iLo = C.indexOf(lo);
+  if (iHi < C.length - 8) mark(iHi, 'high', false);
+  if (iLo < C.length - 8) mark(iLo, 'low', true);
+  const n = C.length - 1;
+  svg.append(sv('circle', { cx: X(n), cy: Y(C[n]), r: 4.5, class: 'now' }));
+  const tl = sv('text', { x: X(n) + 8, y: Y(C[n]) + 4, class: 'nowt' }); tl.textContent = inr(C[n], 0); svg.append(tl);
+  return svg;
+}
+
 async function home(root) {
   const me = getMe();
-  const [L, mk, uni, news, brief] = await Promise.all([
+  const [L, mk, uni, news, brief, px, cal] = await Promise.all([
     import('../lib/live.js').then(async (L) => { await L.ready(); return L; }).catch(() => null),
-    load('market').catch(() => null), load('portal/universe').catch(() => null), load('news').catch(() => null), load('insights/brief').catch(() => null)]);
+    load('market').catch(() => null), load('portal/universe').catch(() => null), load('news').catch(() => null), load('insights/brief').catch(() => null),
+    load('portal/px/NIFTY50').catch(() => null), load('portal/cal').catch(() => null)]);
   const Q = (id) => (L ? L.quote(id) : null);
   const names = new Map((uni?.series || []).map((u) => [u.t, u]));
 
-  // status of the Indian market
+  // the day's numbers
   const qN = Q('NIFTY50');
   const open = !!(L && L.isOpen('in'));
   const lastDay = qN?.date || (mk ? mk.date[mk.date.length - 1] : null);
-  const status = h('div', { class: 'mstatus' + (open ? ' open' : '') }, h('span', { class: 'dot' }),
-    open ? `NSE open · prices delayed, ${L.timeLabel(qN.ts, 'in')}` : `NSE closed · last prices of ${short(lastDay)}`);
-
-  // hero with search and the four most common jobs
-  const JOBS = [['Check my portfolio', '#/plab/build'], ['Practise a trade', '#/paper/trade'], ['Look up a stock', '#/stock/quote'], ['Plan a SIP', '#/plab/sip']];
-  const hero = h('section', { class: 'hhero' },
-    h('div', { class: 'hhero-t' },
-      h('h1', {}, 'Follow the Indian market, check your portfolio, practise trading'),
-      h('p', {}, 'Free, with no sign-up. Prices from NSE are delayed by up to 15 minutes, daily data goes back to 2015, and the models show their past record.')),
-    h('div', { class: 'hhero-r' }, status,
-      h('button', { type: 'button', class: 'hsearch', onclick: () => openSearch() }, h('span', {}, 'Search a stock, fund, index or tool'), h('kbd', {}, '/')),
-      h('div', { class: 'hjobs' }, ...JOBS.map(([t, href]) => h('a', { class: 'btn', href }, t)))));
-
-  // index strip
-  const strip = h('div', { class: 'hidx' }, ...INDICES.map(([id, label, mkName]) => {
-    const q = Q(id);
-    let p = null, c = null, path = [];
-    if (q) { p = q.p; c = q.prev ? q.p / q.prev - 1 : null; path = q.c || []; }
-    else if (mk && mkName && mk.series[mkName]) { const s = mk.series[mkName]; p = s[s.length - 1]; c = p / s[s.length - 2] - 1; path = s.slice(-30); }
-    if (p == null) return null;
-    const href = id === 'USDINR' ? '#/data/builder?t=USDINR' : `#/stock/quote?s=${id}`;
-    return h('a', { class: 'hidx-c', href }, h('div', { class: 'n' }, label), h('div', { class: 'p num' }, inr(p, id === 'USDINR' || id === 'INDIAVIX' || id === 'GOLDBEES' ? 2 : 1)),
-      h('div', { class: 'c num ' + tone(c) }, chg(c)), spark(path, (c ?? 0) >= 0));
-  }).filter(Boolean));
-
-  // movers among NIFTY 100 stocks and breadth of the NIFTY 500
+  let nLvl = qN?.p, nChg = qN && qN.prev ? qN.p / qN.prev - 1 : null;
+  let D6 = [], C6 = [];
+  if (px && cal) {
+    const all = px.c.map((c, i) => [cal[px.s + i], c]);
+    if (qN && qN.date && qN.date > all[all.length - 1][0]) all.push([qN.date, qN.p]);
+    const six = all.slice(-126); D6 = six.map((x) => x[0]); C6 = six.map((x) => x[1]);
+    // once the official close of the day is in, it replaces the last delayed price
+    if (nLvl == null || (qN && qN.date === D6[D6.length - 1] && !open)) { nLvl = C6[C6.length - 1]; nChg = C6[C6.length - 1] / C6[C6.length - 2] - 1; }
+  }
   const stocks = (uni?.series || []).filter((u) => u.g === 'NIFTY 100' || u.g === 'NIFTY 500');
   const live = stocks.map((u) => { const q = Q(u.t); return q && q.prev ? { t: u.t, n: u.n, g: u.g, p: q.p, c: q.p / q.prev - 1, d: q.date } : null; }).filter(Boolean);
   let movers = null, moversDay = null, adv = null, dec = null;
   const big = live.filter((x) => x.g === 'NIFTY 100');
   if (big.length > 50) {
     const s = big.slice().sort((a, b) => b.c - a.c);
-    movers = { up: s.slice(0, 8), dn: s.slice(-8).reverse() }; moversDay = big[0].d;
+    movers = { up: s.slice(0, 6), dn: s.slice(-6).reverse() }; moversDay = big[0].d;
     adv = live.filter((x) => x.c > 0).length; dec = live.filter((x) => x.c < 0).length;
   } else if (brief) {
     const f = (r) => ({ t: r[0], n: r[1], p: null, c: r[2] / 100 });
-    movers = { up: brief.gainers.slice(0, 8).map(f), dn: brief.losers.slice(0, 8).map(f) }; moversDay = brief.date;
+    movers = { up: brief.gainers.slice(0, 6).map(f), dn: brief.losers.slice(0, 6).map(f) }; moversDay = brief.date;
     adv = brief.breadth?.adv; dec = brief.breadth?.dec;
   }
-  const mrow = (x) => h('a', { class: 'mrow', href: `#/stock/quote?s=${encodeURIComponent(x.t)}` },
-    h('span', { class: 't' }, x.t, h('small', {}, x.n || names.get(x.t)?.n || '')), h('span', { class: 'num' }, x.p != null ? inr(x.p) : ''), h('span', { class: 'num ' + tone(x.c) }, chg(x.c)));
-  const moversCard = movers ? card(`Top movers, NIFTY 100 · ${short(moversDay)}`, { cls: 's8', link: ['Market map', '#/stock/map'] },
-    h('div', { class: 'movers' },
-      h('div', {}, h('div', { class: 'mh pos' }, 'Gainers'), ...movers.up.map(mrow)),
-      h('div', {}, h('div', { class: 'mh neg' }, 'Losers'), ...movers.dn.map(mrow)))) : null;
+  const tot = (adv || 0) + (dec || 0);
+  const bq = Q('BANKNIFTY'), vq = Q('INDIAVIX');
+  const vix = vq?.p ?? brief?.vol?.vix;
 
-  // market mood: breadth, VIX, regime and the plain-words highlights of the evening summary
-  const vix = Q('INDIAVIX')?.p ?? brief?.vol?.vix;
+  // masthead
+  const today = new Date().toISOString().slice(0, 10);
+  const mast = h('header', { class: 'fp-mast' },
+    h('div', { class: 'fp-date' }, h('b', {}, longDay(today)), h('span', { class: 'mstatus' + (open ? ' open' : '') }, h('span', { class: 'dot' }),
+      open ? `NSE open · delayed, ${L.timeLabel(qN.ts, 'in')}` : `NSE closed · prices of the ${short(lastDay)} close`)),
+    h('button', { type: 'button', class: 'fp-search', onclick: () => openSearch() }, h('span', {}, 'Search a stock, fund, index or tool'), h('kbd', {}, '/')));
+
+  // the lead: a headline written from the day's numbers
+  const verb = nChg == null ? 'is at' : nChg > 0.0005 ? 'rose' : nChg < -0.0005 ? 'fell' : 'was flat at';
+  const headline = nLvl == null ? 'The Indian market, every trading day'
+    : verb === 'is at' || verb === 'was flat at' ? `NIFTY 50 ${verb} ${inr(nLvl, 0)}` : `NIFTY 50 ${verb} ${Math.abs(nChg * 100).toFixed(2)}% to ${inr(nLvl, 0)}`;
+  const deck = [
+    tot ? `${adv} of ${tot} NIFTY 500 stocks closed higher.` : '',
+    bq && bq.prev ? `Bank Nifty ${chg(bq.p / bq.prev - 1)}.` : '',
+    vix != null ? `India VIX at ${inr(vix)}.` : '',
+    brief?.regime ? `The risk model calls the market ${String(brief.regime).toLowerCase()}.` : '',
+  ].filter(Boolean).join(' ');
+  const JOBS = [['Check my portfolio', '#/plab/build'], ['Practise a trade', '#/paper/trade'], ['Plan a SIP', '#/plab/sip']];
+  const lead = h('section', { class: 'fp-lead corners' },
+    h('div', { class: 'fp-lead-t' },
+      h('div', { class: 'fp-kick' }, open ? 'The market, live' : `The market · ${short(lastDay)}`),
+      h('h1', {}, headline + '.'),
+      deck ? h('p', { class: 'fp-deck' }, deck) : null,
+      h('div', { class: 'fp-jobs' }, ...JOBS.map(([t, href], i) => h('a', { class: 'btn' + (i === 0 ? ' primary' : ''), href }, t)))),
+    C6.length > 20 ? h('figure', { class: 'fp-lead-c' }, leadChart(D6, C6), h('figcaption', {}, 'NIFTY 50, last six months, daily close')) : null);
+
+  // the board of indices
+  const board = h('div', { class: 'fp-board' }, ...INDICES.map(([id, label, mkName]) => {
+    const q = Q(id);
+    let p = null, c = null, path = [];
+    if (q) { p = q.p; c = q.prev ? q.p / q.prev - 1 : null; path = q.c || []; }
+    else if (mk && mkName && mk.series[mkName]) { const s = mk.series[mkName]; p = s[s.length - 1]; c = p / s[s.length - 2] - 1; path = s.slice(-30); }
+    if (id === 'NIFTY50' && nLvl != null) { p = nLvl; c = nChg; }
+    if (p == null) return null;
+    const href = id === 'USDINR' ? '#/data/builder?t=USDINR' : `#/stock/quote?s=${id}`;
+    return h('a', { class: 'fp-q', href }, h('span', { class: 'n' }, label), h('span', { class: 'p num' }, inr(p, id === 'USDINR' || id === 'INDIAVIX' || id === 'GOLDBEES' ? 2 : 1)),
+      h('span', { class: 'c num ' + tone(c) }, chg(c)), spark(path, (c ?? 0) >= 0));
+  }).filter(Boolean));
+
+  // column one: movers
+  const mrow = (x, k) => h('a', { class: 'fp-row', href: `#/stock/quote?s=${encodeURIComponent(x.t)}` },
+    h('span', { class: 'i num' }, String(k + 1)), h('span', { class: 't' }, x.t, h('small', {}, x.n || names.get(x.t)?.n || '')),
+    h('span', { class: 'num' }, x.p != null ? inr(x.p) : ''), h('span', { class: 'num ' + tone(x.c) }, chg(x.c)));
+  const colMovers = movers ? h('section', { class: 'fp-col' },
+    h('div', { class: 'fp-h' }, h('h2', {}, 'Movers'), h('span', {}, `NIFTY 100 · ${short(moversDay)}`), h('a', { href: '#/stock/map' }, 'Market map →')),
+    h('div', { class: 'fp-sub pos' }, 'Up most'), ...movers.up.map(mrow),
+    h('div', { class: 'fp-sub neg' }, 'Down most'), ...movers.dn.map(mrow),
+    tot ? h('div', { class: 'fp-breadth' },
+      h('div', { class: 'bar' }, h('i', { class: 'u', style: { width: `${(100 * adv) / tot}%` } }), h('i', { class: 'd', style: { width: `${(100 * dec) / tot}%` } })),
+      h('div', { class: 'bl' }, h('span', { class: 'pos' }, `${adv} up`), h('span', {}, 'NIFTY 500'), h('span', { class: 'neg' }, `${dec} down`))) : null) : null;
+
+  // column two: the wire
+  const items = (news?.items || []).slice().sort((a, b) => (b.time > a.time ? 1 : -1)).slice(0, 6);
   const nd = news?.daily?.length ? news.daily[news.daily.length - 1] : null;
   const toneWord = (x) => (x > 0.1 ? 'positive' : x < -0.1 ? 'negative' : 'mixed');
-  const tot = (adv || 0) + (dec || 0);
-  const mood = card('Market mood', { cls: 's4', link: ['Full summary', '#/today/brief'] },
-    tot ? h('div', { class: 'breadth' },
-      h('div', { class: 'bl' }, h('span', { class: 'pos' }, `${adv} up`), h('span', { class: 'faint' }, 'NIFTY 500 stocks'), h('span', { class: 'neg' }, `${dec} down`)),
-      h('div', { class: 'bar' }, h('i', { class: 'u', style: { width: `${(100 * adv) / tot}%` } }), h('i', { class: 'd', style: { width: `${(100 * dec) / tot}%` } }))) : null,
-    h('dl', { class: 'facts' },
-      vix != null ? [h('dt', {}, 'India VIX'), h('dd', { class: 'num' }, inr(vix))] : [],
-      brief?.regime ? [h('dt', {}, 'Market regime'), h('dd', {}, brief.regime)] : [],
-      nd ? [h('dt', {}, `News tone, ${short(nd[0])}`), h('dd', {}, `${toneWord(nd[1])} (${nd[1] > 0 ? '+' : ''}${nd[1].toFixed(2)})`)] : []),
-    brief?.highlights?.length ? h('ul', { class: 'hl' }, ...brief.highlights.slice(0, 3).map((x) => h('li', {}, x))) : null,
-    brief ? h('div', { class: 'faint small' }, `Evening summary of ${short(brief.date)}`) : null);
+  const colWire = h('section', { class: 'fp-col' },
+    h('div', { class: 'fp-h' }, h('h2', {}, 'The wire'), h('span', {}, nd ? `tone of ${short(nd[0])}: ${toneWord(nd[1])}` : 'latest headlines'), h('a', { href: '#/news/feed' }, 'All news →')),
+    ...items.map((it, k) => h('a', { class: 'fp-story' + (k === 0 ? ' top' : ''), href: it.link, target: '_blank', rel: 'noopener' },
+      h('span', { class: 'src' }, h('i', { class: 'td ' + (it.s > 0.2 ? 'pos' : it.s < -0.2 ? 'neg' : 'mid'), title: `Tone ${it.s > 0 ? '+' : ''}${(+it.s).toFixed(2)}` }), `${it.source} · ${String(it.time).slice(11, 16)}`),
+      h('span', { class: 'tt' }, it.title))),
+    brief?.highlights?.length ? h('div', { class: 'fp-note' }, h('b', {}, 'From the evening summary'), h('p', {}, brief.highlights[0])) : null);
 
-  // latest headlines
-  const items = (news?.items || []).slice().sort((a, b) => (b.time > a.time ? 1 : -1)).slice(0, 7);
-  const newsCard = card('Latest news', { cls: 's7', link: ['All news', '#/news/feed'] },
-    h('div', { class: 'hnews' }, ...items.map((it) => h('a', { class: 'hn', href: it.link, target: '_blank', rel: 'noopener' },
-      h('span', { class: 'td ' + (it.s > 0.2 ? 'pos' : it.s < -0.2 ? 'neg' : 'mid'), title: `Tone ${it.s > 0 ? '+' : ''}${(+it.s).toFixed(2)} (finance language model, −1 to +1)` }),
-      h('span', { class: 'tt' }, it.title), h('span', { class: 'src' }, `${it.source} · ${String(it.time).slice(11, 16)} ${short(String(it.time).slice(0, 10))}`)))),
-    h('div', { class: 'faint small' }, 'Dot colour is the tone of the headline: green positive, red negative, grey mixed.'));
-
-  // the visitor's own things
+  // column three: the visitor's desk
   const wl = (me.watch || []).slice(0, 6);
-  const wlRows = wl.map((t) => { const q = Q(t); return h('a', { class: 'mrow', href: `#/stock/quote?s=${encodeURIComponent(t)}` },
-    h('span', { class: 't' }, t, h('small', {}, names.get(t)?.n || '')), h('span', { class: 'num' }, q ? inr(q.p) : '–'), h('span', { class: 'num ' + tone(q && q.prev ? q.p / q.prev - 1 : null) }, q && q.prev ? chg(q.p / q.prev - 1) : '')); });
+  const wlRows = wl.map((t) => { const q = Q(t); let p = q ? q.p : null, c = q && q.prev ? q.p / q.prev - 1 : null; if (t === 'NIFTY50' && nLvl != null) { p = nLvl; c = nChg; } return h('a', { class: 'fp-row w', href: `#/stock/quote?s=${encodeURIComponent(t)}` },
+    h('span', { class: 't' }, t), h('span', { class: 'num' }, p != null ? inr(p) : '–'), h('span', { class: 'num ' + tone(c) }, chg(c))); });
   const lab = me.lab && Array.isArray(me.lab.h) && me.lab.h.length ? me.lab : null;
-  let labLine;
+  let labBox;
   if (lab) {
     let day = 0, covered = 0;
     for (const x of lab.h) { const q = x.q > 0 ? Q(x.id) : null; if (q && q.prev && !x.id.startsWith('US:')) { day += x.q * (q.p - q.prev); covered++; } }
-    labLine = h('a', { class: 'mine', href: '#/plab/build' }, h('b', {}, 'Portfolio'),
-      h('span', {}, `${lab.h.length} holding${lab.h.length > 1 ? 's' : ''}${lab.value ? ' · Rs ' + Math.round(lab.value).toLocaleString('en-IN') : ''}`),
+    labBox = h('a', { class: 'fp-stat', href: '#/plab/track' }, h('span', { class: 'l' }, `Portfolio · ${lab.h.length} holding${lab.h.length > 1 ? 's' : ''}`),
+      h('b', { class: 'num' }, lab.value ? 'Rs ' + Math.round(lab.value).toLocaleString('en-IN') : 'Weights only'),
       covered && (lab.mode || 'q') === 'q' ? h('span', { class: 'num ' + tone(day) }, `${day >= 0 ? '+' : '−'}Rs ${Math.abs(Math.round(day)).toLocaleString('en-IN')} on the day`) : null);
-  } else labLine = h('a', { class: 'mine cta', href: '#/plab/build' }, h('b', {}, 'Portfolio'), h('span', {}, 'Add what you hold to see its return and risk →'));
+  } else labBox = h('a', { class: 'fp-stat cta', href: '#/plab/build' }, h('span', { class: 'l' }, 'Portfolio'), h('b', {}, 'Add what you own'), h('span', {}, 'See its return, risk and signals →'));
   const A = me.paper?.in;
-  let paperLine;
+  let paperBox;
   if (A) {
     let val = A.cash;
     for (const [t, p] of Object.entries(A.pos || {})) { const q = Q(t); val += p.q * (q ? q.p : p.avg); }
     const r = val / A.cash0 - 1;
-    paperLine = h('a', { class: 'mine', href: '#/paper/trade' }, h('b', {}, 'Paper account'), h('span', {}, `Rs ${Math.round(val).toLocaleString('en-IN')} · ${Object.keys(A.pos || {}).length} positions`), h('span', { class: 'num ' + tone(r) }, chg(r)));
-  } else paperLine = h('a', { class: 'mine cta', href: '#/paper/trade' }, h('b', {}, 'Paper trading'), h('span', {}, 'Practise with Rs 10 lakh of virtual money →'));
-  const mineCard = card('Your FinZoid', { cls: 's5', link: ['Edit watchlist', '#/me/watch'] },
-    h('div', { class: 'mh' }, 'Watchlist'), wlRows.length ? h('div', {}, ...wlRows) : h('p', { class: 'faint' }, 'Nothing on your watchlist yet.'),
-    h('div', { class: 'mines' }, labLine, paperLine),
-    h('div', { class: 'faint small' }, 'Saved only in this browser.'));
+    paperBox = h('a', { class: 'fp-stat', href: '#/paper/trade' }, h('span', { class: 'l' }, `Paper account · ${Object.keys(A.pos || {}).length} positions`),
+      h('b', { class: 'num' }, 'Rs ' + Math.round(val).toLocaleString('en-IN')), h('span', { class: 'num ' + tone(r) }, chg(r) + ' since you started'));
+  } else paperBox = h('a', { class: 'fp-stat cta', href: '#/paper/trade' }, h('span', { class: 'l' }, 'Paper trading'), h('b', {}, 'Rs 10,00,000'), h('span', {}, 'of practice money is waiting →'));
+  const colDesk = h('section', { class: 'fp-col desk' },
+    h('div', { class: 'fp-h' }, h('h2', {}, 'Your desk'), h('a', { href: '#/me/watch' }, 'Edit →')),
+    labBox, paperBox,
+    h('div', { class: 'fp-sub' }, 'Watchlist'),
+    wlRows.length ? h('div', {}, ...wlRows) : h('p', { class: 'faint' }, 'Nothing here yet. Use ☆ on any stock page.'));
 
-  // every tool, grouped as in the menu
-  const dir = h('section', { class: 'hdir' }, h('h2', {}, 'Everything in FinZoid'),
-    h('div', { class: 'hdir-g' }, ...SECTIONS.filter((s) => s.label).map((s) => h('div', { class: 'hdir-s' }, h('h4', {}, s.label),
-      ...s.items.map((it) => h('a', { href: `#/${it.id}` }, h('b', {}, it.label), h('span', {}, DESC[it.id] || '')))))));
+  // contents: every tool, grouped as in the menu
+  const toc = h('section', { class: 'fp-toc' }, h('div', { class: 'fp-h' }, h('h2', {}, 'Contents'), h('span', {}, 'everything in FinZoid')),
+    h('div', { class: 'fp-toc-g' }, ...SECTIONS.filter((s) => s.label).map((s, k) => h('div', { class: 'fp-toc-s' },
+      h('h4', {}, h('span', { class: 'num' }, String(k + 1).padStart(2, '0')), s.label),
+      ...s.items.map((it) => h('a', { href: `#/${it.id}` }, h('b', {}, it.label), h('i', {}), h('span', {}, DESC[it.id] || '')))))));
 
-  const about = h('section', { class: 'habout' + (installed() ? ' one' : '') },
-    h('div', {}, h('h3', {}, 'Made by Sumukha K Nayak'),
-      h('p', {}, 'FinZoid started from four research projects at BITS Pilani: rough volatility in Indian index options, a default model for Indian companies, and two corporate finance cases (Sun Pharma and Organon, Deepak Nitrite). Their results and methods are kept in full under Research.'),
-      h('div', { class: 'hjobs' }, h('a', { class: 'btn', href: '#/about/research' }, 'Research findings'), h('a', { class: 'btn', href: '#/about' }, 'About FinZoid'))),
-    installed() ? null : h('div', { class: 'hinstall' }, h('p', {}, 'Use FinZoid like an app on your phone or computer.'), installButton('btn primary', 'Install FinZoid')));
+  const colophon = h('section', { class: 'fp-colo' },
+    h('p', {}, h('b', {}, 'Made by Sumukha K Nayak.'), ' FinZoid grew out of four research projects at BITS Pilani: rough volatility in Indian index options, a default model for Indian companies, and two corporate finance cases. ',
+      h('a', { href: '#/about/research' }, 'Read the findings'), ' · ', h('a', { href: '#/about' }, 'About FinZoid')),
+    installed() ? null : installButton('btn', 'Install FinZoid'));
 
-  root.append(h('div', { class: 'hstack' }, hero, strip,
-    h('div', { class: 'hgrid' }, moversCard, mood, newsCard, mineCard), dir, about));
+  root.append(h('div', { class: 'fp' }, mast, lead, board, h('div', { class: 'fp-cols' }, colMovers, colWire, colDesk), toc, colophon));
 }
 
 // ------------------------------------------------------------------ research findings (under About)

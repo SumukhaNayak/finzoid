@@ -184,14 +184,18 @@ async function trade(root, m, P, D, c) {
   const iQ = h('input', { type: 'number', min: 1, step: 1, placeholder: 'Quantity', 'aria-label': 'Quantity' });
   const iL = h('input', { type: 'number', min: 0, step: 'any', placeholder: 'Price', 'aria-label': 'Limit or stop price', disabled: true });
   let side = 'buy', type = 'market';
-  const sSide = seg({ options: [['buy', 'Buy'], ['sell', 'Sell']], value: side, onChange: (v) => { side = v; preview(); } });
+  const sSide = seg({ options: [['buy', 'Buy'], ['sell', 'Sell']], value: side, onChange: (v) => { side = v; tk.dataset.side = v; preview(); } });
+  sSide.classList.add('pt-side');
   const sType = seg({ options: [['market', 'Market'], ['limit', 'Limit'], ['stop', 'Stop-loss']], value: type, onChange: (v) => { type = v; iL.disabled = v === 'market'; if (v === 'stop' && side !== 'sell') sSide.querySelectorAll('button')[1].click(); preview(); } });
   const info = h('div', { class: 'pt-info' });
   const msg = h('div', { class: 'pt-msg' });
   let curPx = null;
+  const tk = h('div', { class: 'pt-ticket', 'data-side': side });
+  const goBtn = button('Buy', () => place(), 'primary pt-go');
   const preview = async () => {
     const t = iS.value.trim().toUpperCase(); const q = Math.floor(+iQ.value || 0);
-    if (!D.list.some((s) => s.t === t)) { info.textContent = t ? 'Pick a symbol from the list.' : `${D.list.length} symbols available.`; curPx = null; return; }
+    goBtn.textContent = `${side === 'buy' ? 'Buy' : 'Sell'}${q ? ' ' + q : ''}${D.list.some((s) => s.t === t) ? ' ' + t : ''}${type === 'market' ? ' at market' : type === 'limit' ? ' with a limit' : ' on a stop'}`;
+    if (!D.list.some((s) => s.t === t)) { info.textContent = t ? 'Pick a symbol from the list.' : `${D.list.length} symbols available. Start typing a name or symbol.`; curPx = null; return; }
     const mp = await D.mapLive(t); const [px, prev] = lastOf(mp); curPx = px;
     const lq = D.quote(t), isLive = D.liveDate && lq && lq.date === D.liveDate;
     const ref = type === 'market' ? px : +iL.value || px; const val = ref * q, ch = q ? charges(m, side, val, q) : { total: 0 };
@@ -219,16 +223,32 @@ async function trade(root, m, P, D, c) {
     savePaper(p); rerender();
   };
   function sessionOn() { if (!D.liveDate) return false; const [a, b] = sessionHours(m, D.liveDate); const now = Date.now() / 1000; return now >= a && now <= b; }
-  const pT = panel({ title: 'Place an order', span: 5 });
-  pT.body.append(h('div', { class: 'pt-ticket' }, iS, dl, sSide, sType, h('div', { class: 'pt-row' }, iQ, iL), info, button(side === 'buy' ? 'Place order' : 'Place order', place, 'primary'), msg));
+  const pT = panel({ title: 'Order ticket', span: 5 });
+  pT.el.classList.add('pt-panel');
+  const fld = (label, el) => h('label', { class: 'pt-f' }, h('span', {}, label), el);
+  const no = String(A.fills.length + A.orders.length + 1).padStart(4, '0');
+  tk.append(h('div', { class: 'pt-tk-h' }, h('span', {}, `No. ${no}`), h('span', {}, `${MK[m].name} · ${money(m, A.cash)} cash`)),
+    sSide, fld('Symbol', iS), dl, fld('Order type', sType), h('div', { class: 'pt-row' }, fld('Quantity', iQ), fld('Limit or stop price', iL)),
+    h('div', { class: 'pt-tear' }), info, goBtn, msg);
+  pT.body.append(tk);
   preview();
 
+  // an empty account suggests a few well-known places to start; a click fills the ticket
+  function emptyBook() {
+    const picks = (m === 'us' ? [['SPY', 'the S&P 500 index fund'], ['AAPL', 'Apple'], ['MSFT', 'Microsoft'], ['NVDA', 'Nvidia']]
+      : [['NIFTYBEES', 'the NIFTY 50 in one ETF'], ['RELIANCE', 'Reliance Industries'], ['HDFCBANK', 'HDFC Bank'], ['TCS', 'Tata Consultancy Services']]).filter(([t]) => D.list.some((x) => x.t === t));
+    return h('div', { class: 'pt-empty' },
+      h('h4', {}, 'Your book is empty.'),
+      h('p', {}, `You have ${money(m, A.cash)} of practice money. Fill in the ticket, or start with one of these:`),
+      h('div', { class: 'pt-picks' }, ...picks.map(([t, n]) => h('button', { type: 'button', onclick: () => { iS.value = t; if (!iQ.value) iQ.value = 10; preview(); iQ.focus(); } }, h('b', {}, t), h('span', {}, n)))),
+      h('p', { class: 'faint' }, m === 'us' ? 'Orders fill at a real later price, with the SEC and FINRA fees a US sale pays (commission taken as zero). Nothing here is real money.' : 'Orders fill at a real later price, with the STT, stamp duty, exchange fees and GST a delivery trade in India pays (brokerage taken as zero). Nothing here is real money.'));
+  }
   const pP = panel({ title: 'Holdings', span: 7, flush: true, actions: rows.length ? [h('a', { class: 'btn sm', href: '#/plab/risk', onclick: () => { setMe({ lab: { ...(getMe().lab || {}), h: rows.map((r) => ({ id: (m === 'us' ? 'US:' : '') + r.t, w: +(r.w * 100).toFixed(1) })) } }); } }, 'Analyse in Portfolio')] : [] });
   pP.body.append(rows.length ? table({ columns: [{ key: 't', label: 'Symbol' }, { key: 'q', label: 'Qty', num: true }, { key: 'avg', label: 'Avg cost', num: true, fmt: (v) => fmt(v, 2) }, { key: 'px', label: 'Last', num: true, fmt: (v) => fmt(v, 2) },
     { key: 'val', label: 'Value', num: true, fmt: (v) => money(m, v) }, { key: 'pnl', label: 'P&L', num: true, fmt: (v) => money(m, v), cls: (v) => (v >= 0 ? 'pos' : 'neg') }, { key: 'ret', label: 'Return', num: true, fmt: (v) => spct(v), cls: (v) => (v >= 0 ? 'pos' : 'neg') },
     { key: 'd1', label: '1 day', num: true, fmt: (v) => spct(v, 2), cls: (v) => (v >= 0 ? 'pos' : 'neg') }, { key: 'w', label: 'Weight', num: true, fmt: (v) => pct(v, 0) },
     { key: 'x', label: '', nosort: true, fmt: (v, r) => h('button', { type: 'button', class: 'btn sm ghost', onclick: () => { iS.value = r.t; iQ.value = r.q; side = 'sell'; sSide.querySelectorAll('button')[1].click(); preview(); iS.scrollIntoView({ block: 'center' }); } }, 'Sell') }],
-    rows: rows.map((r) => ({ ...r, x: '' })), maxHeight: 0, initialSort: ['val', -1] }) : read('No holdings yet. Place your first order on the left.'));
+    rows: rows.map((r) => ({ ...r, x: '' })), maxHeight: 0, initialSort: ['val', -1] }) : emptyBook());
 
   const pO = panel({ title: 'Open orders', span: 12, flush: true });
   pO.body.append(A.orders.length ? table({ columns: [{ key: 'placed', label: 'Placed after close of' }, { key: 't', label: 'Symbol' }, { key: 'side', label: 'Side' }, { key: 'type', label: 'Type' }, { key: 'q', label: 'Qty', num: true }, { key: 'lim', label: 'Price', num: true, fmt: (v) => (v == null ? 'market' : fmt(v, 2)) },

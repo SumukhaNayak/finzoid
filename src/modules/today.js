@@ -65,7 +65,7 @@ async function brief(root) {
     h('div', { class: 's12' }, read(`Built ${B.built.replace('T', ' ')}. Sources: NSE bhavcopies and participant-wise open interest, Yahoo Finance prices, public news feeds. For study only, not investment advice.`))));
   const s = B.sectors.slice().reverse();
   draw(cS, [bars(s.map((x) => x[1]), s.map((x) => x[0]), 'Change', s.map((x) => (x[1] >= 0 ? c.pos : c.neg)), { orientation: 'h', text: s.map((x) => x[2] + (x[2] === 1 ? ' stock' : ' stocks')), textposition: 'outside', cliponaxis: false, textfont: { size: 10 }, hovertemplate: '%{y}: %{x:.2f}% (%{text})<extra></extra>' })],
-    { xaxis: { title: { text: 'Change today (%)' }, range: (() => { const m = Math.max(...s.map((x) => Math.abs(x[1])), 0.5) * 1.7; return [Math.min(0, ...s.map((x) => x[1])) < 0 ? -m : -0.1 * m, m]; })() }, margin: { l: 175 }, yaxis: { tickfont: { size: 10.5 } }, showlegend: false });
+    { xaxis: { title: { text: 'Change today (%)' }, range: (() => { const lo = Math.min(0, ...s.map((x) => x[1])), hi = Math.max(0, ...s.map((x) => x[1])), sp = Math.max(hi - lo, 0.5); return [lo - 0.35 * sp - (lo < 0 ? 0.25 : 0.05), hi + 0.35 * sp + 0.25]; })() }, margin: { l: 175 }, yaxis: { tickfont: { size: 10.5 } }, showlegend: false });
 }
 
 // ------------------------------------------------------------------ volatility forecasts
