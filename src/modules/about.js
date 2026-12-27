@@ -48,6 +48,8 @@ export async function render(root, tab, params = {}) {
 }
 
 const CHANGES = [
+  ['27 Dec 2026', 'Portfolio Lab takes quantities: type how many shares or fund units you own (as in your demat or fund statement) and FinZoid works out the weights and the real rupee value from the last prices. Weight entry is still there as the other option, and the Rebalance planner can start from these quantities.'],
+  ['27 Dec 2026', 'FinZoid for Python: one pip install gives the market data, Portfolio Lab numbers (CAGR, Sharpe, VaR and more for holdings given as quantities) and paper-trading accounts with the website\'s rules. Guide and examples on Data Portal → API.'],
   ['25 Dec 2026', 'Install FinZoid as an app: on Android, a bar offers Install and the sidebar has an Install app button. It adds FinZoid to the home screen with its icon, opens full screen and updates by itself, with no APK warnings. On other phones and computers the button shows the steps.'],
   ['25 Dec 2026', 'New FinZoid logo: the F and Z with a rising arrow, now in the sidebar, the browser tab, the app icon and start screen (app 2.0), the share image and the title page and page headers of both portfolio reports.'],
   ['25 Dec 2026', 'FinZoid score: Portfolio Lab → Score rates a portfolio out of 10 for the long term (return against the NIFTY 50, Sharpe, Sortino, worst fall, downside beta, down capture, diversification, consistency, liquidity) and the short term (the stock-ranking model, sell signals, momentum, the one-year outlook, current volatility, the VaR backtest, news sentiment, market conditions, credit warnings), with every part and its scale shown. The score is also at the end of both reports.'],

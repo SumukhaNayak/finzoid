@@ -18,3 +18,10 @@ test portfolio/
 
 # logo source picture kept only on this PC
 FINZOID LOGO.png
+
+# Python library build files
+python/build/
+python/dist/
+python/*.egg-info/
+finzoid_paper_*.json
+__pycache__/

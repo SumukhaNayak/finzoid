@@ -12,7 +12,7 @@ import { mf, capm, api } from './portal2.js';
 export const meta = {
   title: 'Data Portal',
   sub: 'Clean Indian market data in the shape you need: prices, returns, annualised statistics, modelled volatility, futures and option chains. Download as CSV or JSON.',
-  tabs: [['builder', 'Prices and returns'], ['stats', 'Summary statistics'], ['vol', 'Volatility models'], ['fo', 'Futures and options'], ['market', 'Full market today'], ['mf', 'Mutual funds'], ['capm', 'Beta and alpha'], ['api', 'API and code'], ['guide', 'Formulas and sources']],
+  tabs: [['builder', 'Prices and returns'], ['stats', 'Summary statistics'], ['vol', 'Volatility models'], ['fo', 'Futures and options'], ['market', 'Full market today'], ['mf', 'Mutual funds'], ['capm', 'Beta and alpha'], ['api', 'API and Python'], ['guide', 'Formulas and sources']],
 };
 
 export async function render(root, tab, params = {}) {

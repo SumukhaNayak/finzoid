@@ -85,48 +85,101 @@ const shortName = (P, id) => (id.startsWith('MF:') ? P.M.byId.get(id).name.split
 const rerender = () => window.dispatchEvent(new CustomEvent('finzoid-rerender'));
 
 // ------------------------------------------------------------------ Build
+// Holdings are entered as quantities (shares or fund units) by default: weights then come from quantity × last price,
+// and the portfolio value used in rupee figures is the real total. Weight entry is kept as the other mode.
+const isQty = (lab) => (lab.mode || 'q') === 'q';
+async function lastPrices(ids) {
+  return new Map(await Promise.all(ids.map(async (id) => { const m = await E.priceMap(id).catch(() => null); const v = m ? [...m.values()] : []; return [id, v.length ? v[v.length - 1] : null]; })));
+}
+const qStep = (id) => (id.startsWith('MF:') ? 1000 : id.startsWith('US:') ? 100 : 1); // fund units to 3 decimals, US shares to 2
+// Save holdings; in quantity mode recompute each weight (%) from quantity × price and the total value.
+async function saveHoldings(hs, extra = {}) {
+  const lab = { ...getLab(), ...extra };
+  if (!isQty(lab)) { setLab({ ...extra, h: hs }); rerender(); return; }
+  const px = await lastPrices(hs.map((x) => x.id));
+  const vals = hs.map((x) => (+x.q || 0) * (px.get(x.id) || 0)), tot = vals.reduce((a, v) => a + v, 0);
+  const out = hs.map((x, i) => ({ id: x.id, q: +x.q || 0, w: tot ? +(vals[i] / tot * 100).toFixed(4) : 0 }));
+  setLab({ ...extra, h: out, held: undefined, ...(tot > 0 ? { value: Math.round(tot) } : {}) }); rerender(); // typing quantities means these are your holdings again
+}
+// Weights to quantities at the last price for a given amount (used for presets and when switching mode).
+async function toQty(hs, value) {
+  const px = await lastPrices(hs.map((x) => x.id)), tot = hs.reduce((a, x) => a + (+x.w || 0), 0) || 1;
+  return hs.map((x) => { const p = px.get(x.id), st = qStep(x.id); const q = p ? Math.max(1 / st, Math.round(value * x.w / tot / p * st) / st) : 0; return { id: x.id, q }; });
+}
+
 async function build(root, P, c) {
-  const M = P.M, lab = getLab();
+  let lab = getLab();
+  const M = P.M, Q = isQty(lab);
+  // Holdings saved as weights (older versions, presets, share links): give each a quantity once, at the last price.
+  if (Q && lab.h.some((x) => !(x.q > 0))) {
+    const known = lab.h.filter((x) => M.byId.has(x.id));
+    const qs = new Map((await toQty(known, lab.value || 1000000)).map((x) => [x.id, x.q]));
+    setLab({ h: lab.h.map((x) => (x.q > 0 ? x : { ...x, q: qs.get(x.id) || 0 })) });
+    lab = getLab();
+  }
   const list = h('datalist', { id: 'plab-assets' },
     ...M.stocks.map((s) => h('option', { value: s.t }, `${s.n} (${s.g === 'NIFTY 100' || s.g === 'NIFTY 500' ? s.s : s.g})`)),
     ...M.funds.map((f) => h('option', { value: 'MF:' + f.code }, `${f.name.replace(/ - Direct Plan.*$/i, '')} (${f.cat} fund)`)),
     ...(M.us || []).map((r) => h('option', { value: 'US:' + r.t }, `${r.n} (US ${r.s}, priced in rupees)`)));
   const iA = h('input', { type: 'search', list: 'plab-assets', placeholder: 'Stock, fund or US stock, e.g. TCS, Parag, US:AAPL', 'aria-label': 'Asset' });
-  const iW = h('input', { type: 'number', min: 0, step: 'any', placeholder: 'Weight %', 'aria-label': 'Weight' });
+  const iW = h('input', { type: 'number', min: 0, step: 'any', placeholder: Q ? 'Quantity (shares or units)' : 'Weight %', 'aria-label': Q ? 'Quantity' : 'Weight' });
   const msg = h('span', { class: 'sub' });
   const add = () => {
     let id = iA.value.trim();
     if (!M.byId.has(id)) { const up = id.toUpperCase(); const hit = [...M.byId.values()].find((a) => a.id === up || a.name.toLowerCase().includes(id.toLowerCase())); id = hit ? hit.id : null; }
-    const w = +iW.value || 10;
     if (!id) { msg.textContent = 'Not found. Pick a name from the list (Indian stocks and indices, mutual funds, US stocks).'; return; }
-    const hs = getLab().h.filter((x) => x.id !== id); hs.push({ id, w });
-    setLab({ h: hs }); rerender();
+    const v = +iW.value;
+    if (Q && !(v > 0)) { msg.textContent = 'Enter how many shares or units you hold.'; return; }
+    const hs = getLab().h.filter((x) => x.id !== id); hs.push(Q ? { id, q: v } : { id, w: v || 10 });
+    saveHoldings(hs);
   };
   iA.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
-  const pAdd = panel({ title: 'Add a holding', sub: 'Weights are rescaled to 100%', span: 12 });
-  pAdd.body.append(h('div', { class: 'wl-bar' }, iA, list, iW, button('Add', add, 'primary sm'), msg),
+  iW.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
+  const modeSeg = seg({ label: 'Enter holdings as', options: [['q', 'Quantity (shares, units)'], ['w', 'Weight %']], value: Q ? 'q' : 'w', onChange: async (v) => {
+    const L = getLab();
+    if (v === 'q') { const hs = L.h.every((x) => x.q > 0) ? L.h : await toQty(L.h, L.value || 1000000); saveHoldings(hs, { mode: 'q' }); }
+    else { setLab({ mode: 'w', h: L.h.map((x) => ({ id: x.id, w: +(+x.w || 0).toFixed(2), ...(x.q ? { q: x.q } : {}) })) }); rerender(); }
+  } });
+  const usePreset = async (hs) => { if (Q) saveHoldings(await toQty(hs, getLab().value || 1000000)); else { setLab({ h: hs.map((x) => ({ ...x })) }); rerender(); } };
+  const pAdd = panel({ title: 'Add a holding', sub: Q ? 'Weights come from quantity × last price' : 'Weights are rescaled to 100%', span: 12 });
+  pAdd.body.append(h('div', { class: 'wl-bar' }, modeSeg), h('div', { class: 'wl-bar' }, iA, list, iW, button('Add', add, 'primary sm'), msg),
     h('div', { class: 'plab-presets' }, h('span', { class: 'faint' }, 'Start from:'),
-      ...PRESETS.map(([n, hs]) => button(n, () => { setLab({ h: hs.map((x) => ({ ...x })) }); rerender(); }, 'sm')),
+      ...PRESETS.map(([n, hs]) => button(n, () => usePreset(hs), 'sm')),
       button('My portfolio (My FinZoid)', async () => {
         const port = getMe().port || [];
         if (!port.length) { msg.textContent = 'My FinZoid → My portfolio is empty.'; return; }
-        const vals = await Promise.all(port.map(async (x) => { const m = await E.priceMap(x.t).catch(() => null); const last = m ? [...m.values()].pop() : x.p; return { id: x.t, w: x.q * last }; }));
-        const tot = vals.reduce((a, v) => a + v.w, 0);
-        setLab({ h: vals.map((v) => ({ id: v.id, w: +(v.w / tot * 100).toFixed(1) })) }); rerender();
+        const q = new Map(); port.forEach((x) => q.set(x.t, (q.get(x.t) || 0) + x.q));
+        const hs = [...q].map(([id, n]) => ({ id, q: n }));
+        if (Q) saveHoldings(hs);
+        else { const px = await lastPrices(hs.map((x) => x.id)); const v = hs.map((x) => x.q * (px.get(x.id) || 0)), t = v.reduce((a, b) => a + b, 0) || 1; setLab({ h: hs.map((x, i) => ({ id: x.id, w: +(v[i] / t * 100).toFixed(1) })) }); rerender(); }
       }, 'sm'),
-      button('Clear', () => { setLab({ h: [] }); rerender(); }, 'sm ghost')));
+      button('Clear', () => { setLab({ h: [] }); rerender(); }, 'sm ghost')),
+    Q ? h('p', { class: 'sub', style: 'padding:0 14px 12px' }, 'Type the number of shares (or mutual fund units) you own, as shown in your demat or fund statement. FinZoid values each one at the last closing price; that total is used for the rupee figures (VaR, stress losses, the report). For an index, the quantity is in index units.') : '');
 
   const pH = panel({ title: 'Holdings', span: 12, flush: true });
+  const px = await lastPrices(lab.h.map((x) => x.id));
   const tot = lab.h.reduce((a, x) => a + (+x.w || 0), 0);
-  const rows = lab.h.map((x) => ({ ...x, a: M.byId.get(x.id) }));
+  const rows = lab.h.map((x) => ({ ...x, a: M.byId.get(x.id), px: px.get(x.id), val: Q ? (+x.q || 0) * (px.get(x.id) || 0) : null }));
+  const totVal = rows.reduce((a, r) => a + (r.val || 0), 0);
+  const inCell = (r, key) => { const i = h('input', { type: 'number', value: r[key] ?? '', min: 0, step: 'any', class: 'plab-w', 'aria-label': (key === 'q' ? 'Quantity of ' : 'Weight of ') + r.id }); i.addEventListener('change', () => saveHoldings(getLab().h.map((y) => (y.id === r.id ? { ...y, [key]: +i.value } : y)))); return i; };
   pH.body.append(table({
     columns: [
       { key: 'id', label: 'Holding', fmt: (v, r) => (r.a ? r.a.name : v + ' (not found)') },
       { key: 'k', label: 'Type', fmt: (v, r) => (r.a ? r.a.kind + (r.a.sector && r.a.kind !== 'index' ? ' · ' + r.a.sector : '') : '') },
-      { key: 'w', label: 'Weight input', num: true, nosort: true, fmt: (v, r) => { const i = h('input', { type: 'number', value: v, min: 0, step: 'any', class: 'plab-w', 'aria-label': 'Weight of ' + r.id }); i.addEventListener('change', () => { setLab({ h: getLab().h.map((y) => (y.id === r.id ? { ...y, w: +i.value } : y)) }); rerender(); }); return i; } },
-      { key: 'n', label: 'Share', num: true, fmt: (v, r) => pct(tot ? r.w / tot : 0) },
-      { key: 'x', label: '', nosort: true, fmt: (v, r) => h('button', { type: 'button', class: 'btn sm ghost', onclick: () => { setLab({ h: getLab().h.filter((y) => y.id !== r.id) }); rerender(); } }, 'Remove') },
+      ...(Q ? [
+        { key: 'q', label: 'Quantity', num: true, nosort: true, fmt: (v, r) => inCell(r, 'q') },
+        { key: 'px', label: 'Last price (Rs)', num: true, fmt: (v) => (v == null ? '–' : fmt(v, 2)) },
+        { key: 'val', label: 'Value (Rs)', num: true, fmt: (v) => (v == null ? '–' : Math.round(v).toLocaleString('en-IN')) },
+        { key: 'n', label: 'Share', num: true, fmt: (v, r) => pct(totVal ? r.val / totVal : 0) },
+      ] : [
+        { key: 'w', label: 'Weight input', num: true, nosort: true, fmt: (v, r) => inCell(r, 'w') },
+        { key: 'n', label: 'Share', num: true, fmt: (v, r) => pct(tot ? r.w / tot : 0) },
+      ]),
+      { key: 'x', label: '', nosort: true, fmt: (v, r) => h('button', { type: 'button', class: 'btn sm ghost', onclick: () => saveHoldings(getLab().h.filter((y) => y.id !== r.id)) }, 'Remove') },
     ], rows, maxHeight: 0 }));
+  if (Q && lab.held) pH.body.append(h('div', { class: 'wl-bar' }, h('span', { class: 'sub' }, 'These are the quantities of a mix applied from the Optimise tab, at the same total value. Your own quantities are kept: the Rebalance planner lists the orders to get from them to this mix.'),
+    button('Restore my quantities', () => saveHoldings(lab.held.map((x) => ({ ...x }))), 'sm'), h('a', { href: '#/plab/rebal', class: 'btn sm ghost' }, 'Rebalance planner')));
+  if (Q && rows.length) pH.body.append(h('p', { class: 'sub', style: 'padding:8px 14px' }, `Total value Rs ${Math.round(totVal).toLocaleString('en-IN')} at the last close. US holdings are shown in rupees at today's USD/INR rate.`));
   root.append(h('div', { class: 'grid' }, pAdd.el, pH.el));
   if (P.empty) return;
   if (P.short) { root.append(read('These holdings share fewer than 60 trading days. Choose a longer window or other holdings.')); return; }
@@ -335,7 +388,7 @@ async function opt(root, P, c) {
   p2.body.append(table({ columns: [{ key: 'n', label: 'Holding', fmt: trim }, ...Object.keys(sets).map((k) => ({ key: k, label: SH[k], num: true, fmt: (v) => pct(v, 0) }))], rows, maxHeight: 0 }));
   const sumRows = Object.entries(sets).map(([k, s]) => ({ k, ret: s.ret, vol: s.vol, sharpe: s.sharpe, x: '' }));
   p2.body.append(table({ columns: [{ key: 'k', label: 'Mix' }, { key: 'ret', label: 'Exp. return', num: true, fmt: (v) => pct(v) }, { key: 'vol', label: 'Volatility', num: true, fmt: (v) => pct(v) }, { key: 'sharpe', label: 'Sharpe', num: true, fmt: (v) => fmt(v) },
-    { key: 'x', label: '', nosort: true, fmt: (v, r) => (r.k === 'Your weights' ? '' : h('button', { type: 'button', class: 'btn sm', onclick: () => { setLab({ h: P.ids.map((id, i) => ({ id, w: +(sets[r.k].w[i] * 100).toFixed(1) })).filter((x) => x.w > 0.05) }); toastMsg(`Applied ${r.k} weights`); rerender(); } }, 'Use')) }], rows: sumRows, maxHeight: 0 }));
+    { key: 'x', label: '', nosort: true, fmt: (v, r) => (r.k === 'Your weights' ? '' : h('button', { type: 'button', class: 'btn sm', onclick: () => { const L = getLab(); setLab({ ...(isQty(L) && !L.held ? { held: L.h.filter((x) => x.q > 0).map((x) => ({ id: x.id, q: x.q })) } : {}), h: P.ids.map((id, i) => ({ id, w: +(sets[r.k].w[i] * 100).toFixed(1) })).filter((x) => x.w > 0.05) }); toastMsg(`Applied ${r.k} weights`); rerender(); } }, 'Use')) }], rows: sumRows, maxHeight: 0 }));
   root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, capSeg), p1.el, p2.el,
     h('div', { class: 's12' }, read(
       'Expected returns are past average returns pulled halfway towards the average of your holdings, because past means are a very noisy guide to the future. Minimum risk and risk parity use only the covariance, which is more stable. Risk parity gives each holding the same share of risk.',
@@ -350,12 +403,15 @@ async function opt(root, P, c) {
 // ------------------------------------------------------------------ Rebalance planner
 // Shares to buy or sell so that current holdings match the Portfolio Lab weights, with Indian delivery charges.
 async function rebal(root, P, c) {
-  const st = { src: 'cash', cash: 500000, ...(getLab().rebal || {}) };
+  const held = isQty(getLab()) ? getLab().held : null;
+  const st = { src: held ? 'lab' : 'cash', cash: 500000, ...(getLab().rebal || {}) };
+  if (st.src === 'lab' && !held) st.src = 'cash';
   const save = (patch) => { setLab({ rebal: { ...st, ...patch } }); rerender(); };
-  const srcSeg = seg({ label: 'Start from', options: [['cash', 'Fresh money'], ['port', 'My portfolio (My FinZoid)'], ['paper', 'Paper account (India)']], value: st.src, onChange: (v) => save({ src: v }) });
+  const srcSeg = seg({ label: 'Start from', options: [...(held ? [['lab', 'My quantities (before Optimise)']] : []), ['cash', 'Fresh money'], ['port', 'My portfolio (My FinZoid)'], ['paper', 'Paper account (India)']], value: st.src, onChange: (v) => save({ src: v }) });
   const cashIn = numInput({ label: st.src === 'cash' ? 'Amount to invest' : 'Add or withdraw cash', value: st.src === 'cash' ? st.cash : (st.extra || 0), suffix: 'Rs', onChange: (v) => save(st.src === 'cash' ? { cash: Math.max(0, v) } : { extra: v }) });
   // current holdings in quantities
   let cur = {};
+  if (st.src === 'lab') for (const x of held) cur[x.id] = x.q;
   if (st.src === 'port') for (const x of getMe().port || []) cur[x.t] = (cur[x.t] || 0) + x.q;
   if (st.src === 'paper') { const pa = (getMe().paper || {}).in; if (pa) for (const [t, p] of Object.entries(pa.pos)) cur[t] = p.q; }
   const ids = [...new Set([...P.ids, ...Object.keys(cur)])];

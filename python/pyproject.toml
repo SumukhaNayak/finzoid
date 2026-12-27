@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "finzoid"
+version = "0.1.0"
+description = "FinZoid by Sumukha: Indian and US market data, portfolio analytics and paper trading"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Sumukha K Nayak" }]
+dependencies = ["requests>=2.25", "pandas>=1.3", "numpy>=1.20"]
+keywords = ["finance", "nse", "india", "stocks", "paper trading", "portfolio", "market data"]
+classifiers = ["Programming Language :: Python :: 3", "License :: OSI Approved :: MIT License", "Topic :: Office/Business :: Financial :: Investment"]
+
+[project.urls]
+Homepage = "https://sumukhanayak.github.io/finzoid/"
+Source = "https://github.com/SumukhaNayak/finzoid/tree/main/python"
+
+[tool.setuptools]
+packages = ["finzoid"]

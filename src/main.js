@@ -271,12 +271,12 @@ async function extras() {
   } catch (e) { /* alerts are optional */ }
   // one short note per release for people who used FinZoid before it
   try {
-    const REL = '2026-12-25f';
+    const REL = '2026-12-27a';
     const seen = localStorage.getItem('finzoid-release');
     localStorage.setItem('finzoid-release', REL);
     if (seen !== REL && WAS_HERE && !document.querySelector('.toast')) {
       const box = h('div', { class: 'toast alert-toast', role: 'status' }, h('b', {}, 'New on FinZoid'),
-        h('div', {}, 'FinZoid has its own logo, on the website, the app icon, the start screen and the portfolio reports.'),
+        h('div', {}, 'Portfolio Lab now takes the number of shares you hold, and FinZoid has a Python library for data, portfolio numbers and paper trading.'),
         h('div', {}, h('a', { href: '#/about/new', onclick: () => box.remove() }, "See what's new"), ' · ', h('a', { href: '#', onclick: (e) => { e.preventDefault(); box.remove(); } }, 'Close')));
       document.body.append(box); setTimeout(() => box.remove(), 20000);
     }

@@ -33,6 +33,12 @@ npm run preview    # serve dist/ at http://localhost:4173
 
 `public/data/*.json` is produced by `scripts/build_data.py` from the original project folders (read only) and Yahoo Finance for the latest market closes. The site itself needs no server.
 
+## Python library
+
+`python/` holds the FinZoid Python package (data, Portfolio Lab numbers for holdings given as quantities, paper
+trading with the website's rules). Install: `pip install "git+https://github.com/SumukhaNayak/finzoid.git#subdirectory=python"`.
+Guide: `python/README.md`.
+
 ## Deploying
 
 See [DEPLOY.md](DEPLOY.md). The site is fully static and works on Netlify, GitHub Pages, Vercel or Cloudflare Pages for free.

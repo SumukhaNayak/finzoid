@@ -175,6 +175,21 @@ export async function capm(root, params = {}) {
 export async function api(root) {
   const base = location.origin + location.pathname.replace(/index\.html$/, '');
   const code = (t) => h('pre', { class: 'code' }, t);
+  const p0 = panel({ title: 'FinZoid for Python', sub: 'Data, portfolio numbers and paper trading in one library', span: 12 });
+  p0.body.append(read('Install it with one line. It reads the same data as this website, computes portfolio numbers the way Portfolio Lab does, and runs paper-trading accounts under the website\'s rules (fills only at prices published after the order, real charges). No key and no sign-up. <a href="https://github.com/SumukhaNayak/finzoid/tree/main/python" target="_blank" rel="noopener">Full guide</a>.'),
+    code(`pip install \"git+https://github.com/SumukhaNayak/finzoid.git#subdirectory=python\"
+
+import finzoid as fz
+fz.prices("RELIANCE")                 # daily OHLCV since 2015
+fz.quote("NIFTY50")                   # delayed quote
+fz.iv(); fz.credit_watch(); fz.news() # IV rank, default probabilities, sentiment
+
+P = fz.Portfolio({"HDFCBANK": 50, "TCS": 10, "GOLDBEES": 400})   # quantities you hold
+P.stats(); P.var(0.99)
+
+acct = fz.PaperAccount("in")          # Rs 10 lakh of virtual money
+acct.buy("INFY", 10); acct.buy("ITC", 50, limit=400)
+acct.update(); acct.positions()`));
   const p1 = panel({ title: 'Every file has a fixed web address', span: 12 });
   p1.body.append(read(`The data behind FinZoid is plain JSON at <code>${base}data/…</code>, refreshed every weekday evening. You can read it straight from Python, R or Excel, with no key and no sign-up. Please keep requests reasonable (once a day is plenty) and cite NSE or Yahoo Finance and FinZoid.`));
   const files = [
@@ -231,5 +246,5 @@ n <- length(px$c)
 d <- data.frame(date = as.Date(cal[(px$s + 1):(px$s + n)]), adj = px$a)
 d$ret <- c(NA, diff(log(d$adj)))
 sd(d$ret, na.rm = TRUE) * sqrt(252)`));
-  root.append(h('div', { class: 'grid' }, p1.el, p2.el, p3.el, p4.el, p5.el));
+  root.append(h('div', { class: 'grid' }, p0.el, p1.el, p2.el, p3.el, p4.el, p5.el));
 }
