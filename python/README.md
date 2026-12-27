@@ -4,7 +4,7 @@
 data and rules as the FinZoid website. Made by Sumukha K Nayak.
 
 ```
-pip install "git+https://github.com/SumukhaNayak/finzoid.git#subdirectory=python"
+pip install finzoid
 ```
 
 Needs Python 3.9 or newer. No key and no sign-up.

@@ -36,7 +36,7 @@ npm run preview    # serve dist/ at http://localhost:4173
 ## Python library
 
 `python/` holds the FinZoid Python package (data, Portfolio Lab numbers for holdings given as quantities, paper
-trading with the website's rules). Install: `pip install "git+https://github.com/SumukhaNayak/finzoid.git#subdirectory=python"`.
+trading with the website's rules). Install: `pip install finzoid` (on PyPI).
 Guide: `python/README.md`.
 
 ## Deploying

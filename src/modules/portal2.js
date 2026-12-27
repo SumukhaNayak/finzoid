@@ -176,8 +176,8 @@ export async function api(root) {
   const base = location.origin + location.pathname.replace(/index\.html$/, '');
   const code = (t) => h('pre', { class: 'code' }, t);
   const p0 = panel({ title: 'FinZoid for Python', sub: 'Data, portfolio numbers and paper trading in one library', span: 12 });
-  p0.body.append(read('Install it with one line. It reads the same data as this website, computes portfolio numbers the way Portfolio Lab does, and runs paper-trading accounts under the website\'s rules (fills only at prices published after the order, real charges). No key and no sign-up. <a href="https://github.com/SumukhaNayak/finzoid/tree/main/python" target="_blank" rel="noopener">Full guide</a>.'),
-    code(`pip install \"git+https://github.com/SumukhaNayak/finzoid.git#subdirectory=python\"
+  p0.body.append(read('Install it with one line. It reads the same data as this website, computes portfolio numbers the way Portfolio Lab does, and runs paper-trading accounts under the website\'s rules (fills only at prices published after the order, real charges). No key and no sign-up. <a href="https://pypi.org/project/finzoid/" target="_blank" rel="noopener">PyPI page</a> and <a href="https://github.com/SumukhaNayak/finzoid/tree/main/python" target="_blank" rel="noopener">full guide</a>.'),
+    code(`pip install finzoid
 
 import finzoid as fz
 fz.prices("RELIANCE")                 # daily OHLCV since 2015
