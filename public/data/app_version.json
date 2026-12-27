@@ -1,7 +1,7 @@
 {
-  "code": 11,
-  "name": "2.0",
+  "code": 12,
+  "name": "2.1",
   "apk": "https://github.com/SumukhaNayak/finzoid/releases/latest/download/FinZoid.apk",
-  "notes": "New FinZoid logo on the app icon, the start screen, the website and the portfolio reports. Also includes the FinZoid score, the Downside tab, the Signal backtest, plain-language reports and more option Greeks.",
-  "date": "2026-12-25"
+  "notes": "New layout: a home page with the market, top movers, news and your own watchlist, portfolio and paper account; a bottom bar and a full menu on phones; Portfolio tabs in groups with a new Profit and loss tab; Options and Calculators pages.",
+  "date": "2026-12-28"
 }
