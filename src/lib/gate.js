@@ -4,14 +4,16 @@ import { h } from './ui.js';
 import { REQUIRE_SIGNIN } from '../config.js';
 import { cloudOn, hasSavedSession, savedProviders, providers } from './cloud.js';
 import { isApp } from './native.js';
+import { load } from './data.js';
 
 const st = { on: false, user: false, email: false };
 
 // Decide at once from what this device remembers, so a signed-in visitor never sees the page flash.
 export function gateStart() {
   const c = savedProviders();
-  st.on = !!(REQUIRE_SIGNIN && cloudOn() && c && c.google);
-  st.email = !!(c && c.email);
+  // first visit (nothing remembered yet): assume sign-in is needed; the check with Supabase corrects it
+  st.on = !!(REQUIRE_SIGNIN && cloudOn() && (c ? c.google : true));
+  st.email = c ? !!c.email : true;
   st.user = hasSavedSession() || new URLSearchParams(location.search).has('code');
 }
 
@@ -31,7 +33,130 @@ export async function gateCheck() {
 
 export const gated = () => st.on && !st.user;
 
-const G = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+const G = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.650z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.980-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.970-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+
+const NS = 'http://www.w3.org/2000/svg';
+const sv = (tag, attrs = {}) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+const num = (v) => Math.round(v).toLocaleString('en-IN');
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const day = (d) => `${+d.slice(8, 10)} ${MON[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
+
+const WD = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const rupees = (v) => 'Rs ' + Math.round(v).toLocaleString('en-IN');
+const pctS = (v, d = 2) => (v >= 0 ? '+' : '−') + Math.abs(100 * v).toFixed(d) + '%';
+
+// Every trading day of the NIFTY 50 since 2015, one square each, laid out like a calendar
+// (a block per year: weeks across, Monday to Friday down). Point at a day to see what
+// Rs 10,000 put in that day is worth at the last close.
+async function drawMosaic(box, read, onData) {
+  const [px, cal] = await Promise.all([load('portal/px/NIFTY50'), load('portal/cal')]);
+  const C = px.c, D = C.map((_, i) => cal[px.s + i]), n = C.length;
+  const R = C.map((c, i) => (i ? c / C[i - 1] - 1 : 0));
+  const years = [...new Set(D.map((d) => d.slice(0, 4)))];
+  // grid position of each day; the one Saturday session (Budget day, 1 Feb 2025) has no square of its own
+  const pos = D.map((d) => {
+    const t = new Date(d + 'T00:00:00Z'), y = t.getUTCFullYear();
+    const j1 = Date.UTC(y, 0, 1), off = (new Date(j1).getUTCDay() + 6) % 7;
+    const wd = (t.getUTCDay() + 6) % 7;
+    return { y: years.indexOf(String(y)), col: Math.floor(((t - j1) / 864e5 + off) / 7), row: wd, wd };
+  });
+  const iLow = D.indexOf('2020-03-23') >= 0 ? D.indexOf('2020-03-23') : R.indexOf(Math.min(...R));
+  onData({ n, up: R.filter((x, i) => i && x > 0).length, down: R.filter((x) => x < 0).length, d0: D[0] });
+
+  const cv = h('canvas', { class: 'gz-cv', 'aria-hidden': 'true' });
+  const tip = h('div', { class: 'gz-ring' });
+  box.append(cv, tip);
+  const css = getComputedStyle(document.documentElement);
+  const UP = css.getPropertyValue('--pos').trim() || '#34c77b', DN = css.getPropertyValue('--neg').trim() || '#f06262';
+  const FLAT = css.getPropertyValue('--line').trim() || '#1a1f27', LAB = css.getPropertyValue('--muted').trim() || '#8b95a5';
+  let G = null; // geometry, rebuilt on resize
+
+  const layout = () => {
+    const W = box.clientWidth;
+    const per = W < 620 ? 1 : 2;               // year blocks side by side
+    const rowsOfYears = Math.ceil(years.length / per);
+    const lab = 42, gapX = per > 1 ? 30 : 0;
+    const cell = Math.max(4, Math.floor(((W - lab * per - gapX * (per - 1)) / per) / 53 * 10) / 10);
+    const step = cell, sq = Math.max(2.6, cell - (cell > 6 ? 1.6 : 1));
+    const blockW = lab + 53 * step, blockH = 5 * step + (cell > 6 ? 12 : 9);
+    const H = rowsOfYears * blockH;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    G = { per, lab, gapX, step, sq, blockW, blockH, dpr, W, H };
+  };
+  const xy = (i) => {
+    const p = pos[i], bx = p.y % G.per, by = Math.floor(p.y / G.per);
+    const x0 = bx * (G.blockW + G.gapX) + G.lab, y0 = by * G.blockH;
+    return [x0 + p.col * G.step, y0 + Math.min(p.row, 4) * G.step];
+  };
+  const colour = (i) => {
+    const r = R[i], a = Math.min(1, Math.abs(r) / 0.03);
+    if (!i || Math.abs(r) < 0.0008) return [FLAT, 1];
+    return [r > 0 ? UP : DN, 0.1 + 0.9 * Math.pow(a, 0.9)];
+  };
+  const paint = (upto) => {
+    const g = cv.getContext('2d');
+    g.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
+    g.clearRect(0, 0, G.W, G.H);
+    g.font = '600 10.5px "JetBrains Mono", monospace'; g.fillStyle = LAB; g.textBaseline = 'middle';
+    years.forEach((y, k) => {
+      const bx = k % G.per, by = Math.floor(k / G.per);
+      g.fillText(y, bx * (G.blockW + G.gapX), by * G.blockH + 2.5 * G.step);
+    });
+    for (let i = 0; i < upto; i++) {
+      if (pos[i].wd > 4) continue;
+      const [x, y] = xy(i), [c, a] = colour(i);
+      g.globalAlpha = a; g.fillStyle = c; g.fillRect(x, y, G.sq, G.sq);
+    }
+    g.globalAlpha = 1;
+  };
+  const show = (i, auto) => {
+    const v = 10000 * C[n - 1] / C[i];
+    const yrs = (new Date(D[n - 1]) - new Date(D[i])) / (365.25 * 864e5);
+    const cagr = yrs > 0.5 ? Math.pow(v / 10000, 1 / yrs) - 1 : null;
+    read.innerHTML = '';
+    read.append(
+      h('div', { class: 'gz-day' }, h('b', {}, day(D[i])), h('span', {}, WD[pos[i].wd] + (auto ? ' · the worst day in this record' : ''))),
+      h('div', { class: 'gz-move ' + (R[i] >= 0 ? 'pos' : 'neg') }, i ? pctS(R[i]) : '—', h('span', {}, `NIFTY 50 closed at ${num(C[i])}`)),
+      h('div', { class: 'gz-val' }, h('span', {}, 'Rs 10,000 put in that day is'), h('b', {}, rupees(v)),
+        h('span', {}, `at the ${day(D[n - 1])} close` + (cagr != null ? `, ${pctS(cagr, 1).replace('+', '')} a year` : ''))));
+    const [x, y] = xy(i);
+    tip.style.cssText = `left:${x - 2}px;top:${y - 2}px;width:${G.sq + 4}px;height:${G.sq + 4}px`;
+    tip.classList.add('on');
+  };
+  const pick = (ev) => {
+    const r = cv.getBoundingClientRect();
+    const pt = ev.touches ? ev.touches[0] : ev;
+    const mx = pt.clientX - r.left, my = pt.clientY - r.top;
+    const bx = Math.floor(mx / (G.blockW + G.gapX)), by = Math.floor(my / G.blockH);
+    const yk = by * G.per + bx;
+    if (yk < 0 || yk >= years.length || bx >= G.per) return;
+    const col = Math.floor((mx - bx * (G.blockW + G.gapX) - G.lab) / G.step);
+    const row = Math.floor((my - by * G.blockH) / G.step);
+    if (col < 0 || row < 0 || row > 4) return;
+    const i = pos.findIndex((p) => p.y === yk && p.col === col && p.row === row);
+    if (i >= 0) show(i, false);
+  };
+  layout();
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce) { paint(n); show(iLow, true); }
+  else {
+    const t0 = performance.now(), dur = 1900;
+    const frame = (t) => {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      paint(Math.round(e * n));
+      if (k < 1) requestAnimationFrame(frame); else show(iLow, true);
+    };
+    requestAnimationFrame(frame);
+  }
+  cv.addEventListener('mousemove', pick);
+  cv.addEventListener('touchstart', pick, { passive: true });
+  cv.addEventListener('touchmove', pick, { passive: true });
+  cv.addEventListener('mouseleave', () => show(iLow, true));
+  let rt = null;
+  window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (!box.isConnected) return; layout(); paint(n); show(iLow, true); }, 150); });
+}
 
 let el = null;
 export function showGate(error) {
@@ -50,33 +175,61 @@ export function showGate(error) {
   let emailBox = null;
   if (st.email && !isApp()) {
     const em = h('input', { type: 'email', placeholder: 'you@example.com', 'aria-label': 'Email', autocomplete: 'email' });
-    const send = h('button', { type: 'button', class: 'btn sm' }, 'Email me a link');
+    const send = h('button', { type: 'button', class: 'btn sm' }, 'Send link');
     send.addEventListener('click', async () => {
       if (!/^\S+@\S+\.\S+$/.test(em.value.trim())) { msg.textContent = 'Enter a valid email address.'; return; }
       send.disabled = true;
-      try { const { signIn } = await import('./cloud.js'); sessionStorage.setItem('finzoid-after-login', location.hash); await signIn(em.value.trim()); msg.textContent = 'Done. Open the link in that email on this device to sign in.'; }
+      try { const { signIn } = await import('./cloud.js'); sessionStorage.setItem('finzoid-after-login', location.hash); await signIn(em.value.trim()); msg.textContent = 'Sent. Open the link in that email on this device.'; }
       catch (e) { msg.textContent = 'Could not send the email: ' + (e.message || e); send.disabled = false; }
     });
-    emailBox = h('details', { class: 'gate-email' }, h('summary', {}, 'No Google account? Sign in with an email link'),
+    emailBox = h('details', { class: 'gate-email' }, h('summary', {}, 'No Google account? Use an email link'),
       h('div', { class: 'gate-erow' }, em, send));
   }
-  el = h('div', { class: 'gate', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'gate-h' },
-    h('div', { class: 'gate-card' },
-      h('div', { class: 'gate-logo' },
-        h('img', { class: 'brand-logo dark', src: './brand/logo-horizontal-dark.svg', alt: 'FinZoid by Sumukha', width: 210, height: 54 }),
-        h('img', { class: 'brand-logo light', src: './brand/logo-horizontal-light.svg', alt: 'FinZoid by Sumukha', width: 210, height: 54 })),
-      h('h1', { id: 'gate-h' }, 'Sign in to FinZoid'),
-      h('p', { class: 'gate-lead' }, 'FinZoid is free. Sign in once to use the market pages, your portfolio, paper trading and the research tools. Your watchlist, holdings and paper account are then saved to your account and appear on every device where you sign in.'),
-      gbtn,
-      isApp() ? h('p', { class: 'gate-note' }, 'Google opens in your browser and then brings you back to the app.') : null,
-      emailBox, msg,
-      h('ul', { class: 'gate-list' },
-        h('li', {}, 'Indian market prices, delayed by up to 15 minutes, with daily data back to 2015'),
-        h('li', {}, 'Portfolio checks: returns, risk, signals and a downloadable report'),
-        h('li', {}, 'Paper trading with Rs 10 lakh of practice money, India and US')),
-      h('p', { class: 'gate-foot' }, 'FinZoid keeps your email address, the name on your Google account and what you save here, nothing more. ',
-        h('a', { href: '#/legal' }, 'Terms and privacy'), ' · Made by Sumukha K Nayak')));
+
+  const hN = h('span', { class: 'gx-n' }, '2,949');
+  const kick = h('div', { class: 'gx-kick' }, h('i', {}), 'NIFTY 50 · every trading day since January 2015');
+  const board = h('div', { class: 'gz' });
+  const read = h('div', { class: 'gz-read' });
+  const legend = h('div', { class: 'gz-leg' }, h('span', { class: 'k up' }), 'up day', h('span', { class: 'k dn' }), 'down day', h('em', {}, 'brighter = bigger move'));
+  const count = h('b', {}, '520');
+
+  el = h('div', { class: 'gate gx', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'gate-h' },
+    h('header', { class: 'gx-top' },
+      h('div', { class: 'gx-logo' },
+        h('img', { class: 'brand-logo dark', src: './brand/logo-horizontal-dark.svg', alt: 'FinZoid by Sumukha', width: 170, height: 44 }),
+        h('img', { class: 'brand-logo light', src: './brand/logo-horizontal-light.svg', alt: 'FinZoid by Sumukha', width: 170, height: 44 })),
+      h('div', { class: 'gx-meta' }, 'Indian markets · portfolio · paper trading')),
+    h('main', { class: 'gx-body' },
+      h('section', { class: 'gx-copy' },
+        kick,
+        h('h1', { class: 'gx-h' }, hN, ' trading days.', h('em', {}, 'Pick one.')),
+        h('p', { class: 'gx-p' }, 'Each square below is one real day on the NIFTY 50: green when it closed up, red when it closed down. Point at any day to see what Rs 10,000 put in then is worth now.')),
+      h('section', { class: 'gx-card' }, h('i', { class: 'c1' }), h('i', { class: 'c2' }), h('i', { class: 'c3' }), h('i', { class: 'c4' }),
+        h('h2', { id: 'gate-h' }, 'Sign in to FinZoid'),
+        h('p', { class: 'gx-cp' }, 'Free, with no ads. One account keeps your watchlist, holdings and paper trades on every device you use.'),
+        gbtn,
+        isApp() ? h('p', { class: 'gate-note' }, 'Google opens in your browser, then brings you back here.') : null,
+        emailBox, msg,
+        h('ul', { class: 'gx-what' },
+          h('li', {}, h('b', {}, 'Markets'), ' prices up to 15 minutes behind NSE, charts, options, news'),
+          h('li', {}, h('b', {}, 'Portfolio'), ' returns, risk, signals and a report you can download'),
+          h('li', {}, h('b', {}, 'Practice'), ' paper trading with Rs 10 lakh, India and US')),
+        h('p', { class: 'gate-foot' }, 'FinZoid keeps your email address, the name on your Google account and what you save here. ',
+          h('a', { href: '#/legal' }, 'Terms and privacy'))),
+      h('section', { class: 'gx-board' }, board, h('div', { class: 'gz-foot' }, legend, h('span', { class: 'gz-note' }, 'Price index, before dividends, costs and tax.')), read)),
+    h('footer', { class: 'gx-facts' },
+      h('div', {}, count, h('span', {}, 'stocks, ETFs and indices')),
+      h('div', { class: 'gx-ud' }, h('b', {}, '—'), h('span', {}, 'up days and down days')),
+      h('div', {}, h('b', {}, 'Rs 10 lakh'), h('span', {}, 'practice money')),
+      h('div', { class: 'gx-by' }, 'Made by Sumukha K Nayak')));
   document.body.append(el);
+
+  drawMosaic(board, read, (m) => {
+    hN.textContent = m.n.toLocaleString('en-IN');
+    kick.lastChild.textContent = `NIFTY 50 · every trading day since ${day(m.d0)}`;
+    el.querySelector('.gx-ud b').textContent = `${m.up.toLocaleString('en-IN')} / ${m.down.toLocaleString('en-IN')}`;
+  }).catch(() => board.classList.add('none'));
+  load('portal/universe').then((u) => { count.textContent = String(u.series.length); }).catch(() => {});
 }
 
 export function hideGate() {
