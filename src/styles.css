@@ -645,6 +645,7 @@ td.strong { font-weight: 600; }
 .habout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 24px; align-items: center; padding: 16px 18px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
 .habout h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
 .habout p { margin: 0 0 10px; color: var(--muted); font-size: 13px; max-width: 80ch; }
+.habout.one { grid-template-columns: 1fr; }
 .hinstall { text-align: right; }
 .hinstall p { margin-bottom: 8px; }
 @media (max-width: 1180px) {

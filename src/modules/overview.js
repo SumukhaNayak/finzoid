@@ -1,6 +1,6 @@
 // Home page: today's market, the visitor's own watchlist, portfolio and paper account,
 // and a map of every tool. The "Research findings" tab (shown under About) holds the project results.
-import { installButton } from '../lib/install.js';
+import { installButton, installed } from '../lib/install.js';
 import { h, kpis, badge } from '../lib/ui.js';
 import { draw, colors, line, withAlpha } from '../lib/chart.js';
 import { load } from '../lib/data.js';
@@ -175,11 +175,11 @@ async function home(root) {
     h('div', { class: 'hdir-g' }, ...SECTIONS.filter((s) => s.label).map((s) => h('div', { class: 'hdir-s' }, h('h4', {}, s.label),
       ...s.items.map((it) => h('a', { href: `#/${it.id}` }, h('b', {}, it.label), h('span', {}, DESC[it.id] || '')))))));
 
-  const about = h('section', { class: 'habout' },
+  const about = h('section', { class: 'habout' + (installed() ? ' one' : '') },
     h('div', {}, h('h3', {}, 'Made by Sumukha K Nayak'),
       h('p', {}, 'FinZoid started from four research projects at BITS Pilani: rough volatility in Indian index options, a default model for Indian companies, and two corporate finance cases (Sun Pharma and Organon, Deepak Nitrite). Their results and methods are kept in full under Research.'),
       h('div', { class: 'hjobs' }, h('a', { class: 'btn', href: '#/about/research' }, 'Research findings'), h('a', { class: 'btn', href: '#/about' }, 'About FinZoid'))),
-    h('div', { class: 'hinstall' }, h('p', {}, 'Use FinZoid like an app on your phone or computer.'), installButton('btn primary', 'Install FinZoid')));
+    installed() ? null : h('div', { class: 'hinstall' }, h('p', {}, 'Use FinZoid like an app on your phone or computer.'), installButton('btn primary', 'Install FinZoid')));
 
   root.append(h('div', { class: 'hstack' }, hero, strip,
     h('div', { class: 'hgrid' }, moversCard, mood, newsCard, mineCard), dir, about));
