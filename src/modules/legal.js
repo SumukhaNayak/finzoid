@@ -1,6 +1,6 @@
 // Disclaimer, privacy, data terms and contact.
 import { h, panel, read } from '../lib/ui.js';
-import { COUNTER_CODE, SUPABASE_URL } from '../config.js';
+import { COUNTER_CODE, SUPABASE_URL, REQUIRE_SIGNIN } from '../config.js';
 
 export const meta = { title: 'Disclaimer and privacy', sub: 'How FinZoid may be used, what it collects (nothing), and where its data comes from.', tabs: [['legal', 'Legal']] };
 
@@ -18,7 +18,7 @@ export async function render(root) {
   const p = panel({ title: 'Privacy', span: 6 });
   p.body.append(read(
     COUNTER_CODE ? 'FinZoid has no cookies and no advertising. It counts page views with GoatCounter, which stores no cookies and no personal data and only keeps totals per page.' : 'FinZoid has no cookies, no analytics and no advertising. It does not collect or send any personal data.',
-    SUPABASE_URL ? 'Signing in is optional. If you sign in, your email address and your watchlist, portfolio, portfolio holdings, paper-trading accounts, price alerts and display name are stored with Supabase so they can sync between your devices. Signing out stops the sync on that device.' : '',
+    SUPABASE_URL ? (REQUIRE_SIGNIN ? 'FinZoid asks you to sign in with Google or a one-time email link. When you sign in with Google, Google tells FinZoid your email address, your name and your profile picture; FinZoid asks for nothing else (no contacts, no Drive, no Gmail). These, and your watchlist, portfolio holdings, paper-trading accounts, price alerts and display name, are stored with Supabase (the sign-in and database service FinZoid uses) so they can sync between your devices. Each account can read only its own data. Signing out stops the sync on that device. To have your account and its data deleted, write to the support email that Google shows on the FinZoid sign-in screen.' : 'Signing in is optional. If you sign in, your email address and your watchlist, portfolio, portfolio holdings, paper-trading accounts, price alerts and display name are stored with Supabase so they can sync between your devices. Signing out stops the sync on that device.') : '',
     'Your watchlist, portfolio, portfolio holdings, paper-trading accounts, price alerts, display name, theme and recently viewed pages are stored in your own browser (local storage). You can export or delete them at any time on <a href="#/me/settings">Watchlist → Settings and backup</a>.',
     'The site is hosted on GitHub Pages, which keeps standard server logs (such as IP addresses) under <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">GitHub\'s privacy statement</a>. Headlines link to their publishers, whose own policies apply once you leave FinZoid.'));
 

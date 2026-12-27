@@ -5,7 +5,8 @@ import { load } from '../lib/data.js';
 import { spct, pct, rs } from '../lib/format.js';
 import { getMe, setMe, toggleWatch, resetMe } from '../lib/store.js';
 import { saveText } from '../lib/native.js';
-import { cloudOn, currentUser, signIn, signOut } from '../lib/cloud.js';
+import { cloudOn, currentUser, signIn, signOut, signInGoogle, savedProviders } from '../lib/cloud.js';
+import { isApp } from '../lib/native.js';
 
 export const meta = { title: 'My FinZoid', sub: 'Your watchlist and settings. Saved in this browser, no account needed.', tabs: [['watch', 'Watchlist'], ['port', 'My portfolio'], ['alerts', 'Price alerts'], ['settings', 'Settings and backup']] };
 
@@ -128,12 +129,15 @@ async function settings(root) {
       box.innerHTML = '';
       const u = await currentUser().catch(() => null);
       if (u) {
-        box.append(read(`Signed in as <b>${u.email}</b>. Your name, watchlist and portfolio sync to every device where you sign in.`),
+        box.append(read(`Signed in as <b>${u.email}</b>${u.app_metadata && u.app_metadata.provider === 'google' ? ' with Google' : ''}. Your watchlist, holdings, paper account, alerts and name are saved to your account and appear on every device where you sign in.`),
           h('div', { style: { marginTop: '8px' } }, button('Sign out', async () => { await signOut(); paintAcc(); }, 'sm')));
       } else {
         const em = h('input', { type: 'email', placeholder: 'you@example.com', 'aria-label': 'Email' });
         const out = h('span', { class: 'sub' });
-        box.append(read('Optional: sign in with your email to sync your watchlist and portfolio across devices. We email you a one-time link; there is no password.'),
+        const pv = savedProviders();
+        if (pv && pv.google) box.append(read('Sign in to save your watchlist, holdings and paper account to your account, so they appear on every device.'),
+          h('div', { style: { padding: '8px 0' } }, button('Continue with Google', async () => { try { await signInGoogle(); if (isApp()) out.textContent = 'Opening Google in your browser…'; } catch (e) { out.textContent = 'Could not start Google sign-in: ' + e.message; } }, 'primary sm')));
+        box.append(read(pv && pv.google ? 'Or get a one-time sign-in link by email (no password):' : 'Optional: sign in with your email to sync your watchlist and portfolio across devices. We email you a one-time link; there is no password.'),
           h('div', { class: 'wl-bar', style: { padding: '8px 0' } }, em, button('Email me a sign-in link', async () => {
             try { await signIn(em.value.trim()); out.textContent = 'Check your inbox for the link.'; } catch (e) { out.textContent = 'Could not send: ' + e.message; }
           }, 'primary sm'), out));

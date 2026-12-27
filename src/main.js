@@ -10,6 +10,7 @@ import { purgeAll } from './lib/chart.js';
 import { wireExternalLinks } from './lib/native.js';
 import { checkUpdate } from './lib/appupdate.js';
 import { installButton } from './lib/install.js';
+import { gateStart, gateCheck, gated, showGate, hideGate } from './lib/gate.js';
 import { openSearch } from './lib/search.js';
 import { addRecent } from './lib/store.js';
 import { SECTIONS, ITEMS, LOAD, ALIAS, findItem, tabsOf } from './nav.js';
@@ -106,6 +107,9 @@ async function route(force = false) {
     location.replace('#/' + ALIAS[old] + (query ? '?' + query : ''));
     return;
   }
+  // sign-in page first, when sign-in is required (the legal page stays readable)
+  if (gated() && mod !== 'legal') { routeSeq++; showGate(); current.key = ''; document.title = 'Sign in · FinZoid by Sumukha'; return; }
+  hideGate();
   const found = findItem(mod);
   const m = found || ITEMS[0];
   const key = `${m.id}/${tab || ''}?${new URLSearchParams(params).toString()}`; // a new symbol in the address is a new page
@@ -310,6 +314,7 @@ window.addEventListener('hashchange', () => route());
 // a module asks to redraw itself in place (keeps the scroll position)
 window.addEventListener('finzoid-rerender', async () => { const y = window.scrollY; await route(true); window.scrollTo(0, y); });
 window.addEventListener('keydown', (e) => {
+  if (gated()) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(); return; }
   if (e.target.matches('input, select, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === '/') { e.preventDefault(); openSearch(); return; }
@@ -318,4 +323,12 @@ window.addEventListener('keydown', (e) => {
   const m = ITEMS.find((x) => x.key && x.key === e.key.toLowerCase());
   if (m) location.hash = `#/${m.id}`;
 });
+gateStart();
 route();
+gateCheck().then((changed) => { if (changed) route(true); }).catch(() => {});
+// signed in or out (app: back from Google; any device: Sign out)
+window.addEventListener('finzoid-auth', async (e) => {
+  await gateCheck().catch(() => {});
+  if (e.detail && e.detail.error && gated()) showGate(e.detail.error); else route(true);
+});
+import('./lib/cloud.js').then((c) => c.listenAppSignIn()).catch(() => {});

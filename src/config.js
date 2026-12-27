@@ -15,4 +15,8 @@ export const SUPABASE_ANON_KEY = 'sb_publishable_6gKXcQdQ7RQ_1W7bCr4L2A_AcSWbpT3
 
 // Delayed intraday prices saved every 10 minutes to the repository's "live" branch by .github/workflows/live.yml.
 // Leave empty until that workflow runs; the site's own copy (refreshed every 3 hours) is used meanwhile.
+// Ask visitors to sign in (Google, or an email link) before they use the site. It only takes effect once
+// Google sign-in is switched on in Supabase (Authentication → Sign In / Providers → Google). false = open to all.
+export const REQUIRE_SIGNIN = true;
+
 export const LIVE_BRANCH_URL = 'https://raw.githubusercontent.com/SumukhaNayak/finzoid/live/quotes.json';
