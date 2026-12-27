@@ -18,15 +18,18 @@ export function h(tag, attrs = {}, ...kids) {
   return el;
 }
 
-export const BADGE_TEXT = { real: 'Project data', live: 'Live on real data', sim: 'Simulated', ext: 'Extension' };
+// Only two labels are shown: numbers frozen from the research projects, and simulated or illustrative inputs.
+// Panels without a label are computed in the browser from current data ('live' and 'ext' draw nothing).
+export const BADGE_TEXT = { real: 'Research result', live: '', sim: 'Simulated', ext: '' };
 export const BADGE_TIP = {
-  real: 'Numbers taken directly from the project outputs',
+  real: 'Numbers taken directly from the research project outputs',
   live: 'Computed in your browser from the real market or project data',
   sim: 'Synthetic data or a model with illustrative inputs',
   ext: 'A new feature built on top of the original project',
 };
 
 export function badge(kind) {
+  if (!BADGE_TEXT[kind]) return null;
   return h('span', { class: `badge ${kind}`, title: BADGE_TIP[kind] }, BADGE_TEXT[kind]);
 }
 

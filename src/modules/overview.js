@@ -224,9 +224,8 @@ async function research(root) {
     h('div', { class: 'panel-h' }, h('h3', {}, 'How to read the labels')),
     h('div', { class: 'panel-b' }, h('div', { class: 'stack', style: { gap: '8px' } },
       h('div', {}, badge('real'), ' numbers taken directly from the project outputs'),
-      h('div', {}, badge('live'), ' recomputed in your browser from real market or project data'),
       h('div', {}, badge('sim'), ' synthetic paths or illustrative inputs'),
-      h('div', {}, badge('ext'), ' tools added on top of the original projects')),
+      h('div', {}, 'Panels without a label are computed in your browser from current market or project data.')),
       h('div', { class: 'read', style: { marginTop: '12px' } }, h('p', {}, 'The data: NSE prices from 2010, 205,000 option quotes, balance sheets of 136 companies, 13 dated defaults, and SEC and NSE filings. Results that did not work out are shown too. Each tool names the authors of the theory it uses.'))));
   const cards = MODS.map((m) => {
     const sp = h('div', { class: 'spark' });

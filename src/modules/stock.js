@@ -90,16 +90,18 @@ async function quote(root, c) {
 
   // header
   const hi = Math.max(...(B.ohlc ? B.h : B.c).slice(-252)), lo = Math.min(...(B.ohlc ? B.l : B.c).slice(-252));
+  const n2 = (v) => Number(v).toLocaleString(us ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const isIndex = /index/i.test(String(sector || ''));
   const pos = hi > lo ? (px - lo) / (hi - lo) : 0.5;
   const wb = button(isWatched(id) ? '★ On watchlist' : '☆ Add to watchlist', () => { toggleWatch(id); wb.textContent = isWatched(id) ? '★ On watchlist' : '☆ Add to watchlist'; }, 'sm');
   const fo = iv && iv.rows[id];
   const ctl = h('div', { class: 'plab-goal tech-ctl' }, picker(syms, id, (x) => { setD({ s: x }); setHashS(x); rerender(); }));
   const head = h('div', { class: 'sd-head' },
     h('div', { class: 'sd-id' }, h('div', { class: 'sd-name' }, s1.name), h('div', { class: 'sd-sub' }, [id.replace('US:', 'US · '), sector, f && f.ind].filter(Boolean).join(' · '))),
-    h('div', { class: 'sd-px' }, h('div', { class: 'sd-big' }, cur + fmt(px, 2)),
+    h('div', { class: 'sd-px' }, h('div', { class: 'sd-big' }, (isIndex ? '' : cur) + n2(px)),
       h('div', { class: d1 >= 0 ? 'pos' : 'neg' }, `${spct(d1, 2)} · ${B.live ? (B.live.open ? 'delayed, ' : 'close, ') + B.live.label : 'close of ' + B.D[n]}`)),
     h('div', { class: 'sd-range' }, h('div', { class: 'sd-rl' }, '52-week range'), h('div', { class: 'sd-bar' }, h('i', { style: { left: `${(100 * pos).toFixed(1)}%` } })),
-      h('div', { class: 'sd-rv' }, h('span', {}, fmt(lo, 2)), h('span', {}, fmt(hi, 2)))),
+      h('div', { class: 'sd-rv' }, h('span', {}, n2(lo)), h('span', {}, n2(hi)))),
     h('div', { class: 'sd-act' }, wb, h('a', { class: 'btn sm', href: `#/tech/chart?s=${encodeURIComponent(id)}` }, 'Full chart'),
       h('a', { class: 'btn sm', href: '#/stock/compare', onclick: () => { const cur1 = getD().cmp || ['RELIANCE', 'TCS', 'HDFCBANK', 'INFY']; setD({ cmp: [id, ...cur1.filter((x) => x !== id)].slice(0, 4) }); } }, 'Compare'),
       h('a', { class: 'btn sm', href: `#/paper/trade?m=${us ? 'us' : 'in'}&s=${encodeURIComponent(id.replace('US:', ''))}` }, 'Paper-trade'),
