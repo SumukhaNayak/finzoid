@@ -36,12 +36,13 @@ function rolling(d, nav, years) {
   return out;
 }
 
-export async function mf(root) {
+export async function mf(root, params = {}) {
   const ix = await load('insights/mf/index');
   const c = colors();
   const F = ix.funds;
   const cats = [...new Set(F.map((x) => x.cat))];
-  const st = { pick: [F.find((x) => /parag parikh flexi/i.test(x.name))?.code, F.find((x) => /nifty 50 index/i.test(x.name))?.code, F.find((x) => x.cat === 'Small cap')?.code].filter(Boolean), yrs: 3, roll: 3 };
+  const want = +params.f && F.some((x) => x.code === +params.f) ? +params.f : null; // a fund chosen from search
+  const st = { pick: want ? [want] : [F.find((x) => /parag parikh flexi/i.test(x.name))?.code, F.find((x) => /nifty 50 index/i.test(x.name))?.code, F.find((x) => x.cat === 'Small cap')?.code].filter(Boolean), yrs: 3, roll: 3 };
   const box = h('div', { class: 'mf-pick' });
   const paintPick = () => {
     box.innerHTML = '';
@@ -176,7 +177,7 @@ export async function api(root) {
   const base = location.origin + location.pathname.replace(/index\.html$/, '');
   const code = (t) => h('pre', { class: 'code' }, t);
   const p0 = panel({ title: 'FinZoid for Python', sub: 'Data, portfolio numbers and paper trading in one library', span: 12 });
-  p0.body.append(read('Install it with one line. It reads the same data as this website, computes portfolio numbers the way Portfolio Lab does, and runs paper-trading accounts under the website\'s rules (fills only at prices published after the order, real charges). No key and no sign-up. <a href="https://pypi.org/project/finzoid/" target="_blank" rel="noopener">PyPI page</a> and <a href="https://github.com/SumukhaNayak/finzoid/tree/main/python" target="_blank" rel="noopener">full guide</a>.'),
+  p0.body.append(read('Install it with one line. It reads the same data as this website, computes portfolio numbers the way the Portfolio page does, and runs paper-trading accounts under the website\'s rules (fills only at prices published after the order, real charges). No key and no sign-up. <a href="https://pypi.org/project/finzoid/" target="_blank" rel="noopener">PyPI page</a> and <a href="https://github.com/SumukhaNayak/finzoid/tree/main/python" target="_blank" rel="noopener">full guide</a>.'),
     code(`pip install finzoid
 
 import finzoid as fz

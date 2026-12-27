@@ -165,12 +165,13 @@ export async function signals(root, P, c, { getLab, setLab, rerender }) {
   root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, ctl), h('div', { class: 's12' }, read(`<b>${SETS[o.set].name}.</b> ${SETS[o.set].text} The last column tests the timing part of these rules on each holding over five years, with charges: where the rule's Sharpe ratio is below the holding's own, the rule did not help on that holding.`)),
     h('div', { class: 's12' }, k), pS.el, pC.el, h('div', { class: 's12' }, read(
       'Add, Hold, Watch, Trim and Exit are the mechanical outputs of the rules described above, applied to public prices; they are not research or advice, and FinZoid is not registered with SEBI as an investment adviser or research analyst. Mutual funds use their daily NAV, so intraday and range-based checks do not apply to them. Delayed prices are from Yahoo Finance and can be up to about 15 minutes old.',
-      'Buy prices from My FinZoid → My portfolio are filled in automatically when the symbols match.',
+      'Buy prices come from the <a href="#/plab/track">Profit and loss</a> tab.',
       MV ? `<b>Algo model column.</b> The machine-learning model from <a href="#/algo">Algo Trader</a> ranks the NIFTY 100 stocks by the chance of beating the median stock over the next ${MV.horizon} trading days. Ranks are shown ${MV.delay} trading days late (as of ${MV.asof}), like the Algo Trader's open positions. The edge is small: since ${MV.from.slice(0, 4)}, the top fifth beat the bottom fifth by ${(MV.spread.mean * 100).toFixed(2)}% per ${MV.horizon} days on average (t = ${MV.spread.t.toFixed(2)}). Funds, gold, indices and US stocks are not ranked. Details on the <a href="#/plab/outlook">Outlook</a> tab.` : ''))));
 }
 
 function getMe2() {
   const out = {};
   for (const x of getMe().port || []) out[x.t] = x.p;
+  for (const x of (getMe().lab || {}).h || []) if (x.p > 0) out[x.id] = x.p; // buy prices from the Profit and loss tab
   return out;
 }

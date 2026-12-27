@@ -542,7 +542,7 @@ async function target(root) {
   const c2 = chartBox('tall'); p2.body.append(c2);
   const p3 = panel({ title: 'Forecast vs realised volatility', sub: 'annualised, 21-day realised', badge: 'live', span: 7 });
   const c3 = chartBox(); p3.body.append(c3);
-  const p4 = panel({ title: 'Project results, 2015–2026', sub: 'research-grade models incl. M7', badge: 'real', span: 5 });
+  const p4 = panel({ title: 'Project results, 2015–2026', sub: 'the project\'s models, including M7', badge: 'real', span: 5 });
   const port = rows(t.portfolio);
   const pBox = h('div'); p4.body.append(pBox);
   root.append(h('div', { class: 'stack' }, k, h('div', { class: 'grid' }, p0.el, p1.el, p2.el, p3.el, p4.el)));

@@ -40,7 +40,7 @@ export async function renderPDF(doc) {
 
   pdf.setTitle(`FinZoid by Sumukha · ${doc.meta.title} · ${doc.meta.date}`);
   pdf.setAuthor('Sumukha K Nayak');
-  pdf.setSubject('Portfolio analysis report from FinZoid Portfolio Lab');
+  pdf.setSubject('Portfolio analysis report from FinZoid');
   pdf.setCreator('FinZoid by Sumukha');
   pdf.setProducer('FinZoid by Sumukha');
   pdf.setKeywords(['portfolio', 'risk', 'performance', 'FinZoid']);

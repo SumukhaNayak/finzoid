@@ -18,8 +18,8 @@ export async function render(root) {
   const p = panel({ title: 'Privacy', span: 6 });
   p.body.append(read(
     COUNTER_CODE ? 'FinZoid has no cookies and no advertising. It counts page views with GoatCounter, which stores no cookies and no personal data and only keeps totals per page.' : 'FinZoid has no cookies, no analytics and no advertising. It does not collect or send any personal data.',
-    SUPABASE_URL ? 'Signing in is optional. If you sign in, your email address and your watchlist, portfolio, Portfolio Lab mix, paper-trading accounts, price alerts and display name are stored with Supabase so they can sync between your devices. Signing out stops the sync on that device.' : '',
-    'Your watchlist, portfolio, Portfolio Lab mix, paper-trading accounts, price alerts, display name, theme and recently viewed pages are stored in your own browser (local storage). You can export or delete them at any time on <a href="#/me/settings">My FinZoid → Profile and settings</a>.',
+    SUPABASE_URL ? 'Signing in is optional. If you sign in, your email address and your watchlist, portfolio, portfolio holdings, paper-trading accounts, price alerts and display name are stored with Supabase so they can sync between your devices. Signing out stops the sync on that device.' : '',
+    'Your watchlist, portfolio, portfolio holdings, paper-trading accounts, price alerts, display name, theme and recently viewed pages are stored in your own browser (local storage). You can export or delete them at any time on <a href="#/me/settings">Watchlist → Settings and backup</a>.',
     'The site is hosted on GitHub Pages, which keeps standard server logs (such as IP addresses) under <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">GitHub\'s privacy statement</a>. Headlines link to their publishers, whose own policies apply once you leave FinZoid.'));
 
   const s = panel({ title: 'Data sources and terms', span: 6 });
@@ -28,7 +28,7 @@ export async function render(root) {
     '<b>Yahoo Finance:</b> daily prices for indices, stocks, gold and currencies.',
     '<b>News:</b> public RSS feeds of Indian financial publishers and RBI press releases. Only headlines and links are shown; the articles stay with their publishers.',
     '<b>Models:</b> FinBERT (ProsusAI), the Loughran–McDonald word lists, and the published methods credited on each page.',
-    'Downloads from the Data Portal are for study, assignments and research. Cite the original source (NSE or Yahoo Finance) and FinZoid. Do not resell the data.'));
+    'Downloads from FinZoid are for study, assignments and research. Cite the original source (NSE or Yahoo Finance) and FinZoid. Do not resell the data.'));
 
   const c = panel({ title: 'Contact and feedback', span: 6 });
   c.body.append(read(

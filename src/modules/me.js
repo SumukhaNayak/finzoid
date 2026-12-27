@@ -7,7 +7,7 @@ import { getMe, setMe, toggleWatch, resetMe } from '../lib/store.js';
 import { saveText } from '../lib/native.js';
 import { cloudOn, currentUser, signIn, signOut } from '../lib/cloud.js';
 
-export const meta = { title: 'My FinZoid', sub: 'Your watchlist and settings. Saved in this browser, no account needed.', tabs: [['watch', 'Watchlist'], ['port', 'My portfolio'], ['alerts', 'Price alerts'], ['settings', 'Profile and settings']] };
+export const meta = { title: 'My FinZoid', sub: 'Your watchlist and settings. Saved in this browser, no account needed.', tabs: [['watch', 'Watchlist'], ['port', 'My portfolio'], ['alerts', 'Price alerts'], ['settings', 'Settings and backup']] };
 
 export async function render(root, tab) {
   return tab === 'settings' ? settings(root) : tab === 'port' ? portfolio(root) : tab === 'alerts' ? alerts(root) : watch(root);
@@ -33,13 +33,13 @@ async function watch(root) {
   const U = new Map(uni.series.map((u) => [u.t, u]));
   const me = getMe();
   const k = kpis([]);
-  const pW = panel({ title: me.name ? `${me.name}'s watchlist` : 'Watchlist', sub: 'Click a row to open its volatility models', badge: 'live', span: 12, flush: true });
+  const pW = panel({ title: me.name ? `${me.name}'s watchlist` : 'Watchlist', sub: 'Click a row to open its quote page', badge: 'live', span: 12, flush: true });
   const opts = h('datalist', { id: 'fz-uni' }, ...uni.series.map((u) => h('option', { value: u.t }, `${u.n} (${u.s})`)));
   const add = h('input', { type: 'search', list: 'fz-uni', placeholder: 'Add a stock or index, e.g. TCS', 'aria-label': 'Add to watchlist' });
   const msg = h('span', { class: 'sub' });
   const doAdd = () => {
     const t = add.value.trim().toUpperCase();
-    if (!U.has(t)) { msg.textContent = t ? `${t} is not in the ${U.size} series of the Data Portal.` : ''; return; }
+    if (!U.has(t)) { msg.textContent = t ? `${t} is not one of the ${U.size} stocks, ETFs and indices on FinZoid.` : ''; return; }
     if (!getMe().watch.includes(t)) toggleWatch(t);
     add.value = ''; msg.textContent = ''; paint();
   };
@@ -47,7 +47,7 @@ async function watch(root) {
   const bar = h('div', { class: 'wl-bar' }, add, opts, button('Add', doAdd, 'primary sm'), msg);
   const box = h('div');
   pW.body.append(bar, box);
-  const note = read('Returns use prices adjusted for splits and dividends. Volatility is the annualised standard deviation of daily log returns over the last 252 trading days. Data is the latest daily close in the Data Portal, refreshed every weekday evening.');
+  const note = read('Returns use prices adjusted for splits and dividends. Volatility is the annualised standard deviation of daily log returns over the last 252 trading days. Prices are the latest daily close, refreshed every weekday evening.');
   root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, k), pW.el, h('div', { class: 's12' }, note)));
 
   async function paint() {
@@ -81,7 +81,7 @@ async function watch(root) {
       ],
       rows: rows.map((r) => ({ ...r, name: U.get(r.t).n, x: '' })),
       maxHeight: 0,
-      onRowClick: (r) => { location.hash = `#/data/vol?t=${r.t}`; },
+      onRowClick: (r) => { location.hash = `#/stock/quote?s=${encodeURIComponent(r.t)}`; },
     }));
   }
   paint();
@@ -103,16 +103,18 @@ async function settings(root) {
     try {
       const j = JSON.parse(await file.files[0].text());
       if (!Array.isArray(j.watch)) throw new Error('not a FinZoid settings file');
-      setMe({ name: String(j.name || ''), watch: j.watch.map(String).slice(0, 200), port: Array.isArray(j.port) ? j.port.filter((x) => x && x.t && x.q > 0).slice(0, 200) : getMe().port });
-      out.textContent = `Imported ${j.watch.length} watchlist entries.`; name.value = getMe().name;
+      const lab = j.lab && Array.isArray(j.lab.h) ? { ...j.lab, h: j.lab.h.filter((x) => x && x.id).slice(0, 200) } : null;
+      setMe({ name: String(j.name || ''), watch: j.watch.map(String).slice(0, 200), port: Array.isArray(j.port) ? j.port.filter((x) => x && x.t && x.q > 0).slice(0, 200) : getMe().port,
+        ...(lab ? { lab, portMerged: !!j.portMerged } : {}), ...(Array.isArray(j.alerts) ? { alerts: j.alerts.slice(0, 200) } : {}) });
+      out.textContent = `Imported ${j.watch.length} watchlist entries${lab ? ` and ${lab.h.length} portfolio holdings` : ''}.`; name.value = getMe().name;
     } catch (e) { out.textContent = 'Could not read that file: ' + e.message; }
   });
   pD.body.append(
-    read('Settings live in this browser. To use them on your phone or another computer, export them here and import the file there.'),
+    read('Your watchlist, portfolio holdings and alerts live in this browser. To use them on your phone or another computer, export them here and import the file there.'),
     h('div', { class: 'controls row', style: { marginTop: '10px' } },
-      button('Export settings', () => { const m = getMe(); saveText('finzoid-settings.json', JSON.stringify({ name: m.name, watch: m.watch, port: m.port }, null, 2), 'application/json'); }, 'primary sm'),
+      button('Export settings', () => { const m = getMe(); saveText('finzoid-settings.json', JSON.stringify({ name: m.name, watch: m.watch, port: m.port, portMerged: !!m.portMerged, lab: m.lab, alerts: m.alerts }, null, 2), 'application/json'); }, 'primary sm'),
       button('Import settings', () => file.click(), 'sm'), file,
-      button('Clear everything', () => { if (confirm('Remove your name, watchlist and history from this browser?')) { resetMe(); location.reload(); } }, 'sm ghost'), out));
+      button('Clear everything', () => { if (confirm('Remove your name, watchlist, portfolio, paper accounts and history from this browser?')) { resetMe(); location.reload(); } }, 'sm ghost'), out));
 
   const pR = panel({ title: 'Recently viewed', span: 6 });
   const rec = getMe().recent;
@@ -141,7 +143,7 @@ async function settings(root) {
   }
   pA.body.append(read(
     cloudOn() ? 'Without signing in, everything still works and stays on this device.' : 'FinZoid works without an account. Every model runs in your browser, and your watchlist and settings stay on your device.',
-    'Shortcuts: <b>Ctrl+K</b> or <b>/</b> to search, <b>1</b> to <b>9</b> and <b>0</b> to switch module, <b>?</b> for help.'));
+    'Shortcuts: <b>Ctrl+K</b> or <b>/</b> to search, <b>?</b> for the keys that open each page.'));
   root.append(h('div', { class: 'grid' }, pP.el, pD.el, pR.el, pA.el));
 }
 
@@ -159,7 +161,7 @@ async function portfolio(root) {
   const msg = h('span', { class: 'sub' });
   const add = () => {
     const t = iT.value.trim().toUpperCase(), q = +iQ.value, p = +iP.value;
-    if (!U.has(t)) { msg.textContent = `${t || 'That'} is not one of the ${U.size} series in the Data Portal.`; return; }
+    if (!U.has(t)) { msg.textContent = `${t || 'That'} is not one of the ${U.size} stocks, ETFs and indices on FinZoid.`; return; }
     if (!(q > 0) || !(p > 0)) { msg.textContent = 'Enter a quantity and a buy price above zero.'; return; }
     const port = getMe().port.slice();
     const ex = port.find((x) => x.t === t);

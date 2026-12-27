@@ -1,0 +1,115 @@
+// The site map: sections in the sidebar, the pages in each, and the tabs of each page.
+// A tab is [id, label, source module, source tab, group]. The source module and tab default to the
+// page's own module and the same id, so a tab can be shown under a different page from the file that draws it.
+// Old addresses (for example #/stock/options) are sent to the new place by ALIAS below.
+
+export const LOAD = {
+  overview: () => import('./modules/overview.js'),
+  today: () => import('./modules/today.js'),
+  stock: () => import('./modules/stock.js'),
+  tech: () => import('./modules/tech.js'),
+  news: () => import('./modules/news.js'),
+  plab: () => import('./modules/plab.js'),
+  paper: () => import('./modules/paper.js'),
+  me: () => import('./modules/me.js'),
+  invest: () => import('./modules/invest.js'),
+  risk: () => import('./modules/risk.js'),
+  algo: () => import('./modules/algo.js'),
+  vol: () => import('./modules/vol.js'),
+  credit: () => import('./modules/credit.js'),
+  corp: () => import('./modules/corp.js'),
+  data: () => import('./modules/portal.js'),
+  about: () => import('./modules/about.js'),
+  legal: () => import('./modules/legal.js'),
+};
+
+export const SECTIONS = [
+  { id: 'home', label: null, items: [
+    { id: '', mod: 'overview', label: 'Home', icon: 'home', key: '1', sub: '', tabs: [['home', 'Home']] },
+  ] },
+  { id: 'markets', label: 'Markets', items: [
+    { id: 'today', mod: 'today', label: 'Market Today', icon: 'today', key: 't',
+      sub: 'What happened in Indian markets today, the risk forecast for tomorrow, big investors\' positions and companies under credit stress. Updated every weekday evening.',
+      tabs: [['brief', 'Summary'], ['volfc', 'Volatility forecast'], ['flows', 'FII and DII'], ['credit', 'Credit watch']] },
+    { id: 'stock', mod: 'stock', label: 'Stocks', icon: 'stock', key: 'q',
+      sub: 'Look up any NIFTY 500 stock or ETF, compare them, screen the market and see which sectors are moving.',
+      tabs: [['quote', 'Quote'], ['compare', 'Compare'], ['screen', 'Screener'], ['map', 'Market map'], ['rotation', 'Sector rotation'], ['season', 'Seasonality'], ['events', 'Results calendar'], ['liq', 'Liquidity']] },
+    { id: 'tech', mod: 'tech', label: 'Charts', icon: 'tech', key: 'c',
+      sub: 'Price charts with indicators explained in plain words, a daily scanner for chart setups and a tester for trading rules.',
+      tabs: [['chart', 'Chart'], ['scan', 'Scanner'], ['test', 'Strategy tester'], ['learn', 'How to read charts']] },
+    { id: 'options', mod: 'stock', label: 'Options', icon: 'options', key: 'o',
+      sub: 'Build option strategies on real NSE prices, see which options are cheap or expensive, and learn how each Greek moves.',
+      tabs: [['builder', 'Strategy builder', 'stock', 'options'], ['iv', 'IV rank and skew', 'today', 'iv'], ['greeks', 'Greeks', 'risk', 'options']] },
+    { id: 'news', mod: 'news', label: 'News', icon: 'news', key: '7',
+      sub: 'Indian market headlines, the tone of each one, a daily mood index and whether news really moves prices.',
+      tabs: [['feed', 'Latest'], ['pulse', 'Mood index'], ['study', 'Does news move prices?'], ['analyse', 'Score a headline'], ['label', 'Test the models']] },
+  ] },
+  { id: 'money', label: 'Your money', items: [
+    { id: 'plab', mod: 'plab', label: 'Portfolio', icon: 'plab', key: 'p',
+      sub: 'Enter what you hold and see its returns, risk, signals and a full report. Saved only in this browser.',
+      tabs: [
+        ['build', 'Enter holdings', null, null, 'Holdings'], ['track', 'Profit and loss', null, null, 'Holdings'], ['intel', 'Holdings check', null, null, 'Holdings'],
+        ['perf', 'Performance', null, null, 'Returns'], ['score', 'Score', null, null, 'Returns'], ['down', 'Downside', null, null, 'Returns'],
+        ['risk', 'Risk and VaR', null, null, 'Risk'], ['stress', 'Stress tests', null, null, 'Risk'], ['liq', 'Liquidity', null, null, 'Risk'], ['vol', 'Volatility forecast', null, null, 'Risk'],
+        ['signals', 'Signals', null, null, 'Signals'], ['sbt', 'Signal backtest', null, null, 'Signals'], ['outlook', 'Outlook', null, null, 'Signals'], ['actions', 'Decisions', null, null, 'Signals'],
+        ['opt', 'Optimise', null, null, 'Plan'], ['rebal', 'Rebalance', null, null, 'Plan'], ['sip', 'SIP backtest', null, null, 'Plan'], ['goal', 'Goal planner', null, null, 'Plan'],
+        ['report', 'Report (PDF)', null, null, 'Report'],
+      ] },
+    { id: 'paper', mod: 'paper', label: 'Paper Trading', icon: 'paper', key: 'x',
+      sub: 'Trade Indian and US stocks with virtual money at real prices, with real charges. No real money changes hands.',
+      tabs: [['trade', 'Trade'], ['history', 'History and results'], ['rules', 'Rules and charges']] },
+    { id: 'me', mod: 'me', label: 'Watchlist', icon: 'me', key: '0',
+      sub: 'Stocks you follow and your price alerts. Saved in this browser, no account needed.',
+      tabs: [['watch', 'Watchlist'], ['alerts', 'Price alerts'], ['settings', 'Settings and backup']] },
+    { id: 'plan', mod: 'invest', label: 'Calculators', icon: 'calc', key: 'k',
+      sub: 'Everyday money tools: your investor profile and asset mix, loan EMIs and prepayment, and bond prices and yields.',
+      tabs: [['planner', 'Investor profile', 'invest', 'planner'], ['loans', 'Loans and EMI', 'invest', 'loans'], ['bonds', 'Bond calculator', 'invest', 'bonds']] },
+  ] },
+  { id: 'research', label: 'Research and models', fold: true, items: [
+    { id: 'algo', mod: 'algo', label: 'Algo Trader', icon: 'algo', key: 'a',
+      sub: 'A machine-learning trading system for NIFTY 100 stocks with news sentiment and risk rules, tested on past data and paper-traded every evening.',
+      tabs: [['results', 'Backtest'], ['live', 'Live paper trading'], ['model', 'The model'], ['how', 'How it works']] },
+    { id: 'vol', mod: 'vol', label: 'Volatility', icon: 'vol', key: '2',
+      sub: 'Research on how rough Indian index volatility is, how long news is remembered, and which forecast works best.' },
+    { id: 'credit', mod: 'credit', label: 'Credit risk', icon: 'credit', key: '3',
+      sub: 'Default probabilities for NSE companies from their share prices, a sample loan book, and RBI\'s expected credit loss rules from 2027.' },
+    { id: 'risk', mod: 'risk', label: 'Market risk', icon: 'risk', key: '4',
+      sub: 'Value at risk and expected shortfall tested on 18 Indian and global series since 2015, correlations in calm and stress, and stress tests.',
+      tabs: [['var', 'VaR backtest'], ['corr', 'Correlation regimes'], ['stress', 'Portfolio stress']] },
+    { id: 'corp', mod: 'corp', label: 'Valuation', icon: 'corp', key: '5',
+      sub: 'Value a company, find what its share price assumes, price a merger and appraise a project with its real options.' },
+    { id: 'invest', mod: 'invest', label: 'Asset allocation', icon: 'invest', key: '6',
+      sub: 'Portfolio optimisers tested out of sample on Indian assets since 2015, and a monitor of the market regime.',
+      tabs: [['optimizer', 'Portfolio optimiser'], ['regime', 'Market regime']] },
+  ] },
+  { id: 'more', label: 'Data and more', items: [
+    { id: 'data', mod: 'data', label: 'Data and API', icon: 'data', key: '8',
+      sub: 'Clean Indian market data to download as CSV or JSON, the formulas behind it, and the FinZoid Python library.' },
+    { id: 'about', mod: 'about', label: 'About', icon: 'about', key: '9',
+      sub: 'Who built FinZoid, the research behind it, what is new and a glossary of terms.',
+      tabs: [['about', 'About'], ['research', 'Research findings', 'overview', 'research'], ['new', "What's new"], ['glossary', 'Glossary']] },
+  ] },
+];
+
+export const HIDDEN = [{ id: 'legal', mod: 'legal', label: 'Disclaimer and privacy', sub: 'How FinZoid may be used, what it collects (nothing), and where its data comes from.' }];
+
+export const ITEMS = [...SECTIONS.flatMap((s) => s.items.map((i) => ({ ...i, section: s }))), ...HIDDEN.map((i) => ({ ...i, hidden: true, section: null }))];
+export const findItem = (id) => ITEMS.find((i) => i.id === id);
+
+// Tabs of a page, filled in from the module's own list when the page does not set them.
+export function tabsOf(item, meta) {
+  const raw = item.tabs || (meta?.tabs || []).map(([id, label]) => [id, label]);
+  return raw.map(([id, label, src, srcTab, group]) => ({ id, label, src: src || item.mod, srcTab: srcTab || id, group: group || null }));
+}
+
+// Old address (module/tab) -> new address (page/tab), for tabs that moved to another page.
+export const ALIAS = {};
+for (const it of ITEMS) for (const t of it.tabs || []) {
+  const [id, , src, srcTab] = t;
+  const s = src || it.mod, st = srcTab || id;
+  const oldPage = ITEMS.find((x) => x.mod === s && (x.id === s || (s === 'data' && x.id === 'data')))?.id ?? s;
+  if (oldPage !== it.id || st !== id) ALIAS[`${oldPage}/${st}`] = `${it.id}/${id}`;
+}
+// Moved by hand: the old tracker is now Portfolio → Profit and loss; the old home page name
+ALIAS['me/port'] = 'plab/track';
+ALIAS['overview'] = '';

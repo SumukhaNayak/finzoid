@@ -1,7 +1,7 @@
 {
   "name": "FinZoid by Sumukha",
   "short_name": "FinZoid",
-  "description": "Quant and corporate finance terminal. Made by Sumukha K Nayak.",
+  "description": "Indian markets, portfolio tools and paper trading. Made by Sumukha K Nayak.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

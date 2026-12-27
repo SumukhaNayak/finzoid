@@ -223,7 +223,7 @@ async function trade(root, m, P, D, c) {
   pT.body.append(h('div', { class: 'pt-ticket' }, iS, dl, sSide, sType, h('div', { class: 'pt-row' }, iQ, iL), info, button(side === 'buy' ? 'Place order' : 'Place order', place, 'primary'), msg));
   preview();
 
-  const pP = panel({ title: 'Holdings', span: 7, flush: true, actions: rows.length ? [h('a', { class: 'btn sm', href: '#/plab/risk', onclick: () => { setMe({ lab: { ...(getMe().lab || {}), h: rows.map((r) => ({ id: (m === 'us' ? 'US:' : '') + r.t, w: +(r.w * 100).toFixed(1) })) } }); } }, 'Analyse risk in Portfolio Lab')] : [] });
+  const pP = panel({ title: 'Holdings', span: 7, flush: true, actions: rows.length ? [h('a', { class: 'btn sm', href: '#/plab/risk', onclick: () => { setMe({ lab: { ...(getMe().lab || {}), h: rows.map((r) => ({ id: (m === 'us' ? 'US:' : '') + r.t, w: +(r.w * 100).toFixed(1) })) } }); } }, 'Analyse in Portfolio')] : [] });
   pP.body.append(rows.length ? table({ columns: [{ key: 't', label: 'Symbol' }, { key: 'q', label: 'Qty', num: true }, { key: 'avg', label: 'Avg cost', num: true, fmt: (v) => fmt(v, 2) }, { key: 'px', label: 'Last', num: true, fmt: (v) => fmt(v, 2) },
     { key: 'val', label: 'Value', num: true, fmt: (v) => money(m, v) }, { key: 'pnl', label: 'P&L', num: true, fmt: (v) => money(m, v), cls: (v) => (v >= 0 ? 'pos' : 'neg') }, { key: 'ret', label: 'Return', num: true, fmt: (v) => spct(v), cls: (v) => (v >= 0 ? 'pos' : 'neg') },
     { key: 'd1', label: '1 day', num: true, fmt: (v) => spct(v, 2), cls: (v) => (v >= 0 ? 'pos' : 'neg') }, { key: 'w', label: 'Weight', num: true, fmt: (v) => pct(v, 0) },
@@ -307,9 +307,9 @@ function rules(root) {
     '<b>Prices.</b> End-of-day closing prices, updated every weekday evening for India and overnight for the US. Real-time exchange prices need a paid licence, so FinZoid does not show them.',
     '<b>Realistic fills (default).</b> A market order fills at the first closing price published after you place it. A limit buy fills at the first close at or below your price, a limit sell at or above it, and a stop-loss sells at the first close at or below your stop. Unfilled orders expire after 30 trading days. Because no order can fill at a price that was already known, results cannot be gamed.',
     '<b>Practice fills.</b> Market orders fill at once at the last close. Use this to learn the screens; results are marked as practice.',
-    '<b>Where it is saved.</b> In this browser. Sign in on <a href="#/me/settings">My FinZoid</a> to keep your accounts on all your devices.',
-    '<b>Trade from code.</b> The FinZoid Python library has the same accounts and rules, so you can run a strategy on a schedule: <code>pip install finzoid</code>, then <code>fz.PaperAccount("in").buy("INFY", 10)</code>. Examples on <a href="#/data/api">Data Portal → API</a>. Accounts made in Python are saved on that computer, separate from this browser.',
-    '<b>Risk tools.</b> Send your Indian holdings to <a href="#/plab/risk">Portfolio Lab</a> to see VaR, stress tests and beta for them.',
+    '<b>Where it is saved.</b> In this browser. Sign in under <a href="#/me/settings">Watchlist → Settings and backup</a> to keep your accounts on all your devices.',
+    '<b>Trade from code.</b> The FinZoid Python library has the same accounts and rules, so you can run a strategy on a schedule: <code>pip install finzoid</code>, then <code>fz.PaperAccount("in").buy("INFY", 10)</code>. Examples on <a href="#/data/api">Data and API → API and Python</a>. Accounts made in Python are saved on that computer, separate from this browser.',
+    '<b>Risk tools.</b> Send your Indian holdings to <a href="#/plab/risk">Portfolio</a> to see VaR, stress tests and beta for them.',
     'Paper trading is for learning. FinZoid gives no tips, takes no money and offers no prizes.'));
   const q = panel({ title: 'Charges included', span: 5, flush: true });
   const rows = [

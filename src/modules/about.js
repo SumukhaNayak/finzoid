@@ -1,53 +1,62 @@
-// About: the author, the projects behind each module, data sources and method notes.
+// About: what FinZoid is, the author, what each section is built on, data sources and limits.
 import { h, panel, read, table, debounce } from '../lib/ui.js';
 import { GLOSSARY } from '../lib/glossary.js';
 
-export const meta = { title: 'About', sub: 'Who built FinZoid, what it is built on, and its limits.', tabs: [['about', 'About'], ['new', "What's new"], ['glossary', 'Glossary']] };
+export const meta = { title: 'About', sub: 'What FinZoid is, who made it, what it is built on, and its limits.', tabs: [['about', 'About'], ['new', "What's new"], ['glossary', 'Glossary']] };
 
 export async function render(root, tab, params = {}) {
   if (tab === 'new') return whatsNew(root);
   if (tab === 'glossary') return glossary(root, params);
+  const what = panel({ title: 'What FinZoid is', span: 6 });
+  what.body.append(read(
+    'FinZoid is a free website and Android app for following the Indian market, checking a portfolio and practising trading with virtual money. It also keeps, in full, the finance research it grew out of.',
+    'There are no accounts, fees or adverts. Market data is refreshed by scheduled jobs, every calculation runs on your own device, and your watchlist, holdings and paper accounts stay in your browser unless you choose to sign in and sync them.',
+  ));
   const who = panel({ title: 'Made by Sumukha K Nayak', span: 6 });
   who.body.append(read(
-    'I am a dual-degree student at <b>BITS Pilani</b> (B.E. Chemical Engineering and M.Sc. Chemistry) with a minor in finance. FinZoid is where I put my finance research into a form that can be explored instead of read.',
-    'My interests are <b>market and credit risk</b>, volatility modelling, and corporate finance. Everything here started as a research paper, a model workbook or a case study, and was rebuilt as interactive tools.',
+    'I am a dual-degree student at <b>BITS Pilani</b> (B.E. Chemical Engineering and M.Sc. Chemistry) with a minor in finance. My work is on <b>market and credit risk</b>, volatility modelling and corporate finance.',
+    'FinZoid started as four of my research projects, rebuilt as tools that anyone can change and check. The everyday sections (portfolio, paper trading, stocks, charts, options, news) were added on top of them. Every tool names the authors of the theory it uses; the code is mine.',
   ));
-  const proj = panel({ title: 'Projects behind each module', span: 6 });
+  const proj = panel({ title: 'What each section is built on', span: 12 });
   proj.body.append(read(
-    '<b>Volatility Lab:</b> a research paper on rough volatility in NIFTY 50 and Bank Nifty. Noise-corrected Hurst estimates, a rough state-space model (Kalman filter on a Markov lift of the fractional kernel) with news and calendar effects, a 14-model forecasting race, rough Heston calibration to NSE options, and VaR/ES and portfolio tests.',
-    '<b>Credit Risk India:</b> Merton probability of default for 136 NSE-listed companies, validated on 13 real defaults (2017–2021). A hypothetical loan book with Basel IRB capital, Monte Carlo portfolio loss, stress tests, RBI\'s 2027 expected credit loss rules and wrong-way counterparty risk.',
-    '<b>Corporate Finance:</b> a review of Sun Pharma\'s $11.75 billion purchase of Organon (EPS, value, return, leverage and market tests, 20,000-run simulation) and a reverse DCF of Deepak Nitrite asking what return its new polycarbonate plant must earn. The analyzer generalises both into an engine that takes any company.',
-    '<b>Market Risk Desk:</b> an extension built for FinZoid on daily NSE index data: VaR and ES backtests, correlation regimes, stress replay and an options lab.',
-    '<b>Investments:</b> an extension built for FinZoid: a portfolio optimizer tested out of sample, a bond lab, a market regime monitor and an investor allocation planner. Each tool credits the researchers whose theory it uses; the implementation is mine.',
-    '<b>News and Sentiment:</b> an extension built for FinZoid: Indian market headlines from public feeds, scored with FinBERT (Araci 2019) and the Loughran–McDonald (2011) word lists, tagged to companies and themes, with an event study of the price reaction.',
-    '<b>Market Today:</b> an extension that runs the projects every evening: a market risk report (filtered historical VaR, volatility regime, breadth), next-day volatility forecasts from EWMA, GARCH, HAR and the rough-volatility predictor of Gatheral, Jaisson and Rosenbaum (2018) with an out-of-sample scoreboard and a live record, IV rank and skew for all F&O underlyings, NSE participant-wise open interest, and a daily Merton early-warning list for the 122 companies of the credit project.',
-    '<b>Data Portal:</b> an extension built for FinZoid: NSE bhavcopy and Yahoo Finance data cleaned into ready-to-use prices, returns, annualised statistics, volatility estimates, futures and option chains, free to download for study.',
+    '<b>Market Today:</b> an evening report run on fresh NSE data: filtered historical VaR, the volatility regime, breadth, next-day volatility forecasts (EWMA, GARCH, HAR and the rough-volatility predictor of Gatheral, Jaisson and Rosenbaum, 2018) with a public record, NSE participant-wise open interest, and a daily Merton early-warning list.',
+    '<b>Stocks, Charts and Options:</b> quotes, ratios, peers and a screener for the NIFTY 500 and 13 ETFs; candlestick charts with 14 indicators and a rule tester that counts charges; an options strategy builder on NSE option chains, IV rank and skew for every F&O underlying, and 15 Black–Scholes–Merton Greeks checked against finite differences.',
+    '<b>News:</b> headlines from public feeds scored with FinBERT (Araci, 2019) and the Loughran–McDonald (2011) word lists, tagged to companies and themes, with an event study of the price reaction.',
+    '<b>Portfolio:</b> your holdings valued at the last close, 69 performance measures, four VaR methods with a Kupiec backtest, crisis replays, liquidity measures (Amihud, Roll, Corwin–Schultz and others), rule-based signals with their past record, an optimiser, SIP and goal planners, and a PDF report.',
+    '<b>Paper Trading and Algo Trader:</b> virtual accounts for NSE and US stocks that fill only at prices published after the order, with Indian and US charges; and a gradient-boosting model for NIFTY 100 stocks with news sentiment and risk rules, tested walk-forward and paper-traded every evening.',
+    '<b>Volatility:</b> research on rough volatility in NIFTY 50 and Bank Nifty: noise-corrected Hurst estimates, a rough state-space model (a Kalman filter on a Markov lift of the fractional kernel) with news and calendar effects, a 14-model forecasting race and rough Heston calibration to NSE options.',
+    '<b>Credit risk:</b> Merton probability of default for 136 NSE-listed companies, checked on 13 real defaults (2017–2021); a hypothetical loan book with Basel IRB capital, Monte Carlo portfolio loss, stress tests, RBI\'s 2027 expected credit loss rules and wrong-way counterparty risk.',
+    '<b>Valuation:</b> a review of Sun Pharma\'s $11.75 billion purchase of Organon (EPS, value, return, leverage and market tests, 20,000-run simulation) and a reverse DCF of Deepak Nitrite asking what return its new polycarbonate plant must earn, generalised into an engine for any company.',
+    '<b>Market risk, Asset allocation and Calculators:</b> VaR and ES backtests on 18 series, correlation regimes and stress replays; optimisers tested out of sample, Black–Litterman and a regime monitor; an investor profile, a loan EMI planner and a bond calculator.',
+    '<b>Data and API:</b> NSE bhavcopy and Yahoo Finance data cleaned into prices, returns, statistics, volatility estimates, futures and option chains, free to download, with a Python library (pip install finzoid).',
   ));
   const data = panel({ title: 'Data', span: 6 });
   data.body.append(read(
-    'NSE daily index data from 2010 (Yahoo Finance and NSE), 5-minute NIFTY and Bank Nifty data from 2015, and NSE F&O bhavcopies (613 dates, 204,982 out-of-the-money option quotes).',
-    'Company prices and balance sheets (Yahoo Finance, screener.in), default dates from rating agency and debenture trustee notices, IBBI recovery data, CRISIL default studies.',
-    'Deal and company filings: SEC 8-K, DEFM14A and 10-Q for Organon, Sun Pharma and Deepak Nitrite annual reports and earnings calls.',
-    'The loan book is <b>hypothetical</b>: no bank publishes loan-level data, so each company is given a loan of 5% of its borrowings (Rs 25 to 1,500 crore). The companies, prices and defaults are real.',
+    'Prices: NSE and Yahoo Finance daily data from 2015 for 520 stocks, ETFs and indices, 46 US stocks and ETFs, and 30 mutual funds (AMFI NAVs). Delayed prices during market hours from Yahoo Finance, up to about 15 minutes late.',
+    'Derivatives: NSE F&O bhavcopies and option chains. Research data: 5-minute NIFTY and Bank Nifty data from 2015 and 204,982 out-of-the-money option quotes.',
+    'Companies: prices and balance sheets (Yahoo Finance, screener.in), default dates from rating agency and debenture trustee notices, IBBI recovery data, CRISIL default studies, and SEC and company filings for the two valuation cases.',
+    'The loan book in Credit risk is <b>hypothetical</b>: no bank publishes loan-level data, so each company is given a loan of 5% of its borrowings (Rs 25 to 1,500 crore). The companies, prices and defaults are real.',
   ));
-  const lim = panel({ title: 'Limits I state openly', span: 6 });
+  const lim = panel({ title: 'Known limits', span: 6 });
   lim.body.append(read(
-    'Volatility: H is quoted as a range (0.1 to 0.2). Forecast gains are significant at one day only. The Transformer denoiser was no better than ridge regression.',
-    'Credit: only 13 defaults, and the PD calibration uses the same sample. Most safe firms sit at the Basel PD floor of 3 basis points, so the model separates risky firms better than safe ones.',
-    'Corporate finance: both cases depend on forecasts of a single business line. The analyzer presets approximate the original workbooks inside a general model, and each preset says how close it gets.',
-    'Nothing on this site is investment advice.',
+    'Prices are delayed or end-of-day, never real-time exchange prices. Company ratios come from Yahoo Finance and can lag the latest results.',
+    'Algo Trader uses today\'s NIFTY 100 members for its whole history (survivorship bias), and its edge after charges is small. High-low spread estimators overstate the spreads of very liquid stocks.',
+    'Volatility: H is quoted as a range (0.1 to 0.2), and forecast gains are significant at one day only. Credit: only 13 defaults, and the PD calibration uses the same sample. Valuation: both cases depend on forecasts of a single business line.',
+    'Nothing on FinZoid is investment advice. FinZoid is not registered with SEBI.',
   ));
-  const tech = panel({ title: 'How the site works', span: 12 });
+  const tech = panel({ title: 'How it runs', span: 12 });
   tech.body.append(read(
-    'FinZoid is a static site: plain JavaScript with Plotly for charts, built with Vite. All calculations (variograms, fractional Brownian motion, Merton solver, Monte Carlo loss, VaR backtests, DCF, reverse DCF and simulations) run in the browser. The project outputs are stored as compact JSON files, so the site needs no server and can be hosted free.',
+    'FinZoid is a static site (plain JavaScript, Plotly charts, built with Vite) hosted free on GitHub Pages; the Android app carries the same pages. Scheduled jobs refresh the data: news every 3 hours, delayed prices every 10 minutes in market hours, and everything else at 8 pm IST on weekdays. All calculations, from VaR backtests and the Merton solver to DCFs and simulations, run in your browser, so no server sees your data.',
   ));
   const logo = h('div', { class: 'about-logo' },
     h('img', { class: 'brand-logo dark', src: './brand/logo-stacked-dark.svg', alt: 'FinZoid by Sumukha' }),
     h('img', { class: 'brand-logo light', src: './brand/logo-stacked-light.svg', alt: 'FinZoid by Sumukha' }));
-  root.append(logo, h('div', { class: 'grid' }, who.el, proj.el, data.el, lim.el, tech.el));
+  root.append(logo, h('div', { class: 'grid' }, what.el, who.el, proj.el, data.el, lim.el, tech.el));
 }
 
 const CHANGES = [
+  ['28 Dec 2026', 'FinZoid is reorganised. The menu has four sections (Markets, Your money, Research and models, Data and more), the home page shows the market, your watchlist, portfolio and paper account, and phones get a bottom bar and a full menu. New names: Portfolio Lab is now Portfolio (its tabs are grouped into Holdings, Returns, Risk, Signals, Plan and Report), Stock Desk is Stocks, Technical Lab is Charts, My FinZoid is Watchlist, and the research pages are Volatility, Credit risk, Market risk, Valuation and Asset allocation. Options now has its own page (strategy builder, IV rank and skew, Greeks), and Calculators holds the investor profile, loan EMI and bond calculators. Old links still work.'],
+  ['28 Dec 2026', 'Portfolio → Profit and loss: enter the average price you paid for each holding and see the value, profit or loss and last-day change. It uses the same holdings as the Holdings tab; holdings from the old My FinZoid tracker are moved in by themselves, with their buy prices.'],
   ['27 Dec 2026', 'Portfolio Lab takes quantities: type how many shares or fund units you own (as in your demat or fund statement) and FinZoid works out the weights and the real rupee value from the last prices. Weight entry is still there as the other option, and the Rebalance planner can start from these quantities.'],
   ['27 Dec 2026', 'FinZoid for Python: pip install finzoid (now on PyPI) gives the market data, Portfolio Lab numbers (CAGR, Sharpe, VaR and more for holdings given as quantities) and paper-trading accounts with the website\'s rules. Guide and examples on Data Portal → API.'],
   ['25 Dec 2026', 'Install FinZoid as an app: on Android, a bar offers Install and the sidebar has an Install app button. It adds FinZoid to the home screen with its icon, opens full screen and updates by itself, with no APK warnings. On other phones and computers the button shows the steps.'],

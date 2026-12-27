@@ -63,14 +63,15 @@ export async function render(root, tab, params = {}) {
     if (hsh.length) setLab({ h: hsh });
     history.replaceState(null, '', location.pathname + location.search + '#/plab/' + (tab || 'build'));
   }
+  await mergeOldTracker();
   const c = colors();
   const P = await prep();
   root.append(strip(P, tab));
-  if (tab !== 'build' && (P.empty || P.short)) {
-    root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, read(P.empty ? 'Your portfolio is empty. Open the <a href="#/plab/build">Build</a> tab and add a few holdings.' : 'These holdings share fewer than 60 trading days of history. Choose a longer window or a fund with more history on the <a href="#/plab/build">Build</a> tab.'))));
+  if (tab !== 'build' && tab !== 'track' && (P.empty || P.short)) {
+    root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, read(P.empty ? 'Your portfolio is empty. Open the <a href="#/plab/build">Enter holdings</a> tab and add what you own.' : 'These holdings share fewer than 60 trading days of history. Choose a longer window or a fund with more history on the <a href="#/plab/build">Enter holdings</a> tab.'))));
     return;
   }
-  const f = { build, perf, signals: (r, P, c) => sigTab(r, P, c, { getLab, setLab, rerender }), outlook: (r, P, c) => outlookTab(r, P, c, { getLab }), actions: (r, P, c) => decisionsTab(r, P, c, { getLab }), risk, down: (r, P, c) => downTab(r, P, c), score: (r, P, c) => scoreTab(r, P, c, { getLab }), liq, sbt, stress, vol, opt, rebal, sip, goal, intel, report }[tab] || build;
+  const f = { build, perf, signals: (r, P, c) => sigTab(r, P, c, { getLab, setLab, rerender }), outlook: (r, P, c) => outlookTab(r, P, c, { getLab }), actions: (r, P, c) => decisionsTab(r, P, c, { getLab }), risk, track, down: (r, P, c) => downTab(r, P, c), score: (r, P, c) => scoreTab(r, P, c, { getLab }), liq, sbt, stress, vol, opt, rebal, sip, goal, intel, report }[tab] || build;
   return f(root, P, c);
 }
 
@@ -96,10 +97,29 @@ const qStep = (id) => (id.startsWith('MF:') ? 1000 : id.startsWith('US:') ? 100 
 async function saveHoldings(hs, extra = {}) {
   const lab = { ...getLab(), ...extra };
   if (!isQty(lab)) { setLab({ ...extra, h: hs }); rerender(); return; }
+  setLab({ ...extra, ...(await weighHoldings(hs)), held: undefined }); rerender(); // typing quantities means these are your holdings again
+}
+// Weights (%) and total value from quantity × last price. A buy price (p) entered on the Profit and loss tab is kept.
+async function weighHoldings(hs) {
+  const old = new Map((getLab().h || []).map((x) => [x.id, x.p]));
   const px = await lastPrices(hs.map((x) => x.id));
   const vals = hs.map((x) => (+x.q || 0) * (px.get(x.id) || 0)), tot = vals.reduce((a, v) => a + v, 0);
-  const out = hs.map((x, i) => ({ id: x.id, q: +x.q || 0, w: tot ? +(vals[i] / tot * 100).toFixed(4) : 0 }));
-  setLab({ ...extra, h: out, held: undefined, ...(tot > 0 ? { value: Math.round(tot) } : {}) }); rerender(); // typing quantities means these are your holdings again
+  const out = hs.map((x, i) => { const bp = x.p > 0 ? x.p : old.get(x.id); return { id: x.id, q: +x.q || 0, w: tot ? +(vals[i] / tot * 100).toFixed(4) : 0, ...(bp > 0 ? { p: bp } : {}) }; });
+  return { h: out, ...(tot > 0 ? { value: Math.round(tot) } : {}) };
+}
+// The old separate tracker (My FinZoid → My portfolio, with buy prices) is folded into these holdings once.
+async function mergeOldTracker() {
+  const me = getMe(), port = me.port || [];
+  if (!port.length || me.portMerged || !isQty(getLab())) return;
+  const mine = me.lab && Array.isArray(me.lab.h) && me.lab.h.length;
+  const base = mine ? getLab().h.map((x) => ({ ...x })) : [];
+  for (const x of port) {
+    const ex = base.find((y) => y.id === x.t);
+    if (ex) { if (!(ex.p > 0)) ex.p = x.p; } else base.push({ id: x.t, q: x.q, p: x.p });
+  }
+  const M = await E.meta();
+  setLab({ ...(await weighHoldings(base.filter((x) => M.byId.has(x.id)))) });
+  setMe({ portMerged: true });
 }
 // Weights to quantities at the last price for a given amount (used for presets and when switching mode).
 async function toQty(hs, value) {
@@ -145,14 +165,6 @@ async function build(root, P, c) {
   pAdd.body.append(h('div', { class: 'wl-bar' }, modeSeg), h('div', { class: 'wl-bar' }, iA, list, iW, button('Add', add, 'primary sm'), msg),
     h('div', { class: 'plab-presets' }, h('span', { class: 'faint' }, 'Start from:'),
       ...PRESETS.map(([n, hs]) => button(n, () => usePreset(hs), 'sm')),
-      button('My portfolio (My FinZoid)', async () => {
-        const port = getMe().port || [];
-        if (!port.length) { msg.textContent = 'My FinZoid → My portfolio is empty.'; return; }
-        const q = new Map(); port.forEach((x) => q.set(x.t, (q.get(x.t) || 0) + x.q));
-        const hs = [...q].map(([id, n]) => ({ id, q: n }));
-        if (Q) saveHoldings(hs);
-        else { const px = await lastPrices(hs.map((x) => x.id)); const v = hs.map((x) => x.q * (px.get(x.id) || 0)), t = v.reduce((a, b) => a + b, 0) || 1; setLab({ h: hs.map((x, i) => ({ id: x.id, w: +(v[i] / t * 100).toFixed(1) })) }); rerender(); }
-      }, 'sm'),
       button('Clear', () => { setLab({ h: [] }); rerender(); }, 'sm ghost')),
     Q ? h('p', { class: 'sub', style: 'padding:0 14px 12px' }, 'Type the number of shares (or mutual fund units) you own, as shown in your demat or fund statement. FinZoid values each one at the last closing price; that total is used for the rupee figures (VaR, stress losses, the report). For an index, the quantity is in index units.') : '');
 
@@ -177,8 +189,8 @@ async function build(root, P, c) {
       ]),
       { key: 'x', label: '', nosort: true, fmt: (v, r) => h('button', { type: 'button', class: 'btn sm ghost', onclick: () => saveHoldings(getLab().h.filter((y) => y.id !== r.id)) }, 'Remove') },
     ], rows, maxHeight: 0 }));
-  if (Q && lab.held) pH.body.append(h('div', { class: 'wl-bar' }, h('span', { class: 'sub' }, 'These are the quantities of a mix applied from the Optimise tab, at the same total value. Your own quantities are kept: the Rebalance planner lists the orders to get from them to this mix.'),
-    button('Restore my quantities', () => saveHoldings(lab.held.map((x) => ({ ...x }))), 'sm'), h('a', { href: '#/plab/rebal', class: 'btn sm ghost' }, 'Rebalance planner')));
+  if (Q && lab.held) pH.body.append(h('div', { class: 'wl-bar' }, h('span', { class: 'sub' }, 'These are the quantities of a mix applied from the Optimise tab, at the same total value. Your own quantities are kept: the Rebalance tab lists the orders to get from them to this mix.'),
+    button('Restore my quantities', () => saveHoldings(lab.held.map((x) => ({ ...x }))), 'sm'), h('a', { href: '#/plab/rebal', class: 'btn sm ghost' }, 'Rebalance')));
   if (Q && rows.length) pH.body.append(h('p', { class: 'sub', style: 'padding:8px 14px' }, `Total value Rs ${Math.round(totVal).toLocaleString('en-IN')} at the last close. US holdings are shown in rupees at today's USD/INR rate.`));
   root.append(h('div', { class: 'grid' }, pAdd.el, pH.el));
   if (P.empty) return;
@@ -191,6 +203,57 @@ async function build(root, P, c) {
     h('div', { class: 's12' }, read(`Next: <a href="#/plab/risk">Risk and VaR</a>, <a href="#/plab/stress">Stress tests</a>, <a href="#/plab/opt">Optimise</a>, <a href="#/plab/goal">Goal planner</a>. Share this portfolio with others:`), shareBtn(P))));
   draw(cg, [line(P.A.dates, E.growth(P.r), 'Your portfolio', c.accent), line(P.A.dates, E.growth(P.rb), 'NIFTY 50', c.c[0], { line: { width: 1.4, color: c.c[0] } })],
     { yaxis: { title: { text: 'Rs' } }, hovermode: 'x unified', legend: { orientation: 'h', y: -0.15 } });
+}
+
+// ------------------------------------------------------------------ Profit and loss
+// Same holdings as the Holdings tab, valued at the last close, against the average price paid (entered here).
+async function track(root, P, c) {
+  const lab = getLab();
+  if (!isQty(lab)) {
+    root.append(read('Profit and loss needs quantities. On the <a href="#/plab/build">Enter holdings</a> tab, choose "Quantity (shares, units)" under "Enter holdings as".'));
+    return;
+  }
+  const M = await E.meta();
+  const hs = lab.h.filter((x) => x.q > 0 && M.byId.has(x.id));
+  if (!hs.length) { root.append(read('No holdings yet. Add what you own on the <a href="#/plab/build">Enter holdings</a> tab, then come back here to enter the price you paid for each.')); return; }
+  const maps = await Promise.all(hs.map((x) => E.priceMap(x.id).catch(() => null)));
+  const rows = hs.map((x, i) => {
+    const v = maps[i] ? [...maps[i].values()] : [], d = maps[i] ? [...maps[i].keys()] : [];
+    const px = v.length ? v[v.length - 1] : null, prev = v.length > 1 ? v[v.length - 2] : null;
+    const val = px != null ? x.q * px : null, cost = x.p > 0 ? x.q * x.p : null;
+    return { id: x.id, name: M.byId.get(x.id).name, q: x.q, p: x.p > 0 ? x.p : null, px, day: d[d.length - 1], val, cost,
+      pnl: cost != null && val != null ? val - cost : null, ret: cost ? val / cost - 1 : null, d1: px != null && prev ? px / prev - 1 : null, dRs: px != null && prev ? x.q * (px - prev) : null };
+  });
+  const V = rows.reduce((a, r) => a + (r.val || 0), 0);
+  const priced = rows.filter((r) => r.cost != null);
+  const Cst = priced.reduce((a, r) => a + r.cost, 0), Vp = priced.reduce((a, r) => a + r.val, 0);
+  const dRs = rows.reduce((a, r) => a + (r.dRs || 0), 0);
+  const tone = (v) => (v > 0 ? 'pos' : v < 0 ? 'neg' : '');
+  const k = kpis([
+    { l: 'Value', v: rs(V), d: `${rows.length} holdings, last close` },
+    { l: 'Invested', v: priced.length ? rs(Cst) : '–', d: priced.length === rows.length ? 'all buy prices entered' : `${priced.length} of ${rows.length} buy prices entered` },
+    { l: 'Profit or loss', v: priced.length ? rs(Vp - Cst) : '–', d: priced.length ? spct(Vp / Cst - 1) : 'enter buy prices below', tone: priced.length ? tone(Vp - Cst) : '' },
+    { l: 'Last day', v: rs(dRs), d: V ? spct(dRs / (V - dRs), 2) : '', tone: tone(dRs) },
+  ]);
+  const bpCell = (r) => {
+    const i = h('input', { type: 'number', value: r.p ?? '', min: 0, step: 'any', class: 'plab-w', placeholder: 'Rs', 'aria-label': 'Average buy price of ' + r.id });
+    i.addEventListener('change', () => { setLab({ h: getLab().h.map((y) => (y.id === r.id ? { ...y, p: +i.value > 0 ? +i.value : undefined } : y)) }); rerender(); });
+    return i;
+  };
+  const pT = panel({ title: 'Your holdings', sub: 'type the average price you paid for each', span: 12, flush: true });
+  pT.body.append(table({
+    columns: [
+      { key: 'name', label: 'Holding' },
+      { key: 'q', label: 'Quantity', num: true, fmt: (v) => v.toLocaleString('en-IN', { maximumFractionDigits: 3 }) },
+      { key: 'p', label: 'Avg buy price (Rs)', num: true, nosort: true, fmt: (v, r) => bpCell(r) },
+      { key: 'px', label: 'Last price (Rs)', num: true, fmt: (v) => (v == null ? '–' : fmt(v, 2)) },
+      { key: 'val', label: 'Value (Rs)', num: true, fmt: (v) => (v == null ? '–' : Math.round(v).toLocaleString('en-IN')) },
+      { key: 'pnl', label: 'Profit or loss (Rs)', num: true, fmt: (v) => (v == null ? '–' : Math.round(v).toLocaleString('en-IN')), cls: tone },
+      { key: 'ret', label: 'Return', num: true, fmt: (v) => (v == null ? '–' : spct(v)), cls: tone },
+      { key: 'd1', label: 'Last day', num: true, fmt: (v) => (v == null ? '–' : spct(v, 2)), cls: tone },
+    ], rows, maxHeight: 0, initialSort: ['val', -1] }));
+  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, k), pT.el,
+    h('div', { class: 's12' }, read('Quantities come from the <a href="#/plab/build">Enter holdings</a> tab; change them there. Prices are the last daily close, adjusted for splits and bonuses, and US holdings are in rupees at the day\'s USD/INR rate. Profit or loss is before tax and charges. Buy prices are saved only in this browser and also feed the "your buy price" column on the <a href="#/plab/signals">Signals</a> tab.'))));
 }
 
 function shareBtn(P) {
@@ -401,13 +464,15 @@ async function opt(root, P, c) {
 }
 
 // ------------------------------------------------------------------ Rebalance planner
-// Shares to buy or sell so that current holdings match the Portfolio Lab weights, with Indian delivery charges.
+// Shares to buy or sell so that current holdings match the weights on the Holdings tab, with Indian delivery charges.
 async function rebal(root, P, c) {
   const held = isQty(getLab()) ? getLab().held : null;
   const st = { src: held ? 'lab' : 'cash', cash: 500000, ...(getLab().rebal || {}) };
   if (st.src === 'lab' && !held) st.src = 'cash';
   const save = (patch) => { setLab({ rebal: { ...st, ...patch } }); rerender(); };
-  const srcSeg = seg({ label: 'Start from', options: [...(held ? [['lab', 'My quantities (before Optimise)']] : []), ['cash', 'Fresh money'], ['port', 'My portfolio (My FinZoid)'], ['paper', 'Paper account (India)']], value: st.src, onChange: (v) => save({ src: v }) });
+  const oldPort = (getMe().port || []).length && !getMe().portMerged;
+  if (st.src === 'port' && !oldPort) st.src = 'cash';
+  const srcSeg = seg({ label: 'Start from', options: [...(held ? [['lab', 'My quantities (before Optimise)']] : []), ['cash', 'Fresh money'], ...(oldPort ? [['port', 'My old tracker']] : []), ['paper', 'Paper account (India)']], value: st.src, onChange: (v) => save({ src: v }) });
   const cashIn = numInput({ label: st.src === 'cash' ? 'Amount to invest' : 'Add or withdraw cash', value: st.src === 'cash' ? st.cash : (st.extra || 0), suffix: 'Rs', onChange: (v) => save(st.src === 'cash' ? { cash: Math.max(0, v) } : { extra: v }) });
   // current holdings in quantities
   let cur = {};
@@ -440,12 +505,12 @@ async function rebal(root, P, c) {
     { l: 'Charges', v: rs(ch), d: pct((buys + sells) ? ch / (buys + sells) : 0, 2) + ' of the money traded' },
     { l: 'Cash left over', v: rs(total - rows.reduce((a, r) => a + (r.hv + (r.side === 'buy' ? r.tv : r.side === 'sell' ? -r.tv : 0)), 0) - ch), d: 'from rounding to whole shares' },
   ]);
-  const pT = panel({ title: 'Orders to reach your Portfolio Lab weights', sub: 'At the last close', span: 12, flush: true, actions: [button('Download (CSV)', () => downloadCSV('finzoid-rebalance.csv', rows.map((r) => ({ id: r.id, side: r.side, qty: Math.abs(r.dq), price: r.px, value: Math.round(r.tv), charges: r.ch.toFixed(2) }))), 'sm')] });
+  const pT = panel({ title: 'Orders to reach your target weights', sub: 'At the last close', span: 12, flush: true, actions: [button('Download (CSV)', () => downloadCSV('finzoid-rebalance.csv', rows.map((r) => ({ id: r.id, side: r.side, qty: Math.abs(r.dq), price: r.px, value: Math.round(r.tv), charges: r.ch.toFixed(2) }))), 'sm')] });
   pT.body.append(table({ columns: [{ key: 'name', label: 'Holding' }, { key: 'px', label: 'Last price (Rs)', num: true, fmt: (v) => fmt(v, 2) }, { key: 'have', label: 'You hold', num: true, fmt: (v) => fmt(v, v % 1 ? 3 : 0) }, { key: 'w0', label: 'Weight now', num: true, fmt: (v) => pct(v) }, { key: 'w1', label: 'Target', num: true, fmt: (v) => pct(v) },
     { key: 'dq', label: 'Order', num: true, fmt: (v, r) => (r.side ? `${r.side === 'buy' ? 'Buy' : 'Sell'} ${fmt(Math.abs(v), Math.abs(v) % 1 ? 3 : 0)}` : '–'), cls: (v) => (v > 0 ? 'pos' : v < 0 ? 'neg' : '') }, { key: 'tv', label: 'Value', num: true, fmt: (v) => rs(v) }, { key: 'ch', label: 'Charges', num: true, fmt: (v) => rs(v, 2) }],
     rows, maxHeight: 0, initialSort: ['w1', -1] }));
   root.append(h('div', { class: 'grid' }, h('div', { class: 's12 plab-goal' }, srcSeg, cashIn), h('div', { class: 's12' }, k), pT.el, h('div', { class: 's12' }, read(
-    'Targets are the weights on the Build tab (change them there, or use the Optimise tab). Holdings you own that are not in the mix are sold. 0.15% of the value is kept back for charges. Buys are rounded down to whole shares and sells rounded up, so the orders never need more cash than there is; fund units to three decimals; US shares to two decimals (fractional shares, priced in rupees).',
+    'Targets are the weights on the Holdings tab (change them there, or use the Optimise tab). Holdings you own that are not in the mix are sold. 0.15% of the value is kept back for charges. Buys are rounded down to whole shares and sells rounded up, so the orders never need more cash than there is; fund units to three decimals; US shares to two decimals (fractional shares, priced in rupees).',
     'Charges for Indian shares: STT 0.1%, stamp duty 0.015% on buys, exchange fees with GST and a DP charge of Rs 15.34 per stock sold; mutual fund purchases pay 0.005% stamp duty. Selling can create a capital gains tax bill, which is not shown. This is arithmetic for learning, not a recommendation.'))));
 }
 
@@ -631,7 +696,7 @@ async function liq(root, P, c) {
     `Days to sell: the position divided by ${pct(part, 0)} of the stock's average daily traded value over the last 60 days. Desks often cap an order at 10% to 20% of the day's volume so as not to push the price.`,
     'Exit cost: the square-root law of market impact (daily volatility times the square root of the position over daily traded value, Almgren et al. 2005; Toth et al. 2011) plus half the Corwin-Schultz spread estimate. The spread estimates come from daily highs and lows and overstate the spread of very liquid stocks, so treat the cost as an upper figure.',
     'Liquidity-adjusted VaR (Bangia, Diebold, Schuermann and Stroh 1999): the historical one-day 99% VaR plus half of (average spread + 3 standard deviations of the spread) on each holding: the extra loss from selling when spreads are wide.',
-    ...notes, 'See every stock and ETF ranked on the <a href="#/stock/liq">Stock Desk liquidity page</a>.'));
+    ...notes, 'See every stock and ETF ranked on the <a href="#/stock/liq">Stocks → Liquidity page</a>.'));
   root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, ctl), h('div', { class: 's12' }, k), pT.el, pS.el, pN.el));
   await draw(cS, [bars(Q.sched.map((x) => `${x.d} day${x.d > 1 ? 's' : ''}`), Q.sched.map((x) => x.sold * 100), 'Sold', c.accent, { hovertemplate: '%{x}: %{y:.1f}%<extra></extra>' })],
     { yaxis: { title: { text: '% of the portfolio' }, range: [0, 105] }, xaxis: { type: 'category' }, showlegend: false });

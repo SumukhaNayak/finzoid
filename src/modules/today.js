@@ -32,13 +32,13 @@ async function brief(root) {
     { l: 'Put-call ratio (OI)', v: f2(B.opt.pcr, 2), d: `max pain ${Number(B.opt.maxpain || 0).toLocaleString('en-IN')}` },
     { l: 'Breadth', v: `${B.breadth.adv} / ${B.breadth.dec}`, d: 'shares up / down', tone: B.breadth.adv >= B.breadth.dec ? 'pos' : 'neg' },
   ]);
-  const head = panel({ title: `Risk report · close of ${B.date}`, sub: `Market regime: ${B.regime}`, badge: 'live', span: 12,
+  const head = panel({ title: `Evening summary · close of ${B.date}`, sub: `Market regime: ${B.regime}`, badge: 'live', span: 12,
     actions: [button('Print or save as PDF', () => window.print(), 'sm')] });
   head.body.append(h('ul', { class: 'brief-list' }, ...B.highlights.map((x) => h('li', {}, x))));
   const mv = (rows, title) => {
     const p = panel({ title, span: 4, flush: true });
     p.body.append(table({ columns: [{ key: 0, label: 'Ticker' }, { key: 1, label: 'Name' }, { key: 2, label: 'Change', num: true, fmt: (v) => sg(v) + '%', cls: tone }],
-      rows: rows.map((r) => ({ 0: r[0], 1: r[1], 2: r[2] })), maxHeight: 0, onRowClick: (r) => { location.hash = `#/data/vol?t=${r[0]}`; } }));
+      rows: rows.map((r) => ({ 0: r[0], 1: r[1], 2: r[2] })), maxHeight: 0, onRowClick: (r) => { location.hash = `#/stock/quote?s=${encodeURIComponent(r[0])}`; } }));
     return p.el;
   };
   const pS = panel({ title: 'Sectors today', sub: 'Average move of NIFTY 100 stocks in each sector', span: 4 });
@@ -64,8 +64,8 @@ async function brief(root) {
   root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, k), head.el, mv(B.gainers, 'Top NIFTY 100 gainers'), mv(B.losers, 'Top NIFTY 100 losers'), pS.el, pF.el, pV.el, pU.el,
     h('div', { class: 's12' }, read(`Built ${B.built.replace('T', ' ')}. Sources: NSE bhavcopies and participant-wise open interest, Yahoo Finance prices, public news feeds. For study only, not investment advice.`))));
   const s = B.sectors.slice().reverse();
-  draw(cS, [bars(s.map((x) => x[1]), s.map((x) => x[0]), 'Change', s.map((x) => (x[1] >= 0 ? c.pos : c.neg)), { orientation: 'h', text: s.map((x) => x[2] + ' stocks'), hovertemplate: '%{y}: %{x:.2f}% (%{text})<extra></extra>' })],
-    { xaxis: { title: { text: 'Change today (%)' } }, margin: { l: 175 }, yaxis: { tickfont: { size: 10.5 } }, showlegend: false });
+  draw(cS, [bars(s.map((x) => x[1]), s.map((x) => x[0]), 'Change', s.map((x) => (x[1] >= 0 ? c.pos : c.neg)), { orientation: 'h', text: s.map((x) => x[2] + (x[2] === 1 ? ' stock' : ' stocks')), textposition: 'outside', cliponaxis: false, textfont: { size: 10 }, hovertemplate: '%{y}: %{x:.2f}% (%{text})<extra></extra>' })],
+    { xaxis: { title: { text: 'Change today (%)' }, range: (() => { const m = Math.max(...s.map((x) => Math.abs(x[1])), 0.5) * 1.7; return [Math.min(0, ...s.map((x) => x[1])) < 0 ? -m : -0.1 * m, m]; })() }, margin: { l: 175 }, yaxis: { tickfont: { size: 10.5 } }, showlegend: false });
 }
 
 // ------------------------------------------------------------------ volatility forecasts

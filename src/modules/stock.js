@@ -103,7 +103,7 @@ async function quote(root, c) {
     h('div', { class: 'sd-act' }, wb, h('a', { class: 'btn sm', href: `#/tech/chart?s=${encodeURIComponent(id)}` }, 'Full chart'),
       h('a', { class: 'btn sm', href: '#/stock/compare', onclick: () => { const cur1 = getD().cmp || ['RELIANCE', 'TCS', 'HDFCBANK', 'INFY']; setD({ cmp: [id, ...cur1.filter((x) => x !== id)].slice(0, 4) }); } }, 'Compare'),
       h('a', { class: 'btn sm', href: `#/paper/trade?m=${us ? 'us' : 'in'}&s=${encodeURIComponent(id.replace('US:', ''))}` }, 'Paper-trade'),
-      fo ? h('a', { class: 'btn sm', href: `#/stock/options?u=${encodeURIComponent(id)}` }, 'Options') : null));
+      fo ? h('a', { class: 'btn sm', href: `#/options/builder?u=${encodeURIComponent(id)}` }, 'Options') : null));
 
   // fundamentals
   let kF = null;
@@ -168,7 +168,7 @@ async function quote(root, c) {
   if (!us) { const lp = await liqPanel(id).catch(() => null); if (lp) extra.push(lp); }
   if (fo) {
     const p = panel({ title: 'Options market', sub: `implied volatility from NSE option prices, ${iv.date}`, span: 4,
-      actions: [h('a', { class: 'btn sm', href: `#/stock/options?u=${encodeURIComponent(id)}` }, 'Build a strategy')] });
+      actions: [h('a', { class: 'btn sm', href: `#/options/builder?u=${encodeURIComponent(id)}` }, 'Build a strategy')] });
     p.body.append(kpis([{ l: 'Implied volatility', v: fmt(fo.iv, 1) + '%', d: `IV rank ${fmt(fo.rank, 0)} of 100 over ${fo.n} days` },
       { l: 'Recent realised', v: fmt(fo.rv20, 1) + '%', d: '20-day' }, { l: 'Volatility premium', v: (fo.vrp >= 0 ? '+' : '') + fmt(fo.vrp, 1), d: 'implied minus realised, points', tone: fo.vrp > 0 ? '' : 'neg' },
       { l: 'Skew', v: fmt(fo.skew, 1), d: 'put IV minus call IV, points' }]));

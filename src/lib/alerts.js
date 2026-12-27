@@ -26,7 +26,7 @@ export function describe(a) {
   return a.kind === 'above' ? `${a.t} closes at or above ${cur}${a.v}` : a.kind === 'below' ? `${a.t} closes at or below ${cur}${a.v}` : `${a.t} moves ${a.v}% or more in a day`;
 }
 
-// Returns alerts that fired now. Each alert fires once; it can be re-armed on My FinZoid.
+// Returns alerts that fired now. Each alert fires once; it can be switched on again on the Watchlist page.
 export async function check() {
   const list = getMe().alerts || [];
   const fired = [];

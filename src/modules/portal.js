@@ -361,7 +361,7 @@ async function vol(root, params = {}) {
   const p3 = panel({ title: 'Return distribution', sub: 'daily returns vs a normal curve with the same volatility', badge: 'live', span: 6 });
   const c3 = chartBox(); p3.body.append(c3);
   root.append(h('div', { class: 'stack' }, k, h('div', { class: 'grid' }, pPick.el, pOpt.el, p1.el, p2.el, p3.el),
-    h('p', { class: 'desc' }, 'Theory: J.P. Morgan RiskMetrics (1996) for EWMA; Bollerslev (1986) GARCH; Parkinson (1980); Garman and Klass (1980); Rogers and Satchell (1991); Yang and Zhang (2000); Gatheral, Jaisson and Rosenbaum (2018) for rough volatility, with the noise correction from the Volatility Lab. Implementation: Sumukha K Nayak. ' + SRC_NOTE)));
+    h('p', { class: 'desc' }, 'Theory: J.P. Morgan RiskMetrics (1996) for EWMA; Bollerslev (1986) GARCH; Parkinson (1980); Garman and Klass (1980); Rogers and Satchell (1991); Yang and Zhang (2000); Gatheral, Jaisson and Rosenbaum (2018) for rough volatility, with the noise correction from the Volatility research page. Implementation: Sumukha K Nayak. ' + SRC_NOTE)));
   let outCSV = null;
   const upd = debounce(async () => {
     if (!st.t) return;
@@ -421,8 +421,8 @@ async function vol(root, params = {}) {
         { xaxis: { title: { text: 'Lag (days)' }, type: 'log' }, yaxis: { title: { text: 'Mean squared change in log vol' }, type: 'log' } });
       const gap = hc.H - hn.H;
       roughTxt.innerHTML = `Naive estimate <b>H = ${hn.H.toFixed(3)}</b>, noise-corrected <b>H = ${hc.H.toFixed(3)}</b>. ` + (gap > 0.02
-        ? 'The correction raises H: part of the apparent roughness was measurement noise, because one day\'s high and low is only a noisy reading of that day\'s volatility. This is the main finding of the Volatility Lab.'
-        : 'Here the fit finds no clear noise floor, so both estimates agree. A daily-range proxy cannot separate noise from roughness as well as intraday data can (the Volatility Lab uses 5-minute data), so treat this as indicative.') + ' Smooth, Brownian-like volatility would have H = 0.5.';
+        ? 'The correction raises H: part of the apparent roughness was measurement noise, because one day\'s high and low is only a noisy reading of that day\'s volatility. This is the main finding of the Volatility research.'
+        : 'Here the fit finds no clear noise floor, so both estimates agree. A daily-range proxy cannot separate noise from roughness as well as intraday data can (the Volatility research uses 5-minute data), so treat this as indicative.') + ' Smooth, Brownian-like volatility would have H = 0.5.';
     } else { roughTxt.textContent = 'This series has no reliable high and low prices, so roughness cannot be estimated.'; }
     const hist = M.histogram(r1.map((x) => x * 100), 70);
     const sd = M.std(r1) * 100, mu = M.mean(r1) * 100, bw = hist.w;
@@ -642,7 +642,7 @@ async function guide(root) {
     '<b>Constituents</b>: NSE NIFTY 100 list. <b>Futures and options</b>: NSE F&O bhavcopy, one file per trading day, rows with no open interest and no trades dropped. <b>Full market</b>: NSE cash-market bhavcopy.',
     '<b>Cleaning</b>: any price more than 40% away from its 21-day centred median is treated as a bad print and left blank (not filled). Non-positive prices are removed. Nothing is interpolated: a blank means no reliable data.',
     '<b>Adjusted prices</b> are scaled for splits, bonuses and dividends, so use them for returns. Use unadjusted close to match a price printed on a given day.',
-    '<b>How to cite</b>: "Data: NSE and Yahoo Finance, cleaned via FinZoid Data Portal (Sumukha K Nayak), accessed on [date]."',
+    '<b>How to cite</b>: "Data: NSE and Yahoo Finance, cleaned by FinZoid (Sumukha K Nayak), accessed on [date]."',
     '<b>Use</b>: for study, assignments and research. The underlying data belongs to NSE and Yahoo. Check their terms before any commercial use.'));
   const pU = panel({ title: 'Series available', badge: 'live', span: 12, flush: true });
   pU.body.append(table({ columns: [{ key: 't', label: 'Ticker' }, { key: 'n', label: 'Name' }, { key: 'g', label: 'Group' }, { key: 's', label: 'Sector' }, { key: 'from', label: 'From' }, { key: 'to', label: 'To' }, { key: 'miss', label: 'Blank days', num: true }], rows: uni.series, maxHeight: 420 }));

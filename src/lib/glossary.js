@@ -105,5 +105,5 @@ export const GLOSSARY = [
   ['Vanna', 'Derivatives', 'Change in an option\'s delta when implied volatility rises one point; equally, change in vega when the underlying moves. It matters for hedging skew and for risk reversals.'],
   ['Volga (vomma)', 'Derivatives', 'Change in vega when implied volatility rises one point: how convex an option\'s value is in volatility. Out-of-the-money options have the most; at-the-money options have almost none.'],
   ['Charm', 'Derivatives', 'Change in delta as one day passes with nothing else moving. Desks watch it before weekends and expiry, when delta hedges drift without any price move.'],
-  ['FinZoid score', 'Portfolio analysis', 'Portfolio Lab\'s rating out of 10, long term and short term. Each part turns one measure into points on a straight line between a poor and a strong level, and the weights add to 10. The parts and scales are shown on the Score tab.'],
+  ['FinZoid score', 'Portfolio analysis', 'The Portfolio page\'s rating out of 10, long term and short term. Each part turns one measure into points on a straight line between a poor and a strong level, and the weights add to 10. The parts and scales are shown on the Score tab.'],
 ];

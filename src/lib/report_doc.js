@@ -32,7 +32,7 @@ export function reportDoc(R) {
   const best = R.per.slice().sort((a, b) => b.contrib - a.contrib)[0];
   const n1 = R.dec.filter((d) => d.pri === 1).length, n2 = R.dec.filter((d) => d.pri === 2).length;
 
-  add({ t: 'title', brand: 'FinZoid by Sumukha', title: 'Portfolio Report', author: 'Portfolio Lab · Made by Sumukha K Nayak', date: `Data to ${longDate(R.date)}` });
+  add({ t: 'title', brand: 'FinZoid by Sumukha', title: 'Portfolio Report', author: 'FinZoid · Made by Sumukha K Nayak', date: `Data to ${longDate(R.date)}` });
   add({ t: 'abstract', text: `This report analyses a portfolio of ${n} holding${n > 1 ? 's' : ''} over ${R.days.toLocaleString('en-IN')} trading days, from ${longDate(R.start)} to ${longDate(R.date)} (history window: ${winName}${R.days < { '1y': 240, '3y': 740, '5y': 1240 }[R.window] ? '; it starts later because one holding has a shorter price history, and only days on which every holding has a price are used' : ''}). The portfolio grew at ${pc(M.cagr)} a year against ${pc(M.bcagr)} for the NIFTY 50, with volatility of ${pc(M.vol)} (NIFTY 50: ${pc(M.bvol)}), a Sharpe ratio of ${nm(M.sharpe)} (NIFTY 50: ${nm(M.bsharpe)}) and a worst fall of ${pc(M.mdd)}. ${top.name} carries the largest share of risk (${pc(top.risk, 0)} on ${pc(top.w, 0)} of the money). The rule checks in Section {{sec:dec}} raise ${n1} item${n1 === 1 ? '' : 's'} to act on and ${n2} to review.${R.score ? ` Combining all the models, the portfolio scores ${R.score.long.score.toFixed(1)} out of 10 for the long term and ${R.score.short.score.toFixed(1)} for the short term (Section {{sec:score}}).` : ''} All results come from past prices and stated rules; they are not investment advice.` });
 
   // 1 Summary

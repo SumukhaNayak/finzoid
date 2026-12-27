@@ -111,7 +111,7 @@ If an App Store version is wanted later, the `ios/` folder is a ready Xcode proj
 - Open the site on a phone and check the menu and charts.
 - Try the light theme (button at the bottom of the sidebar).
 - Install the APK on your own phone and try the Data Portal download (it opens the share sheet).
-- Put the link on your resume and LinkedIn as "FinZoid: interactive finance terminal".
+- Put the link on your resume and LinkedIn as "FinZoid: Indian markets, portfolio and paper-trading platform".
 
 ## Optional extras (all switched off until you add a key)
 

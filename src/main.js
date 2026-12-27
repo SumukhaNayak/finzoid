@@ -12,6 +12,7 @@ import { checkUpdate } from './lib/appupdate.js';
 import { installButton } from './lib/install.js';
 import { openSearch } from './lib/search.js';
 import { addRecent } from './lib/store.js';
+import { SECTIONS, ITEMS, LOAD, ALIAS, findItem, tabsOf } from './nav.js';
 // read before the first page saves anything: has this browser used FinZoid before?
 const WAS_HERE = (() => { try { return !!(localStorage.getItem('finzoid-visited') || localStorage.getItem('finzoid-me')); } catch (e) { return false; } })();
 
@@ -32,6 +33,9 @@ const ICON = {
   algo: 'M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3M6 6h12v12H6zM10 10h4v4h-4z',
   me: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm9 3-4.3-4.3',
+  menu: 'M4 6h16M4 12h16M4 18h16',
+  options: 'M3 18c4 0 5-12 9-12s5 12 9 12M3 18h18',
+  calc: 'M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM8 7h8M8 12h2M14 12h2M8 16h2M14 16h2',
   about: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 9a7 7 0 0 1 14 0',
 };
 const icon = (k) => {
@@ -42,34 +46,18 @@ const icon = (k) => {
   return s;
 };
 
-export const MODULES = [
-  { id: '', label: 'Overview', icon: 'home', key: '1', code: 'HOME', load: () => import('./modules/overview.js') },
-  { id: 'today', label: 'Market Today', icon: 'today', code: 'TODAY', load: () => import('./modules/today.js') },
-  { id: 'plab', label: 'Portfolio Lab', icon: 'plab', key: 'p', code: 'PLAB', load: () => import('./modules/plab.js') },
-  { id: 'algo', label: 'Algo Trader', icon: 'algo', key: 'a', code: 'ALGO', load: () => import('./modules/algo.js') },
-  { id: 'paper', label: 'Paper Trading', icon: 'paper', key: 'x', code: 'PAPER', load: () => import('./modules/paper.js') },
-  { id: 'tech', label: 'Technical Lab', icon: 'tech', key: 'c', code: 'TECH', load: () => import('./modules/tech.js') },
-  { id: 'stock', label: 'Stock Desk', icon: 'stock', key: 'q', code: 'DESK', load: () => import('./modules/stock.js') },
-  { id: 'vol', label: 'Volatility Lab', icon: 'vol', key: '2', code: 'VOL', load: () => import('./modules/vol.js') },
-  { id: 'credit', label: 'Credit Risk India', icon: 'credit', key: '3', code: 'CRDT', load: () => import('./modules/credit.js') },
-  { id: 'risk', label: 'Market Risk Desk', icon: 'risk', key: '4', code: 'MRSK', load: () => import('./modules/risk.js') },
-  { id: 'corp', label: 'Corporate Finance', icon: 'corp', key: '5', code: 'CORP', load: () => import('./modules/corp.js') },
-  { id: 'invest', label: 'Investments', icon: 'invest', key: '6', code: 'INVS', load: () => import('./modules/invest.js') },
-  { id: 'news', label: 'News & Sentiment', icon: 'news', key: '7', code: 'NEWS', load: () => import('./modules/news.js') },
-  { id: 'data', label: 'Data Portal', icon: 'data', key: '8', code: 'DATA', load: () => import('./modules/portal.js') },
-  { id: 'me', label: 'My FinZoid', icon: 'me', key: '0', code: 'ME', load: () => import('./modules/me.js') },
-  { id: 'about', label: 'About', icon: 'about', key: '9', code: 'ABOUT', load: () => import('./modules/about.js') },
-  { id: 'legal', label: 'Disclaimer and privacy', hidden: true, code: 'LEGAL', load: () => import('./modules/legal.js') },
-];
+export const MODULES = ITEMS; // kept for code that still imports it
 
 const sidebar = document.getElementById('sidebar');
 const view = document.getElementById('view');
 
+function closeDrawer() { document.body.classList.remove('drawer-open'); }
 function buildSidebar() {
-  const nav = h('nav', { class: 'nav' }, ...MODULES.filter((m) => !m.hidden).map((m) =>
-    h('a', { href: `#/${m.id}`, 'data-id': m.id }, icon(m.icon), h('span', { class: 't' }, m.label), h('span', { class: 'k' }, m.key || 'T'))));
+  const nav = h('nav', { class: 'nav', 'aria-label': 'Main' }, ...SECTIONS.map((sec) => h('div', { class: 'nav-sec' },
+    sec.label ? h('div', { class: 'nav-label' }, sec.label) : null,
+    ...sec.items.map((m) => h('a', { href: `#/${m.id}`, 'data-id': m.id, onclick: closeDrawer }, icon(m.icon), h('span', { class: 't' }, m.label))))));
   const themeBtn = h('button', { class: 'theme-btn', type: 'button', title: 'Switch between dark and light theme' });
-  const setLabel = () => { themeBtn.textContent = document.documentElement.dataset.theme === 'light' ? 'Dark theme' : 'Light theme'; };
+  const setLabel = () => { themeBtn.textContent = document.documentElement.dataset.theme === 'light' ? 'Dark mode' : 'Light mode'; };
   setLabel();
   themeBtn.addEventListener('click', () => {
     const t = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
@@ -79,15 +67,24 @@ function buildSidebar() {
     route(true);
   });
   sidebar.append(
-    h('a', { class: 'brand', href: '#/', title: 'FinZoid by Sumukha', 'aria-label': 'FinZoid by Sumukha, home' },
+    h('a', { class: 'brand', href: '#/', title: 'FinZoid by Sumukha', 'aria-label': 'FinZoid by Sumukha, home', onclick: closeDrawer },
       h('img', { class: 'brand-logo dark', src: './brand/logo-horizontal-dark.svg', alt: 'FinZoid by Sumukha', width: 178, height: 46 }),
-      h('img', { class: 'brand-logo light', src: './brand/logo-horizontal-light.svg', alt: 'FinZoid by Sumukha', width: 178, height: 46 }),
-      h('img', { class: 'brand-icon', src: './brand/mark-dark.svg', alt: 'FinZoid', width: 34, height: 30 })),
-    h('button', { type: 'button', class: 'search-btn', onclick: () => openSearch(MODULES), title: 'Search pages, stocks and headlines' }, icon('search'), h('span', {}, 'Search'), h('kbd', {}, 'Ctrl K')),
-    h('div', { class: 'nav-label' }, 'Modules'),
+      h('img', { class: 'brand-logo light', src: './brand/logo-horizontal-light.svg', alt: 'FinZoid by Sumukha', width: 178, height: 46 })),
+    h('button', { type: 'button', class: 'search-btn', onclick: () => { closeDrawer(); openSearch(); }, title: 'Search stocks, funds, pages and headlines' }, icon('search'), h('span', {}, 'Search'), h('kbd', {}, 'Ctrl K')),
     nav,
-    h('div', { class: 'side-foot' }, h('div', { class: 'fresh', id: 'fresh' }), installButton('theme-btn install-btn'), themeBtn, h('div', { class: 'made' }, 'Made by ', h('b', {}, 'Sumukha K Nayak'))),
+    h('div', { class: 'side-foot' }, h('div', { class: 'fresh', id: 'fresh' }), h('div', { class: 'side-btns' }, installButton('theme-btn install-btn'), themeBtn), h('div', { class: 'made' }, 'Made by ', h('b', {}, 'Sumukha K Nayak'))),
   );
+  // phone layout: a top bar with the menu and search, a drawer for the full menu, and a bottom bar for the main pages
+  const main = document.getElementById('main');
+  main.prepend(h('div', { class: 'mbar' },
+    h('button', { type: 'button', class: 'mbar-btn', 'aria-label': 'Open menu', onclick: () => document.body.classList.toggle('drawer-open') }, icon('menu')),
+    h('a', { class: 'mbar-brand', href: '#/', 'aria-label': 'FinZoid home' },
+      h('img', { class: 'brand-logo dark', src: './brand/logo-horizontal-dark.svg', alt: 'FinZoid', width: 124, height: 32 }),
+      h('img', { class: 'brand-logo light', src: './brand/logo-horizontal-light.svg', alt: 'FinZoid', width: 124, height: 32 })),
+    h('button', { type: 'button', class: 'mbar-btn', 'aria-label': 'Search', onclick: () => openSearch() }, icon('search'))));
+  document.body.append(h('div', { class: 'scrim', onclick: closeDrawer }),
+    h('nav', { class: 'bnav', 'aria-label': 'Main pages' }, ...[['', 'Home', 'home'], ['today', 'Market', 'today'], ['stock', 'Stocks', 'stock'], ['plab', 'Portfolio', 'plab'], ['paper', 'Trade', 'paper']].map(([id, l, ic]) =>
+      h('a', { href: `#/${id}`, 'data-id': id }, icon(ic), h('span', {}, l)))));
 }
 
 function parseHash() {
@@ -95,51 +92,69 @@ function parseHash() {
   const [path, query] = raw.split('?');
   const parts = path.split('/').filter(Boolean);
   const params = Object.fromEntries(new URLSearchParams(query || ''));
-  return { mod: parts[0] || '', tab: parts[1] || null, params };
+  return { mod: parts[0] || '', tab: parts[1] || null, params, query };
 }
 
 let current = { key: null, cleanup: null };
 
 let routeSeq = 0;
 async function route(force = false) {
-  const { mod, tab, params } = parseHash();
-  const found = MODULES.find((x) => x.id === mod);
-  const m = found || MODULES[0];
+  const { mod, tab, params, query } = parseHash();
+  // addresses from before the site was reorganised go to the tab's new place
+  const old = tab ? `${mod}/${tab}` : mod;
+  if (ALIAS[old] !== undefined && !(tab == null && findItem(mod))) {
+    location.replace('#/' + ALIAS[old] + (query ? '?' + query : ''));
+    return;
+  }
+  const found = findItem(mod);
+  const m = found || ITEMS[0];
   const key = `${m.id}/${tab || ''}?${new URLSearchParams(params).toString()}`; // a new symbol in the address is a new page
   if (!force && key === current.key && !params._) return;
   current.key = key;
-  sidebar.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('active', a.dataset.id === m.id));
+  document.querySelectorAll('.nav a, .bnav a').forEach((a) => a.classList.toggle('active', a.dataset.id === m.id));
+  closeDrawer();
   if (current.cleanup) { try { current.cleanup(); } catch (e) { /* ignore */ } current.cleanup = null; }
   purgeAll(view);
   view.innerHTML = '';
   const seq = ++routeSeq;
-  const mod_ = await m.load();
+  const own = await LOAD[m.mod]();
+  if (seq !== routeSeq) return;
+  const tabs = tabsOf(m, own.meta);
+  const t = tabs.find((x) => x.id === tab) || tabs[0];
+  const src = t.src === m.mod ? own : await LOAD[t.src]();
   if (seq !== routeSeq) return; // a newer navigation started while this page's code was loading
-  const meta = mod_.meta;
-  const tabId = tab && meta.tabs?.some((t) => t[0] === tab) ? tab : meta.tabs?.[0]?.[0];
-  const tabMeta = meta.tabs?.find((t) => t[0] === tabId);
-  const head = h('header', { class: 'page-head' },
-    h('div', { class: 'crumbs' }, h('span', { class: 'cmd' }, m.code), h('span', {}, (tabMeta && meta.tabs.length > 1 ? tabMeta[0].toUpperCase() : 'MAIN')), h('span', { class: 'go' }, '<GO>'), h('span', {}, 'FinZoid · ' + meta.title + (tabMeta && meta.tabs.length > 1 ? ' · ' + tabMeta[1] : ''))),
-    h('div', { class: 'page-title' }, h('h1', {}, meta.title), meta.sub ? h('p', {}, meta.sub) : null),
-    meta.tabs && meta.tabs.length > 1
-      ? h('nav', { class: 'tabs' }, ...meta.tabs.map(([id, label]) => h('a', { href: `#/${m.id}/${id}`, class: id === tabId ? 'active' : '' }, label)))
-      : h('div', { style: { height: '10px' } }));
-  const content = h('div', { class: 'content' });
+  const groups = [...new Set(tabs.map((x) => x.group).filter(Boolean))];
+  let tabBar = h('div', { style: { height: '12px' } });
+  if (groups.length) {
+    const inG = tabs.filter((x) => x.group === t.group);
+    tabBar = h('div', { class: 'tabwrap' },
+      h('nav', { class: 'tabs' }, ...groups.map((g) => h('a', { href: `#/${m.id}/${tabs.find((x) => x.group === g).id}`, class: g === t.group ? 'active' : '' }, g))),
+      inG.length > 1 ? h('nav', { class: 'subtabs' }, ...inG.map((x) => h('a', { href: `#/${m.id}/${x.id}`, class: x.id === t.id ? 'active' : '' }, x.label))) : null);
+  } else if (tabs.length > 1) {
+    tabBar = h('nav', { class: 'tabs' }, ...tabs.map((x) => h('a', { href: `#/${m.id}/${x.id}`, class: x.id === t.id ? 'active' : '' }, x.label)));
+  }
+  const isHome = m.id === '';
+  const head = isHome ? null : h('header', { class: 'page-head' },
+    h('div', { class: 'crumbs' }, m.section?.label ? h('span', {}, m.section.label) : null, m.section?.label ? h('span', { class: 'sep' }, '/') : null, h('a', { href: `#/${m.id}` }, m.label),
+      tabs.length > 1 ? h('span', { class: 'sep' }, '/') : null, tabs.length > 1 ? h('span', { class: 'here' }, t.label) : null),
+    h('div', { class: 'page-title' }, h('h1', {}, m.label), m.sub ? h('p', {}, m.sub) : null),
+    tabBar);
+  const content = h('div', { class: 'content' + (isHome ? ' home' : '') });
   const foot = h('footer', { class: 'site-foot' },
-    h('div', {}, h('b', {}, 'FinZoid'), ' · Made by ', h('b', {}, 'Sumukha K Nayak'), ' · BITS Pilani'),
-    h('div', {}, 'All models run in your browser. Labels show which numbers come from project outputs and which are simulated. Not investment advice.'),
+    h('div', {}, h('b', {}, 'FinZoid'), ' · Made by ', h('b', {}, 'Sumukha K Nayak')),
+    h('div', {}, 'Prices are delayed or end-of-day. Everything here is for learning and research, not investment advice.'),
     h('div', { class: 'foot-links' },
+      h('a', { href: '#/about' }, 'About'),
       h('a', { href: '#/legal' }, 'Disclaimer and privacy'),
       h('a', { href: 'https://github.com/SumukhaNayak/finzoid/issues', target: '_blank', rel: 'noopener' }, 'Report a problem'),
-      h('a', { href: '#', onclick: (e) => { e.preventDefault(); sharePage(meta.title); } }, 'Share this page'),
-      h('a', { href: '#', onclick: (e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); } }, 'Back to top')));
-  view.append(head, content, foot);
-  if (!found && mod) content.append(h('div', { class: 'read' }, h('p', {}, `There is no page called "${mod}". Showing the overview instead. Press Ctrl+K to search.`)));
-  if (m.id !== '' || tab) addRecent({ href: `#/${m.id}${tabId && meta.tabs?.length > 1 ? '/' + tabId : ''}`, title: meta.title + (tabMeta && meta.tabs.length > 1 ? ' · ' + tabMeta[1] : '') });
-  document.title = `${meta.title} | FinZoid by Sumukha`;
+      h('a', { href: '#', onclick: (e) => { e.preventDefault(); sharePage(m.label); } }, 'Share this page')));
+  view.append(...(head ? [head] : []), content, foot);
+  if (!found && mod) content.append(h('div', { class: 'read' }, h('p', {}, `There is no page called "${mod}". Showing the home page instead. Press Ctrl+K to search.`)));
+  if (!isHome) addRecent({ href: `#/${m.id}${tabs.length > 1 ? '/' + t.id : ''}`, title: m.label + (tabs.length > 1 ? ' · ' + t.label : '') });
+  document.title = isHome ? 'FinZoid by Sumukha | Indian markets, portfolio and paper trading' : `${tabs.length > 1 ? t.label + ' · ' : ''}${m.label} | FinZoid`;
   window.scrollTo({ top: 0 });
   try {
-    current.cleanup = await mod_.render(content, tabId, params) || null;
+    current.cleanup = await src.render(content, t.srcTab, params) || null;
   } catch (err) {
     console.error(err);
     content.append(h('div', { class: 'read' }, h('p', {}, 'Something went wrong while building this view: ' + err.message)));
@@ -148,7 +163,8 @@ async function route(force = false) {
 
 async function buildTape() {
   const tape = h('div', { class: 'tape', 'aria-label': 'Market tape' });
-  document.getElementById('main').prepend(tape);
+  const mb = document.querySelector('#main .mbar');
+  if (mb) mb.after(tape); else document.getElementById('main').prepend(tape);
   try {
     const { load } = await import('./lib/data.js');
     const mk = await load('market');
@@ -195,7 +211,7 @@ async function sharePage(title) {
 }
 function help() {
   if (document.querySelector('.sx-overlay')) return;
-  const rows = [['Ctrl K  or  /', 'Search pages, stocks, indices and headlines'], ['1 to 9, 0', 'Open a module (0 is My FinZoid)'], ['T  P  A  X  C  Q', 'Market Today, Portfolio Lab, Algo Trader, Paper Trading, Technical Lab'], ['?', 'Show this help'], ['Esc', 'Close a window']];
+  const rows = [['Ctrl K  or  /', 'Search stocks, funds, pages, terms and headlines'], ...ITEMS.filter((x) => x.key && !x.hidden).map((x) => [x.key.toUpperCase(), x.label]), ['?', 'Show this help'], ['Esc', 'Close a window']];
   const ov = h('div', { class: 'sx-overlay', onclick: (e) => { if (e.target === ov) ov.remove(); } },
     h('div', { class: 'sx-box help' }, h('h3', {}, 'Keyboard shortcuts'),
       h('table', { class: 'tbl' }, h('tbody', {}, ...rows.map(([k, v]) => h('tr', {}, h('td', {}, h('kbd', {}, k)), h('td', {}, v))))),
@@ -271,12 +287,12 @@ async function extras() {
   } catch (e) { /* alerts are optional */ }
   // one short note per release for people who used FinZoid before it
   try {
-    const REL = '2026-12-27a';
+    const REL = '2026-12-28a';
     const seen = localStorage.getItem('finzoid-release');
     localStorage.setItem('finzoid-release', REL);
     if (seen !== REL && WAS_HERE && !document.querySelector('.toast')) {
       const box = h('div', { class: 'toast alert-toast', role: 'status' }, h('b', {}, 'New on FinZoid'),
-        h('div', {}, 'Portfolio Lab now takes the number of shares you hold, and FinZoid has a Python library for data, portfolio numbers and paper trading.'),
+        h('div', {}, 'FinZoid has a new layout: a home page with the market and your own portfolio, a menu in four sections, and Portfolio tabs in groups. Some pages have new names; old links still work.'),
         h('div', {}, h('a', { href: '#/about/new', onclick: () => box.remove() }, "See what's new"), ' · ', h('a', { href: '#', onclick: (e) => { e.preventDefault(); box.remove(); } }, 'Close')));
       document.body.append(box); setTimeout(() => box.remove(), 20000);
     }
@@ -294,11 +310,12 @@ window.addEventListener('hashchange', () => route());
 // a module asks to redraw itself in place (keeps the scroll position)
 window.addEventListener('finzoid-rerender', async () => { const y = window.scrollY; await route(true); window.scrollTo(0, y); });
 window.addEventListener('keydown', (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(MODULES); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(); return; }
   if (e.target.matches('input, select, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key === '/') { e.preventDefault(); openSearch(MODULES); return; }
+  if (e.key === '/') { e.preventDefault(); openSearch(); return; }
   if (e.key === '?') { help(); return; }
-  const m = MODULES.find((x) => (x.key || (x.id === 'today' ? 't' : '')) === e.key.toLowerCase());
+  if (e.key === 'Escape') closeDrawer();
+  const m = ITEMS.find((x) => x.key && x.key === e.key.toLowerCase());
   if (m) location.hash = `#/${m.id}`;
 });
 route();

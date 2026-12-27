@@ -231,7 +231,7 @@ async function bonds(root) {
   const B = { face: 100, cpn: 0.0718, T: 10, freq: 2, y: 0.0739, shock: 100 };
   const k = kpis([]);
   const p0 = panel({ title: 'Bond calculator', span: 12 });
-  p0.body.append(h('p', { class: 'desc', html: 'Starts with a 10-year G-sec paying 7.18% half-yearly, priced at a 7.39% yield (the 10-year yield on 29 Oct 2026, the latest figure in my news notes). <b>Macaulay duration</b> is the average time to the cash flows, weighted by present value. <b>Modified duration</b> is the % price fall for a 1-point rise in yield. <b>Convexity</b> corrects for the curve in the price–yield line. <b>DV01</b> is the rupee change for 0.01% (1 basis point).' }),
+  p0.body.append(h('p', { class: 'desc', html: 'Starts with a 10-year G-sec paying 7.18% half-yearly, priced at a 7.39% yield (the 10-year yield on 29 Oct 2026; type today\'s yield to update it). <b>Macaulay duration</b> is the average time to the cash flows, weighted by present value. <b>Modified duration</b> is the % price fall for a 1-point rise in yield. <b>Convexity</b> corrects for the curve in the price–yield line. <b>DV01</b> is the rupee change for 0.01% (1 basis point).' }),
     h('div', { class: 'controls row' },
       numInput({ label: 'Face value', suffix: 'Rs', value: B.face, onChange: (v) => { B.face = v; upd(); } }),
       slider({ label: 'Coupon', min: 0, max: 0.15, step: 0.0005, value: B.cpn, fmt: (v) => pct(v, 2), onInput: (v) => { B.cpn = v; upd(); } }),
@@ -247,7 +247,7 @@ async function bonds(root) {
   const pts = [[0.25, 0.0610], [1, 0.0640], [2, 0.0665], [5, 0.0705], [10, 0.0739], [30, 0.0755]];
   const p3 = panel({ title: 'Yield curve: Nelson–Siegel fit', badge: 'ext', span: 7 });
   const ptBox = h('div', { class: 'controls row' });
-  const c3 = chartBox(); p3.body.append(h('p', { class: 'desc', html: 'The points are <b>illustrative</b>, not market quotes: only the 10-year (7.39%) comes from my notes, and the short end is set near the 6.00% repo rate. Type in today\'s FBIL or CCIL yields to fit the real curve. The fit chooses the decay τ by search and the three betas by least squares. β0 = long-run level, β1 = short minus long (slope), β2 = hump.' }), ptBox, c3);
+  const c3 = chartBox(); p3.body.append(h('p', { class: 'desc', html: 'The points are <b>illustrative</b>, not market quotes: only the 10-year (7.39%, 29 Oct 2026) is a market figure, and the short end is set near the 6.00% repo rate. Type in today\'s FBIL or CCIL yields to fit the real curve. The fit chooses the decay τ by search and the three betas by least squares. β0 = long-run level, β1 = short minus long (slope), β2 = hump.' }), ptBox, c3);
   const p4 = panel({ title: 'Immunisation: fund a payment with two bonds', span: 5 });
   const imm = { L: 100, H: 7, s: 2, l: 20 };
   const immBox = h('div', { class: 'controls row' },
@@ -395,7 +395,7 @@ async function regime(root) {
   const p1 = panel({ title: 'Signals', badge: 'live', span: 5 });
   p1.body.append(h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' }, h('tbody', {}, ...signals.map((s) => h('tr', {}, h('td', {}, h('span', { class: `chip ${s.on ? 'pos' : 'neg'}` }, s.on ? 'Yes' : 'No')), h('td', { class: 'wrap' }, s.s), h('td', { class: 'n' }, s.val)))))),
     h('p', { class: 'desc', style: { marginTop: '8px' } }, 'Simple trend and volatility rules, shown openly so you can judge them. Trend following on 200-day averages: Faber (2007); time-series momentum: Moskowitz, Ooi and Pedersen (2012). Implementation: Sumukha K Nayak. A description of the market, not a forecast.'));
-  const p2 = panel({ title: 'Macro snapshot', sub: 'from my December 2026 news notes, not live', badge: 'real', span: 7 });
+  const p2 = panel({ title: 'Macro snapshot', sub: 'figures as of December 2026, not live', badge: 'real', span: 7 });
   p2.body.append(h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' }, h('tbody', {}, ...[
     ['RBI repo rate', '6.00% (Dec 2026, +50 bp; 5.25% before October)'], ['India CPI inflation', '6.17% (Nov 2026); food 9.04%'], ['India real GDP growth', '7.9% (Q2 FY27)'],
     ['India 10-year G-sec', '7.39% (29 Oct 2026)'], ['USD/INR', 'about 92.3 to 92.4 (17 Dec 2026)'], ['Brent crude', 'about $87 to 88 (17 Dec 2026); near $120 in March'],
