@@ -21,6 +21,7 @@ export const LOAD = {
   data: () => import('./modules/portal.js'),
   about: () => import('./modules/about.js'),
   legal: () => import('./modules/legal.js'),
+  profile: () => import('./modules/profile.js'),
 };
 
 export const SECTIONS = [
@@ -59,7 +60,7 @@ export const SECTIONS = [
       sub: 'Trade Indian and US stocks with virtual money at real prices, with real charges. No real money changes hands.',
       tabs: [['trade', 'Trade'], ['history', 'History and results'], ['rules', 'Rules and charges']] },
     { id: 'me', mod: 'me', label: 'Watchlist', icon: 'me', key: '0',
-      sub: 'Stocks you follow and your price alerts. Saved in this browser, no account needed.',
+      sub: 'Stocks you follow and your price alerts, saved to your account.',
       tabs: [['watch', 'Watchlist'], ['alerts', 'Price alerts'], ['settings', 'Settings and backup']] },
     { id: 'plan', mod: 'invest', label: 'Calculators', icon: 'calc', key: 'k',
       sub: 'Everyday money tools: your investor profile and asset mix, loan EMIs and prepayment, and bond prices and yields.',
@@ -91,7 +92,8 @@ export const SECTIONS = [
   ] },
 ];
 
-export const HIDDEN = [{ id: 'legal', mod: 'legal', label: 'Disclaimer and privacy', sub: 'How FinZoid may be used, what it collects (nothing), and where its data comes from.' }];
+export const HIDDEN = [{ id: 'legal', mod: 'legal', label: 'Disclaimer and privacy', sub: 'How FinZoid may be used, what it keeps about you, and where its data comes from.' },
+  { id: 'profile', mod: 'profile', label: 'Profile', icon: 'me', sub: 'Your name, nickname, picture and a few words about you, saved to your account. Sign out here.' }];
 
 export const ITEMS = [...SECTIONS.flatMap((s) => s.items.map((i) => ({ ...i, section: s }))), ...HIDDEN.map((i) => ({ ...i, hidden: true, section: null }))];
 export const findItem = (id) => ITEMS.find((i) => i.id === id);

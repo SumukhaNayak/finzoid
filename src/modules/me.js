@@ -130,7 +130,7 @@ async function settings(root) {
       const u = await currentUser().catch(() => null);
       if (u) {
         box.append(read(`Signed in as <b>${u.email}</b>${u.app_metadata && u.app_metadata.provider === 'google' ? ' with Google' : ''}. Your watchlist, holdings, paper account, alerts and name are saved to your account and appear on every device where you sign in.`),
-          h('div', { style: { marginTop: '8px' } }, button('Sign out', async () => { await signOut(); paintAcc(); }, 'sm')));
+          h('div', { style: { marginTop: '8px', display: 'flex', gap: '8px' } }, h('a', { class: 'btn sm', href: '#/profile' }, 'Edit your profile'), button('Sign out', async () => { await signOut(); paintAcc(); }, 'sm')));
       } else {
         const em = h('input', { type: 'email', placeholder: 'you@example.com', 'aria-label': 'Email' });
         const out = h('span', { class: 'sub' });

@@ -2,6 +2,12 @@ import '@fontsource/inter/400.css';
 import '@fontsource/inter/500.css';
 import '@fontsource/inter/600.css';
 import '@fontsource/inter/700.css';
+import '@fontsource/bricolage-grotesque/latin-300.css';
+import '@fontsource/bricolage-grotesque/latin-400.css';
+import '@fontsource/bricolage-grotesque/latin-500.css';
+import '@fontsource/bricolage-grotesque/latin-600.css';
+import '@fontsource/bricolage-grotesque/latin-700.css';
+import '@fontsource/bricolage-grotesque/latin-800.css';
 import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/600.css';
 import './styles.css';
@@ -11,6 +17,7 @@ import { wireExternalLinks } from './lib/native.js';
 import { checkUpdate } from './lib/appupdate.js';
 import { installButton } from './lib/install.js';
 import { gateStart, gateCheck, gated, showGate, hideGate } from './lib/gate.js';
+import { who, avatar, refreshUser } from './lib/profile.js';
 import { openSearch } from './lib/search.js';
 import { addRecent } from './lib/store.js';
 import { SECTIONS, ITEMS, LOAD, ALIAS, findItem, tabsOf } from './nav.js';
@@ -52,11 +59,25 @@ export const MODULES = ITEMS; // kept for code that still imports it
 const sidebar = document.getElementById('sidebar');
 const view = document.getElementById('view');
 
+// The account chip in the sidebar and the round picture in the phone bar.
+function paintMe() {
+  const w = who();
+  const chip = document.querySelector('.side-me'), mb = document.querySelector('.mbar-me');
+  if (chip) {
+    chip.innerHTML = '';
+    chip.append(avatar(w, 30), h('span', { class: 'who' }, h('b', {}, w.name || (w.signedIn ? 'Your profile' : 'Not signed in')),
+      h('small', {}, w.nick ? '@' + w.nick : w.signedIn ? 'Profile and sign out' : 'Sign in to sync')));
+  }
+  if (mb) { mb.innerHTML = ''; mb.append(avatar(w, 28)); }
+}
+window.addEventListener('finzoid-me', paintMe);
+window.addEventListener('finzoid-user', paintMe);
 function closeDrawer() { document.body.classList.remove('drawer-open'); }
 function buildSidebar() {
   const nav = h('nav', { class: 'nav', 'aria-label': 'Main' }, ...SECTIONS.map((sec) => h('div', { class: 'nav-sec' },
     sec.label ? h('div', { class: 'nav-label' }, sec.label) : null,
     ...sec.items.map((m) => h('a', { href: `#/${m.id}`, 'data-id': m.id, onclick: closeDrawer }, icon(m.icon), h('span', { class: 't' }, m.label))))));
+  const meChip = h('a', { class: 'side-me', href: '#/profile', onclick: closeDrawer });
   const themeBtn = h('button', { class: 'theme-btn', type: 'button', title: 'Switch between dark and light theme' });
   const setLabel = () => { themeBtn.textContent = document.documentElement.dataset.theme === 'light' ? 'Dark mode' : 'Light mode'; };
   setLabel();
@@ -73,7 +94,7 @@ function buildSidebar() {
       h('img', { class: 'brand-logo light', src: './brand/logo-horizontal-light.svg', alt: 'FinZoid by Sumukha', width: 178, height: 46 })),
     h('button', { type: 'button', class: 'search-btn', onclick: () => { closeDrawer(); openSearch(); }, title: 'Search stocks, funds, pages and headlines' }, icon('search'), h('span', {}, 'Search'), h('kbd', {}, 'Ctrl K')),
     nav,
-    h('div', { class: 'side-foot' }, h('div', { class: 'fresh', id: 'fresh' }), h('div', { class: 'side-btns' }, installButton('theme-btn install-btn'), themeBtn), h('div', { class: 'made' }, 'Made by ', h('b', {}, 'Sumukha K Nayak'))),
+    h('div', { class: 'side-foot' }, meChip, h('div', { class: 'fresh', id: 'fresh' }), h('div', { class: 'side-btns' }, installButton('theme-btn install-btn'), themeBtn), h('div', { class: 'made' }, 'Made by ', h('b', {}, 'Sumukha K Nayak'))),
   );
   // phone layout: a top bar with the menu and search, a drawer for the full menu, and a bottom bar for the main pages
   const main = document.getElementById('main');
@@ -82,7 +103,9 @@ function buildSidebar() {
     h('a', { class: 'mbar-brand', href: '#/', 'aria-label': 'FinZoid home' },
       h('img', { class: 'brand-logo dark', src: './brand/logo-horizontal-dark.svg', alt: 'FinZoid', width: 124, height: 32 }),
       h('img', { class: 'brand-logo light', src: './brand/logo-horizontal-light.svg', alt: 'FinZoid', width: 124, height: 32 })),
-    h('button', { type: 'button', class: 'mbar-btn', 'aria-label': 'Search', onclick: () => openSearch() }, icon('search'))));
+    h('div', { class: 'mbar-r' }, h('button', { type: 'button', class: 'mbar-btn', 'aria-label': 'Search', onclick: () => openSearch() }, icon('search')),
+      h('a', { class: 'mbar-me', href: '#/profile', 'aria-label': 'Your profile' }))));
+  paintMe();
   document.body.append(h('div', { class: 'scrim', onclick: closeDrawer }),
     h('nav', { class: 'bnav', 'aria-label': 'Main pages' }, ...[['', 'Home', 'home'], ['today', 'Market', 'today'], ['stock', 'Stocks', 'stock'], ['plab', 'Portfolio', 'plab'], ['paper', 'Trade', 'paper']].map(([id, l, ic]) =>
       h('a', { href: `#/${id}`, 'data-id': id }, icon(ic), h('span', {}, l)))));
@@ -291,12 +314,12 @@ async function extras() {
   } catch (e) { /* alerts are optional */ }
   // one short note per release for people who used FinZoid before it
   try {
-    const REL = '2026-12-28a';
+    const REL = '2026-12-28b';
     const seen = localStorage.getItem('finzoid-release');
     localStorage.setItem('finzoid-release', REL);
     if (seen !== REL && WAS_HERE && !document.querySelector('.toast')) {
       const box = h('div', { class: 'toast alert-toast', role: 'status' }, h('b', {}, 'New on FinZoid'),
-        h('div', {}, 'FinZoid has a new layout: a home page with the market and your own portfolio, a menu in four sections, and Portfolio tabs in groups. Some pages have new names; old links still work.'),
+        h('div', {}, 'FinZoid has a new look: a front page for the market, an order ticket in Paper Trading, and your own profile (name, nickname, picture). Click your name at the bottom of the menu to set it up.'),
         h('div', {}, h('a', { href: '#/about/new', onclick: () => box.remove() }, "See what's new"), ' · ', h('a', { href: '#', onclick: (e) => { e.preventDefault(); box.remove(); } }, 'Close')));
       document.body.append(box); setTimeout(() => box.remove(), 20000);
     }
@@ -325,10 +348,11 @@ window.addEventListener('keydown', (e) => {
 });
 gateStart();
 route();
-gateCheck().then((changed) => { if (changed) route(true); }).catch(() => {});
+gateCheck().then((changed) => { if (changed) route(true); }).catch(() => {}).finally(() => refreshUser().catch(() => {}));
 // signed in or out (app: back from Google; any device: Sign out)
 window.addEventListener('finzoid-auth', async (e) => {
   await gateCheck().catch(() => {});
+  refreshUser().catch(() => {});
   if (e.detail && e.detail.error && gated()) showGate(e.detail.error); else route(true);
 });
 import('./lib/cloud.js').then((c) => c.listenAppSignIn()).catch(() => {});

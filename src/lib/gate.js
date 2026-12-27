@@ -49,8 +49,14 @@ const pctS = (v, d = 2) => (v >= 0 ? '+' : '−') + Math.abs(100 * v).toFixed(d)
 // (a block per year: weeks across, Monday to Friday down). Point at a day to see what
 // Rs 10,000 put in that day is worth at the last close.
 async function drawMosaic(box, read, onData) {
-  const [px, cal] = await Promise.all([load('portal/px/NIFTY50'), load('portal/cal')]);
-  const C = px.c, D = C.map((_, i) => cal[px.s + i]), n = C.length;
+  const [px, cal, L] = await Promise.all([load('portal/px/NIFTY50'), load('portal/cal'),
+    import('./live.js').then(async (L) => { await L.ready(); return L; }).catch(() => null)]);
+  const C = px.c.slice(), D = C.map((_, i) => cal[px.s + i]);
+  // the evening file has every close up to the last one; during market hours today's square is added from the delayed price
+  let live = false;
+  const q = L ? L.quote('NIFTY50') : null;
+  if (q && q.p && q.date > D[D.length - 1] && (new Date(q.date + 'T00:00:00Z').getUTCDay() + 6) % 7 < 5) { C.push(q.p); D.push(q.date); live = !!q.open; }
+  const n = C.length;
   const R = C.map((c, i) => (i ? c / C[i - 1] - 1 : 0));
   const years = [...new Set(D.map((d) => d.slice(0, 4)))];
   // grid position of each day; the one Saturday session (Budget day, 1 Feb 2025) has no square of its own
@@ -61,11 +67,12 @@ async function drawMosaic(box, read, onData) {
     return { y: years.indexOf(String(y)), col: Math.floor(((t - j1) / 864e5 + off) / 7), row: wd, wd };
   });
   const iLow = D.indexOf('2020-03-23') >= 0 ? D.indexOf('2020-03-23') : R.indexOf(Math.min(...R));
-  onData({ n, up: R.filter((x, i) => i && x > 0).length, down: R.filter((x) => x < 0).length, d0: D[0] });
+  onData({ n, up: R.filter((x, i) => i && x > 0).length, down: R.filter((x) => x < 0).length, d0: D[0], last: D[n - 1], lastR: R[n - 1], live });
 
   const cv = h('canvas', { class: 'gz-cv', 'aria-hidden': 'true' });
   const tip = h('div', { class: 'gz-ring' });
-  box.append(cv, tip);
+  const now = h('div', { class: 'gz-now' + (live ? ' live' : ''), title: live ? 'Today, still trading' : 'The latest close' });
+  box.append(cv, now, tip);
   const css = getComputedStyle(document.documentElement);
   const UP = css.getPropertyValue('--pos').trim() || '#34c77b', DN = css.getPropertyValue('--neg').trim() || '#f06262';
   const FLAT = css.getPropertyValue('--line').trim() || '#1a1f27', LAB = css.getPropertyValue('--muted').trim() || '#8b95a5';
@@ -110,6 +117,7 @@ async function drawMosaic(box, read, onData) {
       g.globalAlpha = a; g.fillStyle = c; g.fillRect(x, y, G.sq, G.sq);
     }
     g.globalAlpha = 1;
+    if (upto >= n) { const [x, y] = xy(n - 1); now.style.cssText = `left:${x - 3}px;top:${y - 3}px;width:${G.sq + 6}px;height:${G.sq + 6}px`; now.classList.add('on'); }
   };
   const show = (i, auto) => {
     const v = 10000 * C[n - 1] / C[i];
@@ -117,10 +125,10 @@ async function drawMosaic(box, read, onData) {
     const cagr = yrs > 0.5 ? Math.pow(v / 10000, 1 / yrs) - 1 : null;
     read.innerHTML = '';
     read.append(
-      h('div', { class: 'gz-day' }, h('b', {}, day(D[i])), h('span', {}, WD[pos[i].wd] + (auto ? ' · the worst day in this record' : ''))),
+      h('div', { class: 'gz-day' }, h('b', {}, day(D[i])), h('span', {}, WD[pos[i].wd] + (auto ? ' · the worst day in this record' : i === n - 1 ? (live ? ' · today, still trading' : ' · the newest square') : ''))),
       h('div', { class: 'gz-move ' + (R[i] >= 0 ? 'pos' : 'neg') }, i ? pctS(R[i]) : '—', h('span', {}, `NIFTY 50 closed at ${num(C[i])}`)),
       h('div', { class: 'gz-val' }, h('span', {}, 'Rs 10,000 put in that day is'), h('b', {}, rupees(v)),
-        h('span', {}, `at the ${day(D[n - 1])} close` + (cagr != null ? `, ${pctS(cagr, 1).replace('+', '')} a year` : ''))));
+        h('span', {}, (live ? `at today's delayed price` : `at the ${day(D[n - 1])} close`) + (cagr != null ? `, ${pctS(cagr, 1).replace('+', '')} a year` : ''))));
     const [x, y] = xy(i);
     tip.style.cssText = `left:${x - 2}px;top:${y - 2}px;width:${G.sq + 4}px;height:${G.sq + 4}px`;
     tip.classList.add('on');
@@ -186,11 +194,12 @@ export function showGate(error) {
       h('div', { class: 'gate-erow' }, em, send));
   }
 
-  const hN = h('span', { class: 'gx-n' }, '2,949');
+  const hN = h('span', { class: 'gx-n' }, (() => { try { return localStorage.getItem('finzoid-days') || '2,950'; } catch (e) { return '2,950'; } })());
   const kick = h('div', { class: 'gx-kick' }, h('i', {}), 'NIFTY 50 · every trading day since January 2015');
   const board = h('div', { class: 'gz' });
   const read = h('div', { class: 'gz-read' });
-  const legend = h('div', { class: 'gz-leg' }, h('span', { class: 'k up' }), 'up day', h('span', { class: 'k dn' }), 'down day', h('em', {}, 'brighter = bigger move'));
+  const newest = h('span', {}, 'newest day');
+  const legend = h('div', { class: 'gz-leg' }, h('span', { class: 'k up' }), 'up day', h('span', { class: 'k dn' }), 'down day', h('span', { class: 'k nw' }), newest, h('em', {}, 'brighter = bigger move'));
   const count = h('b', {}, '520');
 
   el = h('div', { class: 'gate gx', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'gate-h' },
@@ -202,8 +211,8 @@ export function showGate(error) {
     h('main', { class: 'gx-body' },
       h('section', { class: 'gx-copy' },
         kick,
-        h('h1', { class: 'gx-h' }, hN, ' trading days.', h('em', {}, 'Pick one.')),
-        h('p', { class: 'gx-p' }, 'Each square below is one real day on the NIFTY 50: green when it closed up, red when it closed down. Point at any day to see what Rs 10,000 put in then is worth now.')),
+        h('h1', { class: 'gx-h' }, hN, ' days of the NIFTY 50.', h('em', {}, 'Which one would you have bought?')),
+        h('p', { class: 'gx-p' }, 'One square for every day the market has opened since January 2015: green when the NIFTY 50 closed up, red when it closed down. A new square is added after every close. Point at any day to see what Rs 10,000 put in then is worth now.')),
       h('section', { class: 'gx-card' }, h('i', { class: 'c1' }), h('i', { class: 'c2' }), h('i', { class: 'c3' }), h('i', { class: 'c4' }),
         h('h2', { id: 'gate-h' }, 'Sign in to FinZoid'),
         h('p', { class: 'gx-cp' }, 'Free, with no ads. One account keeps your watchlist, holdings and paper trades on every device you use.'),
@@ -226,6 +235,8 @@ export function showGate(error) {
 
   drawMosaic(board, read, (m) => {
     hN.textContent = m.n.toLocaleString('en-IN');
+    try { localStorage.setItem('finzoid-days', hN.textContent); } catch (e) { /* private mode */ }
+    newest.textContent = m.live ? 'today, still trading' : `newest: ${day(m.last)}`;
     kick.lastChild.textContent = `NIFTY 50 · every trading day since ${day(m.d0)}`;
     el.querySelector('.gx-ud b').textContent = `${m.up.toLocaleString('en-IN')} / ${m.down.toLocaleString('en-IN')}`;
   }).catch(() => board.classList.add('none'));

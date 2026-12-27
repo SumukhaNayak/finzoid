@@ -90,13 +90,18 @@ export async function listenAppSignIn() {
 
 const authChanged = (error) => window.dispatchEvent(new CustomEvent('finzoid-auth', { detail: { error } }));
 
+// Save the latest changes first, then sign out and clear this device, so the next person here starts empty.
 export async function signOut() {
   const sb = await client();
+  try { const { data } = await sb.auth.getSession(); if (data.session) await push(sb, data.session.user); } catch (e) { /* offline: the saved copy stays as it was */ }
   await sb.auth.signOut();
+  try { ['finzoid-me', 'finzoid-me-at', 'finzoid-user'].forEach((k) => localStorage.removeItem(k)); } catch (e) { /* private mode */ }
+  window.dispatchEvent(new CustomEvent('finzoid-me'));
+  window.dispatchEvent(new CustomEvent('finzoid-user'));
   authChanged();
 }
 
-const pick = (m) => ({ name: m.name, watch: m.watch, port: m.port, lab: m.lab, paper: m.paper, alerts: m.alerts });
+const pick = (m) => ({ name: m.name, profile: m.profile, watch: m.watch, port: m.port, lab: m.lab, paper: m.paper, alerts: m.alerts });
 
 // Pull the saved copy (newer one wins) and then keep pushing local changes.
 let pushing = false;
