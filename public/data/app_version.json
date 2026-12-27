@@ -1,7 +1,7 @@
 {
-  "code": 12,
-  "name": "2.1",
+  "code": 13,
+  "name": "2.2",
   "apk": "https://github.com/SumukhaNayak/finzoid/releases/latest/download/FinZoid.apk",
-  "notes": "New layout: a home page with the market, top movers, news and your own watchlist, portfolio and paper account; a bottom bar and a full menu on phones; Portfolio tabs in groups with a new Profit and loss tab; Options and Calculators pages.",
+  "notes": "Sign in with Google, your own profile (name, nickname, picture, sign out), a new home page, an order ticket in Paper Trading and new headline fonts.",
   "date": "2026-12-28"
 }
