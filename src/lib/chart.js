@@ -30,7 +30,9 @@ function axis(c, extra = {}) {
   return {
     gridcolor: c.grid, zerolinecolor: c.line2, linecolor: c.line2, tickcolor: c.line2,
     tickfont: { color: c.muted, size: 11 }, title: { font: { color: c.muted, size: 11.5 } },
-    automargin: true, showspikes: false, ...extra,
+    automargin: true, showspikes: false,
+    // plain numbers with thousands separators instead of 5M or 1.000001M
+    exponentformat: 'none', separatethousands: true, ...extra,
   };
 }
 

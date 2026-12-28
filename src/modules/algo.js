@@ -112,7 +112,14 @@ async function live(root, c) {
   const D = a.eq.map((e) => e[0]);
   const tr2 = [line(D, a.eq.map((e) => e[1]), 'With news filter', c.accent), line(D, b.eq.map((e) => e[1]), 'Without news filter', c.c[2])];
   if (n0) tr2.push(line(L.nifty.map((x) => x[0]), L.nifty.map((x) => L.cash0 * x[1] / n0), 'NIFTY 50 (same Rs 10 lakh)', c.c[0], { line: { width: 1.2, dash: 'dot', color: c.c[0] } }));
-  draw(c1, tr2, { yaxis: { title: { text: 'Rs' } }, hovermode: 'x unified', legend: { orientation: 'h', y: -0.15 }, ...(D.length < 2 ? { xaxis: { type: 'category' } } : {}) });
+  if (D.length < 3) {
+    c1.replaceWith(h('div', { class: 'pt-empty' }, h('h4', {}, `Started on ${D[0] || L.start || 'the first evening'}.`),
+      h('p', {}, `Both books began with Rs 10 lakh. The chart appears after three evenings of results, so a single day's move is not drawn as a trend. Values so far are in the figures above.`)));
+  } else {
+    // keep a sensible scale while the books have barely moved
+    const vals = [...a.eq, ...b.eq].map((e) => e[1]), lo = Math.min(...vals), hi = Math.max(...vals), pad = Math.max((hi - lo) * 0.15, L.cash0 * 0.005);
+    draw(c1, tr2, { yaxis: { title: { text: 'Rs' }, range: [lo - pad, hi + pad] }, hovermode: 'x unified', legend: { orientation: 'h', y: -0.15 } });
+  }
 }
 
 function how(root, B) {
