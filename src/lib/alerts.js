@@ -1,4 +1,5 @@
-// Price alerts kept in this browser (and synced when signed in). Checked when the site opens and when new data arrives.
+// Price alerts kept in this browser (and synced when signed in). Checked when the site opens and whenever newer prices
+// arrive, so during market hours they use the delayed price (up to about 15 minutes old) as well as each close.
 import { getMe, setMe } from './store.js';
 import { load } from './data.js';
 import { priceMap } from './pengine.js';
@@ -23,7 +24,7 @@ export function describe(a) {
   if (a.kind === 'rsi_above') return `${a.t} RSI (14 days) closes at or above ${a.v}`;
   if (a.kind === 'cross_up') return `${a.t} closes above its ${a.v}-day average (from below)`;
   if (a.kind === 'cross_dn') return `${a.t} closes below its ${a.v}-day average (from above)`;
-  return a.kind === 'above' ? `${a.t} closes at or above ${cur}${a.v}` : a.kind === 'below' ? `${a.t} closes at or below ${cur}${a.v}` : `${a.t} moves ${a.v}% or more in a day`;
+  return a.kind === 'above' ? `${a.t} at or above ${cur}${a.v}` : a.kind === 'below' ? `${a.t} at or below ${cur}${a.v}` : `${a.t} moves ${a.v}% or more in a day`;
 }
 
 // Returns alerts that fired now. Each alert fires once; it can be switched on again on the Watchlist page.

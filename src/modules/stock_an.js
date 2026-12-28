@@ -293,6 +293,7 @@ export async function analyse(root, c, params = {}) {
   const nowUp = sma20[n] != null ? px > sma20[n] : null, nowB = bucket(rsi[n]);
   const like = (s) => sma20b[s] != null && (B0.c[s] > sma20b[s]) === nowUp && bucket(rsib[s]) === nowB;
   let planResult = null;
+  const alertMsg = h('span', { class: 'sub' });
   function plan() {
     const capital = Math.max(0, +iCap.value || 0), profit = Math.max(0, +iProf.value || 0), stop = Math.max(0.001, (+iStop.value || 0) / 100);
     setS({ cap: capital, profit, days, stop: Math.abs(stop - stopDef) < 0.0005 ? null : stop });
@@ -319,6 +320,13 @@ export async function analyse(root, c, params = {}) {
         { l: 'Stop-loss price', v: rupee(sp), d: `${pct(stop, 1)} below · loss about ${inr0(lossAtStop)}`, tone: 'neg' },
         { l: `Needed move against a typical day`, v: (up / atrP).toFixed(1) + '×', d: `a typical day's range is ${pct(atrP, 1)} (ATR 14)` },
       ]),
+      h('div', { class: 'an-alert' }, button(`Alert me at ${rupee(tp)} or ${rupee(sp)}`, async () => {
+        const { latestDate } = await import('../lib/alerts.js');
+        const created = await latestDate('in'), now = Date.now().toString(36);
+        const add = [{ id: now + 'u', t: id, m: 'in', kind: 'above', v: +tp.toFixed(2), created, hit: null }, { id: now + 'd', t: id, m: 'in', kind: 'below', v: +sp.toFixed(2), created, hit: null }];
+        setMe({ alerts: (getMe().alerts || []).concat(add).slice(-100) });
+        alertMsg.textContent = 'Two alerts set. They are checked whenever FinZoid is open and new prices arrive; manage them on Watchlist → Price alerts.';
+      }, 'sm'), alertMsg),
       h('div', { class: 'an-odds' },
         h('div', { class: 'an-odd' }, h('span', { class: 'l' }, `Past ${A.n} starts (last ${Math.round(lastDays / 250)} years)`),
           h('div', { class: 'an-bar' }, h('i', { class: 'w', style: { width: `${(100 * A.win) / A.n}%` } }), h('i', { class: 's', style: { width: `${(100 * A.stop) / A.n}%` } }), h('i', { class: 'o', style: { width: `${(100 * A.none) / A.n}%` } })),

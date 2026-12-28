@@ -316,8 +316,8 @@ async function extras() {
       document.body.append(box); setTimeout(() => box.remove(), 60000);
     });
   }).catch(() => {});
-  // price alerts set on My FinZoid
-  try {
+  // price alerts: checked now and again whenever newer delayed prices arrive
+  const runAlerts = async () => { try {
     const { getMe } = await import('./lib/store.js');
     if ((getMe().alerts || []).some((a) => !a.hit)) {
       const { check, describe } = await import('./lib/alerts.js');
@@ -327,9 +327,12 @@ async function extras() {
           ...fired.map((a) => h('div', {}, `${describe(a)}: ${a.hit.px} on ${a.hit.d} (${a.hit.mv > 0 ? '+' : ''}${a.hit.mv}%)`)),
           h('div', {}, h('a', { href: '#/me/alerts' }, 'Manage alerts'), ' · ', h('a', { href: '#', onclick: (e) => { e.preventDefault(); box.remove(); } }, 'Close')));
         document.body.append(box);
+        try { if (navigator.vibrate) navigator.vibrate(120); } catch (e) { /* no vibration */ }
       }
     }
-  } catch (e) { /* alerts are optional */ }
+  } catch (e) { /* alerts are optional */ } };
+  await runAlerts();
+  window.addEventListener('finzoid-live', () => setTimeout(runAlerts, 1500));
   // one short note per release for people who used FinZoid before it
   try {
     const REL = '2026-12-28c';
