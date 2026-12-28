@@ -33,7 +33,9 @@ async function todaySoFar(briefDate) {
   const up = stocks.filter((u) => ch(u.q) > 0).length, dn = stocks.filter((u) => ch(u.q) < 0).length;
   const nf = q('NIFTY50'), bk = q('BANKNIFTY'), vx = q('INDIAVIX');
   const open = L.isOpen('in');
-  const p = panel({ title: open ? 'Today so far' : 'Today at the close', sub: `delayed prices, last at ${nf ? L.timeLabel(nf.ts, 'in') : '–'} · the full evening report follows after NSE publishes`, span: 12, cls: 'today-live' });
+  const isToday = Q.in.date === new Date(Date.now() + 19800e3).toISOString().slice(0, 10);
+  const dname = `${+Q.in.date.slice(8)} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+Q.in.date.slice(5, 7) - 1]}`;
+  const p = panel({ title: open ? 'Today so far' : isToday ? 'Today at the close' : `${dname} at the close`, sub: `delayed prices, last at ${nf ? L.timeLabel(nf.ts, 'in') : '–'} · the full evening report follows after NSE publishes`, span: 12, cls: 'today-live' });
   const pc = (v) => (v == null ? '–' : (v > 0 ? '+' : '') + (v * 100).toFixed(2) + '%');
   p.body.append(kpis([
     nf ? { l: 'NIFTY 50', v: nf.p.toLocaleString('en-IN', { maximumFractionDigits: 2 }), d: pc(ch(nf)), tone: tone(ch(nf)) } : null,

@@ -161,12 +161,37 @@ async function build(root, P, c) {
     else { setLab({ mode: 'w', h: L.h.map((x) => ({ id: x.id, w: +(+x.w || 0).toFixed(2), ...(x.q ? { q: x.q } : {}) })) }); rerender(); }
   } });
   const usePreset = async (hs) => { if (Q) saveHoldings(await toQty(hs, getLab().value || 1000000)); else { setLab({ h: hs.map((x) => ({ ...x })) }); rerender(); } };
-  const pAdd = panel({ title: 'Add a holding', sub: Q ? 'Weights come from quantity × last price' : 'Weights are rescaled to 100%', span: 12 });
+  // import a holdings file from a broker or depository
+  const fileIn = h('input', { type: 'file', accept: '.csv,text/csv,text/plain', style: { display: 'none' } });
+  const imp = h('div', { class: 'plab-import' });
+  fileIn.addEventListener('change', async () => {
+    const fl = fileIn.files && fileIn.files[0]; fileIn.value = '';
+    if (!fl) return;
+    imp.innerHTML = ''; imp.append(h('p', { class: 'sub' }, 'Reading ' + fl.name + '…'));
+    try {
+      if (/\.xlsx?$/i.test(fl.name)) throw new Error('This is an Excel file. Open it in Excel or Google Sheets and save it as CSV, then import the CSV.');
+      const { readHoldings } = await import('../lib/brokercsv.js');
+      const res = await readHoldings(await fl.text(), M);
+      imp.innerHTML = '';
+      if (!res.rows.length) { imp.append(h('p', { class: 'sub' }, 'No holdings matched. ' + (res.missed.length ? 'Not found: ' + res.missed.slice(0, 8).join(', ') : ''))); return; }
+      const apply = (merge) => {
+        const cur = merge ? getLab().h.map((x) => ({ ...x })) : [];
+        for (const r of res.rows) { const ex = cur.find((x) => x.id === r.id); if (ex) { ex.q = r.q; if (r.p) ex.p = r.p; } else cur.push({ id: r.id, q: r.q, ...(r.p ? { p: r.p } : {}) }); }
+        saveHoldings(cur, { mode: 'q' });
+      };
+      imp.append(h('div', { class: 'plab-imp-h' }, h('b', {}, `${res.rows.length} holding${res.rows.length > 1 ? 's' : ''} found in ${fl.name}`),
+        res.missed.length ? h('span', { class: 'sub' }, `${res.missed.length} not on FinZoid: ${res.missed.slice(0, 6).join(', ')}${res.missed.length > 6 ? '…' : ''}`) : null),
+      table({ columns: [{ key: 'raw', label: 'In the file' }, { key: 'id', label: 'FinZoid symbol' }, { key: 'name', label: 'Name' }, { key: 'q', label: 'Quantity', num: true, fmt: (v) => v.toLocaleString('en-IN') }, { key: 'p', label: 'Average cost', num: true, fmt: (v) => (v ? v.toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '–') }], rows: res.rows, maxHeight: 300 }),
+      h('div', { class: 'wl-bar' }, button('Use these as my holdings', () => apply(false), 'primary sm'), getLab().h.length ? button('Add them to my holdings', () => apply(true), 'sm') : null, button('Cancel', () => { imp.innerHTML = ''; }, 'sm ghost')));
+    } catch (e) { imp.innerHTML = ''; imp.append(h('p', { class: 'sub neg' }, 'Could not read the file: ' + (e.message || e))); }
+  });
+  const impBtn = button('Import from my broker (CSV)', () => fileIn.click(), 'sm');
+  const pAdd = panel({ title: 'Add a holding', sub: Q ? 'Weights come from quantity × last price' : 'Weights are rescaled to 100%', span: 12, actions: [impBtn, fileIn] });
   pAdd.body.append(h('div', { class: 'wl-bar' }, modeSeg), h('div', { class: 'wl-bar' }, iA, list, iW, button('Add', add, 'primary sm'), msg),
     h('div', { class: 'plab-presets' }, h('span', { class: 'faint' }, 'Start from:'),
       ...PRESETS.map(([n, hs]) => button(n, () => usePreset(hs), 'sm')),
-      button('Clear', () => { setLab({ h: [] }); rerender(); }, 'sm ghost')),
-    Q ? h('p', { class: 'sub', style: 'padding:0 14px 12px' }, 'Type the number of shares (or mutual fund units) you own, as shown in your demat or fund statement. FinZoid values each one at the last closing price; that total is used for the rupee figures (VaR, stress losses, the report). For an index, the quantity is in index units.') : '');
+      button('Clear', () => { setLab({ h: [] }); rerender(); }, 'sm ghost')), imp,
+    Q ? h('p', { class: 'sub', style: 'padding:0 14px 12px' }, 'Type the number of shares (or mutual fund units) you own, as shown in your demat or fund statement, or import the holdings file from your broker (Zerodha Console, Groww, Upstox, Angel One and others: download holdings as CSV). FinZoid values each one at the last closing price; that total is used for the rupee figures (VaR, stress losses, the report). For an index, the quantity is in index units.') : '');
 
   const pH = panel({ title: 'Holdings', span: 12, flush: true });
   const px = await lastPrices(lab.h.map((x) => x.id));
