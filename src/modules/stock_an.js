@@ -69,6 +69,35 @@ function tradeTest(B, from, N, up, dn, filter) {
   return res;
 }
 
+// Where to look: the NIFTY 500 stocks where buyers or sellers stepped in on the last session (price move with
+// volume and delivery well above their own 20-day averages), and the ex-dividend dates coming up.
+function ideas(deliv, fund, uni, today) {
+  if (!deliv || !deliv.last) return null;
+  const name = new Map(uni.series.map((u) => [u.t, u.n]));
+  const k = deliv.dates.length - 1;
+  const rows = Object.entries(deliv.last).map(([t, [ch, vr, px]]) => {
+    const d = deliv.rows[t] || [], dl = d[k], prev = d.slice(Math.max(0, k - 20), k).filter((x) => x != null);
+    const avg = prev.length >= 10 ? prev.reduce((a, x) => a + x, 0) / prev.length : null;
+    return { t, n: name.get(t) || t, ch, vr, px, dl, dr: dl != null && avg ? dl / avg : null };
+  }).filter((r) => r.vr != null && r.dr != null && r.vr >= 1.3 && r.dr >= 1.15 && Math.abs(r.ch) >= 0.01);
+  const score = (r) => Math.log(r.vr) + Math.log(r.dr) + 10 * Math.abs(r.ch);
+  const buy = rows.filter((r) => r.ch > 0).sort((a, b) => score(b) - score(a)).slice(0, 6);
+  const sell = rows.filter((r) => r.ch < 0).sort((a, b) => score(b) - score(a)).slice(0, 6);
+  const ex = fund && fund.rows ? Object.entries(fund.rows).filter(([, f]) => f.div_d && f.div_d >= today).map(([t, f]) => ({ t, n: name.get(t) || t, d: f.div_d, amt: f.div })).sort((a, b) => (a.d > b.d ? 1 : -1)).slice(0, 8) : [];
+  const open1 = (r) => { location.hash = '#/stock/analyse?s=' + encodeURIComponent(r.t); };
+  const cols = [{ key: 't', label: 'Stock' }, { key: 'ch', label: 'Move', num: true, fmt: (v) => spct(v, 1), cls: (v) => (v >= 0 ? 'pos' : 'neg') },
+    { key: 'vr', label: 'Volume', num: true, fmt: (v) => v.toFixed(1) + '×' }, { key: 'dl', label: 'Delivery', num: true, fmt: (v, r) => `${v.toFixed(0)}% (${r.dr.toFixed(1)}×)` }];
+  const p = panel({ title: 'Where to look', sub: `NIFTY 500, session of ${dshort(deliv.dates[k])} · click a row to analyse it`, span: 12, cls: 'an-ideas' });
+  const box = (t, el) => h('div', {}, h('h4', {}, t), el);
+  p.body.append(h('div', { class: 'an-ideas-g' },
+    box('Buyers stepped in', buy.length ? table({ columns: cols, rows: buy, maxHeight: 0, onRowClick: open1 }) : read('No stock rose 1% or more on high volume and high delivery.')),
+    box('Sellers stepped in', sell.length ? table({ columns: cols, rows: sell, maxHeight: 0, onRowClick: open1 }) : read('No stock fell 1% or more on high volume and high delivery.')),
+    box('Ex-dividend soon', ex.length ? table({ columns: [{ key: 't', label: 'Stock' }, { key: 'd', label: 'Ex-date', fmt: (v) => dday(v) }, { key: 'amt', label: 'Dividend', num: true, fmt: (v) => (v ? rupee(v) : '–') }], rows: ex, maxHeight: 0, onRowClick: open1 })
+      : read('No ex-dividend dates announced for the coming days in the company data.'))),
+  h('p', { class: 'faint an-note' }, 'A stock is listed when it moved at least 1% with volume at least 1.3 times and delivery at least 1.15 times its own 20-day averages, ranked by how far all three stood out. These are readings, not tips.'));
+  return p.el;
+}
+
 export async function analyse(root, c, params = {}) {
   const all = await symbols();
   const syms = all.filter((s) => !s.id.startsWith('US:'));
@@ -408,7 +437,7 @@ export async function analyse(root, c, params = {}) {
     h('span', { class: 'tt' }, x.title))))
     : read(`No headlines naming ${id} in the last 30 days in FinZoid's news feeds.`));
 
-  root.append(h('div', { class: 'grid an' }, h('div', { class: 's12' }, ctl, head), pStand.el, pPlan.el, pDiv.el, pFlow.el, pFo ? pFo.el : null, pLev.el, pCo.el, pNews.el,
+  root.append(h('div', { class: 'grid an' }, h('div', { class: 's12' }, ctl), ideas(deliv, fund, uni, today), h('div', { class: 's12' }, head), pStand.el, pPlan.el, pDiv.el, pFlow.el, pFo ? pFo.el : null, pLev.el, pCo.el, pNews.el,
     h('div', { class: 's12' }, read('Everything on this page is a reading of past prices, published data and headlines, worked out by fixed rules. It is not a recommendation to buy or sell. Prices are delayed by about 15 minutes during market hours.'))));
   plan();
 }

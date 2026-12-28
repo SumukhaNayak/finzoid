@@ -1042,3 +1042,6 @@ body.gated { overflow: hidden; }
 .today-live-g h4 { font: 600 10.5px 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 0 0 6px; }
 @media (max-width: 860px) { .today-live-g { grid-template-columns: minmax(0, 1fr); } }
 .today-sep { font: 600 10.5px 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); padding-top: 8px; border-top: 1px dashed var(--line-2); }
+.an-ideas-g { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.an-ideas-g h4 { font: 600 10.5px 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 0 0 6px; }
+@media (max-width: 1100px) { .an-ideas-g { grid-template-columns: minmax(0, 1fr); } }

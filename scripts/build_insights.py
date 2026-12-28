@@ -1094,7 +1094,19 @@ def build_deliv(n_days=60):
         v = [g.get(t) for _, g in got]
         if sum(x is not None and x == x for x in v) >= 5:
             rows[t] = [None if x is None or x != x else round(float(x), 1) for x in v]
-    dump(OUT / "deliv.json", {"built": datetime.now().isoformat(timespec="minutes"), "dates": [d for d, _ in got], "rows": rows,
+    # the last session for each stock: price change, volume against its 20-day average, close
+    last = {}
+    for t in rows:
+        f = DATA / "portal" / "px" / f"{t}.json"
+        if not f.exists():
+            continue
+        r = json.loads(f.read_text(encoding="utf-8"))
+        c, v = r.get("a") or r["c"], r.get("v") or []
+        if len(c) < 22 or c[-1] is None or c[-2] is None or cal[r["s"] + len(c) - 1] != got[-1][0]:
+            continue
+        vv = [x for x in v[-21:-1] if x]
+        last[t] = [round(c[-1] / c[-2] - 1, 5), round(v[-1] / (sum(vv) / len(vv)), 2) if vv and v[-1] else None, r["c"][-1]]
+    dump(OUT / "deliv.json", {"built": datetime.now().isoformat(timespec="minutes"), "dates": [d for d, _ in got], "rows": rows, "last": last,
                               "note": "Delivery % = delivered quantity / traded quantity, NSE full bhavcopy."})
     print("deliv days", len(got), "stocks", len(rows))
 
