@@ -46,10 +46,34 @@ def num(x, d=2):
     return None if x is None or not math.isfinite(float(x)) else round(float(x), d)
 
 
+def daily_closes(tickers, tz):
+    """Daily closes of the last 10 days. They change only once a day, so the price job (which runs every 5 minutes)
+    keeps them in a small file for the rest of the day instead of asking Yahoo again each time."""
+    base = Path(os.environ.get("LIVE_DAILY_CACHE", ROOT / ".cache-nse" / "live_daily.pkl"))
+    cache = base.with_name(base.stem + "_" + str(tz).replace("/", "_") + base.suffix)  # one file per market
+    key = (datetime.now(timezone.utc).strftime("%Y-%m-%d"), str(tz), tuple(tickers))
+    try:
+        import pickle
+        if cache.exists():
+            k, df = pickle.loads(cache.read_bytes())
+            if k == key:
+                return df
+    except Exception:
+        pass
+    df = yf.download(tickers, period="10d", interval="1d", group_by="ticker", auto_adjust=False, progress=False, threads=True)
+    try:
+        import pickle
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_bytes(pickle.dumps((key, df)))
+    except Exception:
+        pass
+    return df
+
+
 def session(tickers, names, tz):
     """Latest session's 5-minute closes, plus the official previous close from daily data."""
     intra = yf.download(tickers, period="5d", interval="5m", group_by="ticker", auto_adjust=False, progress=False, threads=True, prepost=False)
-    daily = yf.download(tickers, period="10d", interval="1d", group_by="ticker", auto_adjust=False, progress=False, threads=True)
+    daily = daily_closes(tickers, tz)
     rows = {}
     for t, y in zip(names, tickers):
         try:
