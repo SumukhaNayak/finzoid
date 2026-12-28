@@ -1009,3 +1009,4 @@ body.gated { overflow: hidden; }
   .pf-card { position: static; }
   .pf-account { grid-column: 1; }
 }
+.fresh .dot:not(.on) { background: var(--faint); box-shadow: none; }

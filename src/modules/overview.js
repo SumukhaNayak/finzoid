@@ -130,18 +130,22 @@ async function home(root) {
   const vix = vq?.p ?? brief?.vol?.vix;
 
   // masthead
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date(Date.now() + 19800e3).toISOString().slice(0, 10);
+  const note = L && L.nseNote ? L.nseNote(D6.length ? D6[D6.length - 1] : lastDay) : null;
   const mast = h('header', { class: 'fp-mast' },
     h('div', { class: 'fp-date' }, h('b', {}, longDay(today)), h('span', { class: 'mstatus' + (open ? ' open' : '') }, h('span', { class: 'dot' }),
-      open ? `NSE open · delayed, ${L.timeLabel(qN.ts, 'in')}` : `NSE closed · prices of the ${short(lastDay)} close`)),
+      open ? `NSE open · prices delayed about 15 minutes, last at ${L.timeLabel(qN.ts, 'in')}`
+        : note ? [note.text, note.lastText && note.lastText !== 'today' ? `last session ${note.lastText}` : '', note.shutText].filter(Boolean).join(' · ') : `prices of the ${short(lastDay)} close`)),
     h('button', { type: 'button', class: 'fp-search', onclick: () => openSearch() }, h('span', {}, 'Search a stock, fund, index or tool'), h('kbd', {}, '/')));
 
   // the lead: a headline written from the day's numbers
   const verb = nChg == null ? 'is at' : nChg > 0.0005 ? 'rose' : nChg < -0.0005 ? 'fell' : 'was flat at';
+  const pc = nChg == null ? '' : Math.abs(nChg * 100).toFixed(2) + '%';
   const headline = nLvl == null ? 'The Indian market, every trading day'
-    : verb === 'is at' || verb === 'was flat at' ? `NIFTY 50 ${verb} ${inr(nLvl, 0)}` : `NIFTY 50 ${verb} ${Math.abs(nChg * 100).toFixed(2)}% to ${inr(nLvl, 0)}`;
+    : open ? (verb === 'rose' ? `NIFTY 50 is up ${pc} at ${inr(nLvl, 0)}` : verb === 'fell' ? `NIFTY 50 is down ${pc} at ${inr(nLvl, 0)}` : `NIFTY 50 is flat at ${inr(nLvl, 0)}`)
+    : verb === 'is at' || verb === 'was flat at' ? `NIFTY 50 ${verb} ${inr(nLvl, 0)}` : `NIFTY 50 ${verb} ${pc} to ${inr(nLvl, 0)}`;
   const deck = [
-    tot ? `${adv} of ${tot} NIFTY 500 stocks closed higher.` : '',
+    tot ? `${adv} of ${tot} NIFTY 500 stocks ${open ? 'are' : 'closed'} higher.` : '',
     bq && bq.prev ? `Bank Nifty ${chg(bq.p / bq.prev - 1)}.` : '',
     vix != null ? `India VIX at ${inr(vix)}.` : '',
     brief?.regime ? `The risk model calls the market ${String(brief.regime).toLowerCase()}.` : '',
@@ -149,7 +153,7 @@ async function home(root) {
   const JOBS = [['Check my portfolio', '#/plab/build'], ['Practise a trade', '#/paper/trade'], ['Plan a SIP', '#/plab/sip']];
   const lead = h('section', { class: 'fp-lead corners' },
     h('div', { class: 'fp-lead-t' },
-      h('div', { class: 'fp-kick' }, open ? 'The market, live' : `The market · ${short(lastDay)}`),
+      h('div', { class: 'fp-kick' }, open ? `The market, live · ${L.timeLabel(qN.ts, 'in')}` : note && note.lastText ? (note.lastText === 'today' ? 'The market today, at the close' : `The last session · ${note.lastText}`) : `The market · ${short(lastDay)}`),
       h('h1', {}, headline + '.'),
       deck ? h('p', { class: 'fp-deck' }, deck) : null,
       h('div', { class: 'fp-jobs' }, ...JOBS.map(([t, href], i) => h('a', { class: 'btn' + (i === 0 ? ' primary' : ''), href }, t)))),

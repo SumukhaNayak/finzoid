@@ -37,7 +37,10 @@ export function startLive() {
   if (started) return;
   started = true;
   ready();
-  const tick = async () => { if (!document.hidden) await pull(); setTimeout(tick, anyOpen() ? 60000 : 600000); };
+  // every minute from 9:10 to 15:40 IST on weekdays (and in US hours), so the first prices of a session show up at once
+  const busy = () => anyOpen() || inHours('in') || inHours('us');
+  const tick = async () => { if (!document.hidden) await pull(); setTimeout(tick, busy() ? 60000 : 600000); };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
   setTimeout(tick, 60000);
 }
 
@@ -52,6 +55,44 @@ export function isOpen(m) {
   return t >= a && t <= b;
 }
 export const anyOpen = () => isOpen('in') || isOpen('us');
+
+// Is the clock inside a weekday session today (whether or not prices for it have arrived)?
+function inHours(m) {
+  const t = nowS(), d = new Date((t + (m === 'in' ? 19800 : 0)) * 1000);
+  const wd = d.getUTCDay();
+  if (wd === 0 || wd === 6) return false;
+  const [a, b] = sessionHours(m, d.toISOString().slice(0, 10));
+  return t >= a - 300 && t <= b + 600;
+}
+
+const DAYW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const dayName = (d) => `${DAYW[new Date(d + 'T12:00:00Z').getUTCDay()]} ${+d.slice(8)} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+d.slice(5, 7) - 1]}`;
+
+// Plain words for where the NSE stands now, given the date of the newest prices FinZoid has.
+// Weekdays with no session between that date and today are named, so a holiday is not mistaken for old data.
+export function nseNote(lastDate) {
+  const t = nowS(), ist = new Date((t + 19800) * 1000), today = ist.toISOString().slice(0, 10);
+  const wd = ist.getUTCDay(), min = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+  const q = Q && Q.in;
+  const last = q && q.date > (lastDate || '') ? q.date : lastDate;
+  const shut = [];
+  if (last) for (let k = 1; k < 10; k++) {
+    const d = new Date(Date.parse(last + 'T12:00:00Z') + k * 864e5).toISOString().slice(0, 10);
+    if (d >= today) break;
+    const w = new Date(d + 'T12:00:00Z').getUTCDay();
+    if (w > 0 && w < 6) shut.push(dayName(d));
+  }
+  let state, text;
+  if (last === today && isOpen('in')) { state = 'open'; text = 'NSE open'; }
+  else if (wd === 0 || wd === 6) { state = 'weekend'; text = 'NSE closed for the weekend · opens Monday 9:15 IST'; }
+  else if (min < 555) { state = 'pre'; text = 'NSE opens at 9:15 IST today'; }
+  else if (last === today) { state = 'closed'; text = 'NSE closed for the day'; }
+  else if (min <= 930) { state = 'waiting'; text = 'NSE open · today\'s first delayed prices are on their way'; }
+  else { state = 'none'; text = 'No NSE prices came in today'; }
+  const lastText = last ? (last === today ? 'today' : dayName(last)) : '';
+  const shutText = shut.length ? `no trading on ${shut.join(', ')} (market holiday)` : '';
+  return { state, text, last, lastText, shutText, today };
+}
 
 // Start and end of the trading session in epoch seconds: NSE 09:15 to 15:30 IST, US 09:30 to 16:00 New York time.
 export function sessionHours(m, date) {

@@ -2,6 +2,8 @@
 # To switch on: put this file at .github/workflows/live.yml in the GitHub repository, then set
 # LIVE_BRANCH_URL in src/config.js to https://raw.githubusercontent.com/SumukhaNayak/finzoid/live/quotes.json
 # It writes only to the separate "live" branch, so it never rebuilds or redeploys the site.
+# GitHub often skips or delays scheduled starts, so each run keeps publishing every 5 minutes for about
+# 50 minutes; a start that arrives while one is running waits for it, so there are no gaps.
 name: Live prices
 
 on:
@@ -9,18 +11,22 @@ on:
     - cron: '3,13,23,33,43,53 3-10 * * 1-5'    # NSE session, 08:33 to 16:23 IST
     - cron: '8,23,38,53 13-21 * * 1-5'          # US session in UTC (summer and winter)
   workflow_dispatch:
+    inputs:
+      minutes:
+        description: 'How long to keep publishing (minutes)'
+        default: '50'
 
 permissions:
   contents: write
 
 concurrency:
   group: live-prices
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   live:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,14 +47,27 @@ jobs:
           key: data-none
           restore-keys: data-
       - run: pip install yfinance pandas requests
-      - name: Delayed prices
+      - name: Delayed prices, published every 5 minutes
         env:
           LIVE_OUT: live/quotes.json
-        run: python -X utf8 scripts/build_live.py
-      - name: Publish to the live branch
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          MINUTES: ${{ github.event.inputs.minutes || '50' }}
         run: |
-          cd live
-          git init -q -b live
-          git add quotes.json
-          git -c user.name="FinZoid prices" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Delayed prices"
-          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" live
+          end=$(( $(date +%s) + MINUTES * 60 ))
+          n=0
+          while :; do
+            t0=$(date +%s)
+            if python -X utf8 scripts/build_live.py; then
+              if ( cd live && rm -rf .git && git init -q -b live && git add quotes.json &&
+                   git -c user.name="FinZoid prices" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Delayed prices" &&
+                   git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" live ); then
+                n=$((n + 1)); echo "published at $(date -u +%H:%M) UTC"
+              else echo "push failed at $(date -u +%H:%M) UTC"; fi
+            else echo "price fetch failed at $(date -u +%H:%M) UTC"; fi
+            left=$(( end - $(date +%s) ))
+            [ "$left" -lt 300 ] && break
+            wait=$(( 300 - ($(date +%s) - t0) ))
+            [ "$wait" -gt 0 ] && sleep "$wait"
+          done
+          echo "published $n times"

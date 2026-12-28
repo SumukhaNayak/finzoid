@@ -254,8 +254,19 @@ async function freshness() {
     const [cal, news] = await Promise.all([load('portal/cal').catch(() => null), load('news').catch(() => null)]);
     const nb = news?.built ? new Date(news.built) : null;
     const nt = nb && !isNaN(nb) ? nb.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' }) : null;
-    el.append(h('span', { class: 'dot' }), h('span', {}, 'Prices: close of ', h('b', {}, cal ? cal[cal.length - 1] : '–')), h('br'), h('span', { style: { paddingLeft: '14px' } }, 'News: ', h('b', {}, nt ? nt + ' IST' : '–')));
-    el.title = 'Prices, futures and options refresh every weekday evening. News refreshes every 3 hours.';
+    const L = await import('./lib/live.js');
+    await L.ready();
+    const paint = () => {
+      const q = L.quote('NIFTY50'), n = L.nseNote(cal ? cal[cal.length - 1] : null);
+      const px = n.state === 'open' && q ? `delayed, ${L.timeLabel(q.ts, 'in')}` : n.lastText === 'today' ? 'today\'s close' : n.lastText ? `${n.lastText} close` : '–';
+      el.innerHTML = '';
+      el.append(h('span', { class: 'dot' + (n.state === 'open' ? ' on' : '') }), h('span', {}, 'Prices: ', h('b', {}, px)), h('br'),
+        h('span', { style: { paddingLeft: '14px' } }, 'News: ', h('b', {}, nt ? nt + ' IST' : '–')));
+      el.title = [n.text, n.shutText].filter(Boolean).join(' · ') + '. Prices come in every 5 minutes while NSE is open, about 15 minutes behind; futures, options and full closes every weekday evening; news every 3 hours.';
+    };
+    paint();
+    window.addEventListener('finzoid-live', paint);
+    setInterval(paint, 60000);
     watchForNewData(news?.built, cal ? cal[cal.length - 1] : null);
   } catch (e) { el.remove(); }
 }
@@ -291,7 +302,14 @@ async function extras() {
   import('./lib/live.js').then((L) => {
     L.startLive();
     window.addEventListener('finzoid-live', () => {
-      const page = (location.hash.match(/^#\/(\w+)/) || [])[1];
+      // the market tape at the top
+      document.querySelectorAll('#main .tape').forEach((t) => t.remove());
+      buildTape();
+      const hash = location.hash.replace(/^#\/?/, '');
+      const page = (hash.match(/^(\w+)/) || [])[1] || 'home';
+      // pages that only show prices are redrawn at once, unless someone is typing on them
+      const auto = page === 'home' || page === 'overview' || page === 'today' || /^stock(\/quote)?(\?|$)/.test(hash);
+      if (auto && !(document.activeElement && document.activeElement.matches('input, textarea, select')) && !gated()) { window.dispatchEvent(new CustomEvent('finzoid-rerender')); return; }
       if (!['paper', 'tech', 'plab', 'algo', 'me'].includes(page) || document.querySelector('.live-toast')) return;
       const box = h('div', { class: 'toast live-toast', role: 'status' }, 'Newer delayed prices are in. ',
         h('a', { href: '#', onclick: (e) => { e.preventDefault(); box.remove(); window.dispatchEvent(new CustomEvent('finzoid-rerender')); } }, 'Update this page'));

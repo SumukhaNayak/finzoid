@@ -1,7 +1,9 @@
 // Portfolio engine shared by Portfolio Lab and Paper Trading: data alignment, performance, VaR/ES,
 // backtests, risk contributions, stress tests, volatility models, optimisation and goal simulation.
-// Everything runs in the browser on daily closes (stocks use adjusted closes, funds use NAV).
+// Everything runs in the browser on daily closes (stocks use adjusted closes, funds use NAV). While a market is
+// trading, today's delayed price is added as the newest day, so values and reports are up to about 15 minutes old.
 import { load } from './data.js';
+import { ready as liveReady, quote as liveQuote } from './live.js';
 import { normInv, chi2Sf, cholesky, mean, std, quantile } from './math.js';
 
 export const RF = 0.065; // risk-free rate used for Sharpe and alpha (approx. 1-year T-bill)
@@ -9,26 +11,33 @@ export const RF = 0.065; // risk-free rate used for Sharpe and alpha (approx. 1-
 // ---------------------------------------------------------------- data
 let metaP = null;
 export function meta() {
-  if (!metaP) metaP = Promise.all([load('portal/universe'), load('portal/cal'), load('insights/mf/index').catch(() => ({ funds: [] })), load('us/index').catch(() => ({ rows: [] }))])
-    .then(([u, cal, mf, us]) => ({
-      cal,
+  if (!metaP) metaP = Promise.all([load('portal/universe'), load('portal/cal'), load('insights/mf/index').catch(() => ({ funds: [] })), load('us/index').catch(() => ({ rows: [] })), liveReady().catch(() => null)])
+    .then(([u, cal0, mf, us]) => {
+      // today's session, when delayed NSE prices for it are in
+      const q = liveQuote('NIFTY50'), cal = cal0.slice();
+      if (q && q.date > cal[cal.length - 1]) cal.push(q.date);
+      return {
+      cal, liveDay: cal.length > cal0.length ? cal[cal.length - 1] : null,
       stocks: u.series,
       funds: mf.funds,
       us: us.rows,
       byId: new Map([...u.series.map((s) => [s.t, { id: s.t, name: s.n, kind: s.g === 'Index' ? 'index' : s.g === 'Gold & FX' ? 'gold/fx' : 'stock', sector: s.s }]),
         ...mf.funds.map((f) => ['MF:' + f.code, { id: 'MF:' + f.code, name: f.name.replace(/ - Direct Plan.*$/i, '').replace(/\s*\(erstwhile[^)]*\)/i, ''), kind: 'fund', sector: f.cat, house: f.house }]),
         ...us.rows.map((r) => ['US:' + r.t, { id: 'US:' + r.t, name: r.n + ' (US, in Rs)', kind: 'US stock', sector: r.s }])]),
-    }));
+    }; });
   return metaP;
 }
 
 const seriesCache = new Map();
+// newer delayed prices: read the series again next time they are needed
+if (typeof window !== 'undefined') window.addEventListener('finzoid-live', () => { seriesCache.clear(); metaP = null; });
 // Map date -> price for one asset id ('INFY' or 'MF:118632').
 export function priceMap(id) {
   if (!seriesCache.has(id)) {
     seriesCache.set(id, (async () => {
-      const { cal } = await meta();
+      const { cal, liveDay } = await meta();
       const m = new Map();
+      const last = () => [...m.keys()].pop() || '';
       if (id.startsWith('US:')) {
         // US prices converted to rupees with the USD/INR rate of the same day (or the last known one)
         const [ucal, r, fx] = await Promise.all([load('us/cal'), load('us/px/' + id.slice(3)), priceMap('USDINR')]);
@@ -39,12 +48,16 @@ export function priceMap(id) {
           const v = r.a[i] ?? r.c[i];
           if (v != null && rate != null) m.set(d, v * rate);
         });
+        const q = liveQuote(id), fq = liveQuote('USDINR');
+        if (q && q.date > last() && rate != null) m.set(q.date, q.p * (fq ? fq.p : rate));
       } else if (id.startsWith('MF:')) {
         const r = await load('insights/mf/' + id.slice(3));
         r.d.forEach((d, i) => { if (r.nav[i] != null) m.set(d, r.nav[i]); });
       } else {
         const r = await load('portal/px/' + id);
         r.c.forEach((c, i) => { const v = r.a ? r.a[i] ?? c : c; if (v != null) m.set(cal[r.s + i], v); });
+        const q = liveQuote(id);
+        if (q && liveDay && q.date === liveDay && q.date > last()) m.set(q.date, q.p);
       }
       return m;
     })());
