@@ -1,6 +1,7 @@
 // Collects every Portfolio Lab analysis for one portfolio into a single object.
 // Used by the Decisions tab and by the PDF and LaTeX report writers.
 import * as E from './pengine.js';
+import { quote as liveQuote, timeLabel } from './live.js';
 import { full, monthly } from './metrics.js';
 import { modelView, outlook, scenarios, sectors, alerts, decisions, scorecard } from './panalysis.js';
 import { computeSignals } from '../modules/plab_signals.js';
@@ -55,8 +56,11 @@ async function build(P, L) {
   const sig1 = P.A.R.map((x) => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length) * Math.sqrt(252));
   const divRatio = P.w.reduce((a, w, i) => a + w * sig1[i], 0) / rc.vol;
   const down = downside(P);
+  // during market hours the last day is today's delayed price, not a close
+  const metaE = await E.meta(), nq = liveQuote('NIFTY50');
+  const liveAt = metaE.liveDay && D[D.length - 1] === metaE.liveDay && nq ? timeLabel(nq.ts, 'in') : null;
   const R = {
-    date: D[D.length - 1], start: D[0], days: P.r.length, value: V, window: L.from,
+    date: D[D.length - 1], liveAt, start: D[0], days: P.r.length, value: V, window: L.from,
     P, M, MB, per, rc, v99, v95, kp, corr, stress, vol, opt, sig, model, scen, al, cone, sec, mon, monB, yr, yrB, roll, dec, card, eff, divRatio, liq,
     growth: E.growth(P.r), growthB: E.growth(P.rb), down,
   };

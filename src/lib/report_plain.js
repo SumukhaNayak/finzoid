@@ -52,7 +52,7 @@ export function plainDoc(R) {
   const yrs = R.days / 252;
   const Q = R.liq;
 
-  add({ t: 'title', brand: 'FinZoid by Sumukha', title: 'Portfolio Report', author: 'In plain words · Made by Sumukha K Nayak', date: `Prices to ${longDate(R.date)}` });
+  add({ t: 'title', brand: 'FinZoid by Sumukha', title: 'Portfolio Report', author: 'In plain words · Made by Sumukha K Nayak', date: `Prices to ${longDate(R.date)}${R.liveAt ? `, ${R.liveAt}, before the close` : ''}` });
 
   // In short
   const vsN = M.cagr - M.bcagr;
@@ -71,7 +71,7 @@ export function plainDoc(R) {
 
   // Your money today
   add({ t: 'sec', title: 'What you own' });
-  para(`Table {{tab:own}} shows each holding at the closing prices of ${longDate(R.date)}. "Share" is the part of your money in that holding. "Last year" is how much its price rose or fell over the past twelve months. The last column is what the checks in Section {{sec:todo}} say about it today.`, { noindent: true });
+  para(`Table {{tab:own}} shows each holding at ${R.liveAt ? `the prices of ${longDate(R.date)} at ${R.liveAt}, about 15 minutes late, while the market was open` : `the closing prices of ${longDate(R.date)}`}. "Share" is the part of your money in that holding. "Last year" is how much its price rose or fell over the past twelve months. The last column is what the checks in Section {{sec:todo}} say about it today.`, { noindent: true });
   add({ t: 'table', label: 'own', caption: 'Your holdings', small: true, cols: [{ h: 'Holding', tw: 0.21 }, { h: 'Value', a: 'r' }, { h: 'Share', a: 'r' }, ...(paidAll != null ? [{ h: 'Paid', a: 'r' }, { h: 'Gain or loss', a: 'r', tw: 0.15 }] : []), { h: 'Last year', a: 'r' }, { h: 'Checks say' }],
     rows: hold.slice().sort((a, b) => b.value - a.value).map((x) => [cut(x.name, 30), rs(x.value), pc(x.w), ...(paidAll != null ? [rs(x.paid), `${srs(x.gain)} (${sp(x.pnl, 0)})`] : []), sp(x.y1, 0), x.v ? `**${VERDICT[x.v]}**` : '–']),
     total: ['Total', rs(V), '100%', ...(paidAll != null ? [rs(paidAll), `${srs(V - paidAll)} (${sp(V / paidAll - 1, 0)})`] : []), sp(M.t1y, 0), ''] });
@@ -209,7 +209,7 @@ export function plainDoc(R) {
 
   // Notes
   add({ t: 'sec', title: 'Please note' });
-  para(`All figures use daily closing prices up to ${longDate(R.date)}. They describe the past and a range of possible futures; they are not a promise or a forecast of any single outcome. Taxes, brokerage and other charges are left out. The checks are fixed rules applied the same way to every portfolio. This report is for information only and is not investment advice: FinZoid is not registered with SEBI as an investment adviser or research analyst. Speak to a registered adviser before acting on it.`, { noindent: true });
+  para(`All figures use daily closing prices up to ${longDate(R.date)}${R.liveAt ? `, with that day's delayed price at ${R.liveAt} in place of its close` : ''}. They describe the past and a range of possible futures; they are not a promise or a forecast of any single outcome. Taxes, brokerage and other charges are left out. The checks are fixed rules applied the same way to every portfolio. This report is for information only and is not investment advice: FinZoid is not registered with SEBI as an investment adviser or research analyst. Speak to a registered adviser before acting on it.`, { noindent: true });
   add({ t: 'sub', title: 'Words used in this report' });
   add({ t: 'defs', items: [
     ['NIFTY 50', 'An index of 50 of the largest companies on the National Stock Exchange; used here as the yardstick for the Indian share market.'],
