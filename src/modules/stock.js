@@ -389,20 +389,30 @@ const FILTERS = [
   ['r1y_min', '1-year return at least, %', (r) => r.r1y, 'min', 100], ['mr_min', 'Momentum rank at least', (r) => r.mrank, 'min', 1],
   ['rsi_min', 'RSI at least', (r) => r.rsi, 'min', 1], ['rsi_max', 'RSI at most', (r) => r.rsi, 'max', 1],
   ['h52_max', 'Within % of 52-week high', (r) => (r.h52 == null ? null : -r.h52), 'max', 100], ['mcap_min', 'Market value at least, Rs cr', (r) => r.mcap, 'min', 1],
+  ['d1_min', 'Day change at least, %', (r) => r.d1, 'min', 100], ['vr_min', 'Volume vs 20-day average at least, ×', (r) => r.vr, 'min', 1],
+  ['dl_min', 'Delivery at least, %', (r) => r.dl, 'min', 1], ['dr_min', 'Delivery vs 20-day average at least, ×', (r) => r.dr, 'min', 1],
 ];
 const SCREENS = {
   none: ['No preset', {}], quality: ['Quality at a fair price', { roe_min: 15, de_max: 1, pe_max: 35 }], value: ['Value', { pe_max: 15, pb_max: 2 }],
   divi: ['High dividend', { dy_min: 2.5 }], mom: ['Momentum leaders', { mr_min: 80, trend: 'up' }], pull: ['Pull-back in an uptrend', { above: 'yes', rsi_max: 40 }],
   high: ['Near 52-week high', { h52_max: 3 }], growth: ['Low debt, growing', { de_max: 0.3, g_min: 15 }],
+  buyers: ['Buyers stepping in (volume and delivery)', { d1_min: 1, vr_min: 1.3, dr_min: 1.15 }], deliv: ['High delivery', { dl_min: 60 }],
 };
 async function universeRows() {
-  const [scan, fund, uni] = await Promise.all([load('insights/ta_scan'), load('insights/fund').catch(() => null), load('portal/universe')]);
+  const [scan, fund, uni, dv] = await Promise.all([load('insights/ta_scan'), load('insights/fund').catch(() => null), load('portal/universe'), load('insights/deliv').catch(() => null)]);
+  // delivery of the last session and its 20-day average, volume against its 20-day average
+  const k = dv ? dv.dates.length - 1 : -1;
+  const dvOf = (t) => {
+    if (!dv || !dv.rows[t]) return {};
+    const d = dv.rows[t], prev = d.slice(Math.max(0, k - 20), k).filter((x) => x != null), avg = prev.length >= 10 ? prev.reduce((a, x) => a + x, 0) / prev.length : null;
+    return { dl: d[k], dr: d[k] != null && avg ? d[k] / avg : null, vr: dv.last && dv.last[t] ? dv.last[t][1] : null };
+  };
   const LQ = liveData(), live = LQ && LQ.in && LQ.in.date > scan.date;
   const name = new Map(uni.series.map((x) => [x.t, x.n]));
   return { scan, fund, rows: scan.rows.filter((r) => r.mrank != null).map((r) => {
     const f = (fund && fund.rows[r.t]) || {}, q = live && LQ.in.rows[r.t];
     // the scan's pb is the Bollinger position; the company ratio of the same name must win
-    return { ...r, ...f, bbp: r.pb, pb: f.pb ?? null, n: name.get(r.t) || r.t, px: q ? q.p : r.c, d1: q && q.prev ? q.p / q.prev - 1 : r.ch1 };
+    return { ...r, ...f, ...dvOf(r.t), bbp: r.pb, pb: f.pb ?? null, n: name.get(r.t) || r.t, px: q ? q.p : r.c, d1: q && q.prev ? q.p / q.prev - 1 : r.ch1 };
   }) };
 }
 async function screen(root) {
@@ -448,7 +458,7 @@ async function screen(root) {
     { key: 'mcap', label: 'Value, Rs cr', num: true, fmt: (v) => (v == null ? '–' : int(v)) }, { key: 'pe', label: 'P/E', num: true, fmt: P1 }, { key: 'pb', label: 'P/B', num: true, fmt: (v) => (v == null ? '–' : fmt(v, 2)) },
     { key: 'roe', label: 'ROE', num: true, fmt: PC }, { key: 'de', label: 'D/E', num: true, fmt: (v) => (v == null ? '–' : fmt(v, 2)) }, { key: 'dy', label: 'Yield', num: true, fmt: (v) => (v == null ? '–' : pct(v, 2)) },
     { key: 'epsg', label: 'Profit growth', num: true, fmt: (v) => (v == null ? '–' : spct(v, 0)), cls: cl }, { key: 'r1y', label: '1 year', num: true, fmt: SP, cls: cl },
-    { key: 'rsi', label: 'RSI', num: true, fmt: (v) => fmt(v, 0) }, { key: 'trend', label: 'Trend', cls: (v) => (v === 'up' ? 'pos' : v === 'down' ? 'neg' : '') }, { key: 'mrank', label: 'Mom. rank', num: true }];
+    { key: 'rsi', label: 'RSI', num: true, fmt: (v) => fmt(v, 0) }, { key: 'dl', label: 'Delivery', num: true, fmt: (v) => (v == null ? '–' : fmt(v, 0) + '%') }, { key: 'vr', label: 'Volume ×', num: true, fmt: (v) => (v == null ? '–' : fmt(v, 1)) }, { key: 'trend', label: 'Trend', cls: (v) => (v === 'up' ? 'pos' : v === 'down' ? 'neg' : '') }, { key: 'mrank', label: 'Mom. rank', num: true }];
   const p = panel({ title: SCREENS[S.pre] && S.pre !== 'none' ? SCREENS[S.pre][0] : 'Your screen', sub: `ratios: Yahoo Finance${fund ? ', ' + fund.built.slice(0, 10) : ''} · prices and technicals: close of ${scan.date}, day change delayed when the market is open · click a row to open the company`, span: 12, flush: true,
     actions: [button('Download CSV', () => downloadCSV('finzoid-screen.csv', hit.map((r) => Object.fromEntries(cols.map((c1) => [c1.label, r[c1.key]])))), 'sm')] });
   p.body.append(table({ columns: cols, rows: hit, maxHeight: 640, initialSort: ['mcap', -1], onRowClick: (r) => { location.hash = `#/stock/quote?s=${encodeURIComponent(r.t)}`; } }));
