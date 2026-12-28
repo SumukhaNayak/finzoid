@@ -1035,7 +1035,7 @@ body.gated { overflow: hidden; }
 .an-hist { height: 260px; margin-top: 8px; }
 .an-del { height: 250px; margin-top: 8px; }
 .an-note { font-size: 12px; line-height: 1.55; margin: 10px 0 0; }
-.an .tbl tr.an-near td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.tbl tr.an-near td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .an-news { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); column-gap: 24px; }
 @media (max-width: 860px) { .an-plan-in { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .today-live-g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 14px; }

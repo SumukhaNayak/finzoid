@@ -479,7 +479,7 @@ async function events(root, c) {
     if (o && o.term) { const t = o.term.find((x) => x[0] >= r.res); if (t) { move = t[2] / 100 * Math.sqrt(t[1] / 365); mexp = t[0]; } }
     return { ...r, days: Math.round((Date.parse(r.res) - Date.parse(today)) / 864e5), move, mexp, iv: o ? o.iv : null, ivr: o ? o.rank : null };
   }).sort((a, b) => (a.res < b.res ? -1 : 1));
-  const divs = rows.filter((r) => r.div_d && r.div_d >= add(today, -90) && r.div).sort((a, b) => (a.div_d < b.div_d ? 1 : -1));
+  const divs = rows.filter((r) => r.div_d && r.div_d >= add(today, -90) && r.div).sort((a, b) => ((a.div_d >= today) !== (b.div_d >= today) ? (a.div_d >= today ? -1 : 1) : a.div_d >= today ? (a.div_d < b.div_d ? -1 : 1) : (a.div_d < b.div_d ? 1 : -1)));
   // companies reporting in each week
   const wk = new Map();
   for (const r of up) { const d = new Date(r.res + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); const k1 = d.toISOString().slice(0, 10); wk.set(k1, (wk.get(k1) || 0) + 1); }
@@ -489,9 +489,10 @@ async function events(root, c) {
     { key: 'move', label: 'Implied move', num: true, fmt: (v, r) => (v == null ? '–' : `±${pct(v, 1)} by ${r.mexp.slice(5)}`) }, { key: 'ivr', label: 'IV rank', num: true, fmt: (v) => (v == null ? '–' : fmt(v, 0)) },
     { key: 'r3m', label: '3 months', num: true, fmt: (v) => spct(v, 1), cls: (v) => (v >= 0 ? 'pos' : 'neg') }, { key: 'pe', label: 'P/E', num: true, fmt: (v) => (v == null ? '–' : fmt(v, 1)) }],
   rows: up, maxHeight: 560, onRowClick: (r) => { location.hash = `#/stock/quote?s=${encodeURIComponent(r.t)}`; } }));
-  const pD = panel({ title: 'Dividends in the last 90 days', sub: 'last dividend per share and the yearly rate, from Yahoo Finance', span: 12, flush: true });
-  pD.body.append(table({ columns: [{ key: 'div_d', label: 'Ex-date' }, { key: 'n', label: 'Company' }, { key: 'div', label: 'Dividend, Rs a share', num: true, fmt: (v) => fmt(v, 2) },
-    { key: 'dps', label: 'Yearly rate, Rs', num: true, fmt: (v) => (v == null ? '–' : fmt(v, 2)) }, { key: 'dy', label: 'Yield', num: true, fmt: (v) => (v == null ? '–' : pct(v, 2)) }], rows: divs, maxHeight: 420 }));
+  const pD = panel({ title: 'Ex-dividend dates: coming and the last 90 days', sub: 'dividend per share and the yearly rate, from Yahoo Finance · click a row for its ex-date history', span: 12, flush: true });
+  pD.body.append(table({ columns: [{ key: 'div_d', label: 'Ex-date', fmt: (v) => (v >= today ? v + ' (coming)' : v) }, { key: 'n', label: 'Company' }, { key: 'div', label: 'Dividend, Rs a share', num: true, fmt: (v) => fmt(v, 2) },
+    { key: 'dps', label: 'Yearly rate, Rs', num: true, fmt: (v) => (v == null ? '–' : fmt(v, 2)) }, { key: 'dy', label: 'Yield', num: true, fmt: (v) => (v == null ? '–' : pct(v, 2)) }], rows: divs, maxHeight: 420,
+    rowClass: (r) => (r.div_d >= today ? 'an-near' : ''), onRowClick: (r) => { location.hash = `#/stock/analyse?s=${encodeURIComponent(r.t)}`; } }));
   root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, kpis([
     { l: 'Reporting in the next 60 days', v: String(up.length), d: `${up.filter((r) => !r.res_est).length} dates confirmed` },
     { l: 'Next confirmed', v: (up.find((r) => !r.res_est) || {}).t || '–', d: (up.find((r) => !r.res_est) || {}).res || '' },
