@@ -2,8 +2,8 @@
 # To switch on: put this file at .github/workflows/live.yml in the GitHub repository, then set
 # LIVE_BRANCH_URL in src/config.js to https://raw.githubusercontent.com/SumukhaNayak/finzoid/live/quotes.json
 # It writes only to the separate "live" branch, so it never rebuilds or redeploys the site.
-# GitHub often skips or delays scheduled starts, so each run keeps publishing every 5 minutes for about
-# 50 minutes; a start that arrives while one is running waits for it, so there are no gaps.
+# GitHub often skips or delays scheduled starts, so each run keeps publishing every 5 minutes for up to
+# 110 minutes; a start that arrives while one is running waits for it, so there are no gaps.
 name: Live prices
 
 on:
@@ -14,7 +14,7 @@ on:
     inputs:
       minutes:
         description: 'How long to keep publishing (minutes)'
-        default: '50'
+        default: '110'
 
 permissions:
   contents: write
@@ -26,7 +26,7 @@ concurrency:
 jobs:
   live:
     runs-on: ubuntu-latest
-    timeout-minutes: 65
+    timeout-minutes: 125
     steps:
       - uses: actions/checkout@v4
         with:
@@ -52,7 +52,7 @@ jobs:
           LIVE_OUT: live/quotes.json
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
-          MINUTES: ${{ github.event.inputs.minutes || '50' }}
+          MINUTES: ${{ github.event.inputs.minutes || '110' }}
         run: |
           end=$(( $(date +%s) + MINUTES * 60 ))
           n=0
@@ -65,6 +65,9 @@ jobs:
                 n=$((n + 1)); echo "published at $(date -u +%H:%M) UTC"
               else echo "push failed at $(date -u +%H:%M) UTC"; fi
             else echo "price fetch failed at $(date -u +%H:%M) UTC"; fi
+            # stop once both sessions are over (NSE 03:30 to 10:15 UTC, US 13:15 to 21:15 UTC, weekdays)
+            hm=$(( 10#$(date -u +%H) * 60 + 10#$(date -u +%M) )); dow=$(date -u +%u)
+            if [ "$dow" -gt 5 ] || { [ "$hm" -gt 615 ] && [ "$hm" -lt 795 ]; } || [ "$hm" -gt 1275 ] || [ "$hm" -lt 210 ]; then echo "outside market hours, stopping"; break; fi
             left=$(( end - $(date +%s) ))
             [ "$left" -lt 300 ] && break
             wait=$(( 300 - ($(date +%s) - t0) ))
