@@ -71,7 +71,7 @@ function tradeTest(B, from, N, up, dn, filter) {
 
 // Where to look: the NIFTY 500 stocks where buyers or sellers stepped in on the last session (price move with
 // volume and delivery well above their own 20-day averages), and the ex-dividend dates coming up.
-function ideas(deliv, fund, uni, today) {
+function ideas(deliv, fund, uni, today, deals) {
   if (!deliv || !deliv.last) return null;
   const name = new Map(uni.series.map((u) => [u.t, u.n]));
   const k = deliv.dates.length - 1;
@@ -92,6 +92,16 @@ function ideas(deliv, fund, uni, today) {
   p.body.append(h('div', { class: 'an-ideas-g' },
     box('Buyers stepped in', buy.length ? table({ columns: cols, rows: buy, maxHeight: 0, onRowClick: open1 }) : read('No stock rose 1% or more on high volume and high delivery.')),
     box('Sellers stepped in', sell.length ? table({ columns: cols, rows: sell, maxHeight: 0, onRowClick: open1 }) : read('No stock fell 1% or more on high volume and high delivery.')),
+    box(deals && deals.days && deals.days.length ? `Bulk and block deals · ${dshort(deals.days[deals.days.length - 1])}` : 'Bulk and block deals', (() => {
+      if (!deals || !deals.rows) return read('No deal data yet.');
+      const last = deals.days[deals.days.length - 1];
+      // one line per client and stock; a client who bought and sold the same day was trading, not investing
+      const agg = new Map();
+      deals.rows.filter((r) => r[0] === last).forEach((r) => { const k = r[2] + '|' + r[3]; const g = agg.get(k) || { t: r[2], who: r[3], b: 0, s: 0 }; g[r[4] === 'B' ? 'b' : 's'] += r[5] * r[6]; agg.set(k, g); });
+      const dr = [...agg.values()].map((g) => ({ ...g, side: g.b && g.s ? 'BS' : g.b ? 'B' : 'S', val: Math.max(g.b, g.s) })).sort((a, b) => (a.side === 'BS') - (b.side === 'BS') || b.val - a.val).slice(0, 6);
+      return dr.length ? table({ columns: [{ key: 't', label: 'Stock' }, { key: 'side', label: '', fmt: (v) => (v === 'B' ? 'Bought' : v === 'S' ? 'Sold' : 'Both sides'), cls: (v) => (v === 'B' ? 'pos' : v === 'S' ? 'neg' : '') }, { key: 'who', label: 'By', fmt: (v) => (v.length > 26 ? v.slice(0, 25) + '…' : v) }, { key: 'val', label: 'Value', num: true, fmt: (v) => 'Rs ' + (v / 1e7).toFixed(1) + ' cr' }], rows: dr, maxHeight: 0, onRowClick: open1 })
+        : read('No bulk or block deals in NIFTY 500 stocks on the last session.');
+    })()),
     box('Ex-dividend soon', ex.length ? table({ columns: [{ key: 't', label: 'Stock' }, { key: 'd', label: 'Ex-date', fmt: (v) => dday(v) }, { key: 'amt', label: 'Dividend', num: true, fmt: (v) => (v ? rupee(v) : '–') }], rows: ex, maxHeight: 0, onRowClick: open1 })
       : read('No ex-dividend dates announced for the coming days in the company data.'))),
   h('p', { class: 'faint an-note' }, 'A stock is listed when it moved at least 1% with volume at least 1.3 times and delivery at least 1.15 times its own 20-day averages, ranked by how far all three stood out. These are readings, not tips.'));
@@ -106,11 +116,11 @@ export async function analyse(root, c, params = {}) {
   const id = s1.id;
   if (want && want.startsWith('US:')) root.append(read('This analysis covers Indian stocks and ETFs; US stocks are on the Quote page. Showing ' + id + '.'));
 
-  const [B0, N0, raw, cal, fund, deliv, news, iv, fut, uni, scores] = await Promise.all([
+  const [B0, N0, raw, cal, fund, deliv, news, iv, fut, uni, scores, deals] = await Promise.all([
     getBars(id), getBars('NIFTY50').catch(() => null), load('portal/px/' + id).catch(() => null), load('portal/cal'),
     load('insights/fund').catch(() => null), load('insights/deliv').catch(() => null), load('news').catch(() => null),
     load('insights/iv_latest').catch(() => null), load('portal/fo/fut/' + id).catch(() => null), load('portal/universe'),
-    load('insights/algo/scores').catch(() => null)]);
+    load('insights/algo/scores').catch(() => null), load('insights/deals').catch(() => null)]);
   const B = withLive(B0, id), N = N0 ? withLive(N0, 'NIFTY50') : null;
   const n = B.c.length - 1, px = B.c[n], prevC = B.c[n - 1], d1 = px / prevC - 1;
   const u = uni.series.find((x) => x.t === id) || {};
@@ -260,6 +270,11 @@ export async function analyse(root, c, params = {}) {
   const sc = scores && scores.rows ? scores.rows[id] : null;
   if (sc) stand.push({ t: sc[1] >= 0.8 ? 'pos' : sc[1] <= 0.2 ? 'neg' : 'mid', h: `Algo model: ${sc[1] >= 0.8 ? 'top' : sc[1] <= 0.2 ? 'bottom' : 'middle'} of NIFTY 100`, p: `FinZoid's machine-learning model ranked it ${Math.round(sc[1] * 100)} out of 100 on ${dshort(scores.asof)} (shown ${scores.delay} trading days late). Its record is weak: the top fifth beat the bottom fifth by a small, not significant margin.` });
 
+  // ---------------------------------------------------------------- bulk and block deals (the panel is drawn further down)
+  const myDeals = deals && deals.rows ? deals.rows.filter((r) => r[2] === id).map((r) => ({ d: r[0], kind: r[1], who: r[3], side: r[4], qty: r[5], px: r[6], val: r[5] * r[6] })).reverse() : [];
+  const recentDeals = myDeals.filter((x) => daysBetween(x.d, today) <= 30);
+  if (recentDeals.length) { const x = recentDeals[0]; stand.push({ t: 'mid', h: `${recentDeals.length} bulk or block deal${recentDeals.length > 1 ? 's' : ''} in 30 days`, p: `Latest: ${x.who} ${x.side === 'B' ? 'bought' : 'sold'} ${x.qty.toLocaleString('en-IN')} shares at Rs ${n2(x.px)} on ${dday(x.d)} (about Rs ${(x.val / 1e7).toFixed(1)} crore).` }); }
+
   // ---------------------------------------------------------------- planner
   const lastDays = Math.max(250, Math.min(B0.c.length - 30, 500));
   const from = B0.c.length - lastDays;
@@ -406,6 +421,16 @@ export async function analyse(root, c, params = {}) {
     h('p', { class: 'faint an-note' }, 'Rising prices with rising open positions = long build-up (new buyers); falling prices with rising positions = short build-up (new sellers); rising prices with falling positions = short covering; falling prices with falling positions = long unwinding. All three expiries are added together.'));
   }
 
+  // ---------------------------------------------------------------- bulk and block deals in this stock
+  const pDeals = panel({ title: 'Bulk and block deals', sub: deals && deals.days && deals.days.length ? `${id} since ${dshort(deals.days[0])}` : '', span: 12, flush: !!myDeals.length });
+  if (myDeals.length) {
+    const net = myDeals.reduce((a, x) => a + (x.side === 'B' ? x.val : -x.val), 0);
+    pDeals.body.append(table({ columns: [{ key: 'd', label: 'Date', fmt: (v) => dshort(v) }, { key: 'kind', label: 'Type', fmt: (v) => (v === 'bulk' ? 'Bulk' : 'Block') }, { key: 'who', label: 'Client' },
+      { key: 'side', label: 'Side', fmt: (v) => (v === 'B' ? 'Buy' : 'Sell'), cls: (v) => (v === 'B' ? 'pos' : 'neg') }, { key: 'qty', label: 'Shares', num: true, fmt: (v) => v.toLocaleString('en-IN') },
+      { key: 'px', label: 'Price', num: true, fmt: (v) => n2(v) }, { key: 'val', label: 'Value', num: true, fmt: (v) => 'Rs ' + (v / 1e7).toFixed(2) + ' cr' }], rows: myDeals.slice(0, 15), maxHeight: 0 }),
+    h('p', { class: 'faint an-note', style: { padding: '0 14px 12px' } }, `Net of all listed deals: ${net >= 0 ? 'bought' : 'sold'} about Rs ${Math.abs(net / 1e7).toFixed(1)} crore. A bulk deal is a client trading more than 0.5% of the company's shares in a day; a block deal is a large single trade in the separate block window. One side of every deal is a seller, so a big buyer is not by itself a reason to buy.`));
+  } else pDeals.body.append(read(deals && deals.days && deals.days.length ? `No bulk or block deals in ${id} since ${dshort(deals.days[0])}. FinZoid started keeping this list on 28 Dec 2026, so it grows by one day each evening.` : 'Deal data is not available yet.'));
+
   // ---------------------------------------------------------------- price levels
   const lastI = B0.c.length - 1, H = B0.h[lastI], Lo = B0.l[lastI], C = B0.c[lastI];
   const P = (H + Lo + C) / 3;
@@ -437,7 +462,7 @@ export async function analyse(root, c, params = {}) {
     h('span', { class: 'tt' }, x.title))))
     : read(`No headlines naming ${id} in the last 30 days in FinZoid's news feeds.`));
 
-  root.append(h('div', { class: 'grid an' }, h('div', { class: 's12' }, ctl), ideas(deliv, fund, uni, today), h('div', { class: 's12' }, head), pStand.el, pPlan.el, pDiv.el, pFlow.el, pFo ? pFo.el : null, pLev.el, pCo.el, pNews.el,
+  root.append(h('div', { class: 'grid an' }, h('div', { class: 's12' }, ctl), ideas(deliv, fund, uni, today, deals), h('div', { class: 's12' }, head), pStand.el, pPlan.el, pDiv.el, pFlow.el, pFo ? pFo.el : null, pDeals.el, pLev.el, pCo.el, pNews.el,
     h('div', { class: 's12' }, read('Everything on this page is a reading of past prices, published data and headlines, worked out by fixed rules. It is not a recommendation to buy or sell. Prices are delayed by about 15 minutes during market hours.'))));
   plan();
 }

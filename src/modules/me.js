@@ -82,6 +82,7 @@ async function watch(root) {
         { key: 'vol', label: 'Volatility (1y)', num: true, fmt: (v) => pct(v) },
         { key: 'mdd', label: 'Max fall (1y)', num: true, fmt: (v) => pct(v), cls: () => 'neg' },
         { key: 'x', label: '', nosort: true, fmt: (v, r) => h('span', { class: 'row-act' },
+          U.get(r.t) && U.get(r.t).g !== 'Index' ? h('a', { href: `#/stock/analyse?s=${r.t}`, onclick: (e) => e.stopPropagation(), title: 'Dividends, delivery, futures, news and a short-trade planner' }, 'Analyse') : null,
           h('a', { href: `#/data/builder?t=${r.t}`, onclick: (e) => e.stopPropagation(), title: 'Download prices and returns' }, 'Data'),
           h('button', { type: 'button', class: 'btn sm ghost', title: 'Remove from watchlist', onclick: (e) => { e.stopPropagation(); toggleWatch(r.t); paint(); } }, 'Remove')) },
       ],

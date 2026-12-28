@@ -1111,9 +1111,42 @@ def build_deliv(n_days=60):
     print("deliv days", len(got), "stocks", len(rows))
 
 
+def build_deals(keep_days=180):
+    """Bulk and block deals: NSE publishes only the latest day's files, so each run adds them to a history kept
+    in the data cache. Only NIFTY 500 stocks and the ETFs on FinZoid are published."""
+    uni = json.loads((DATA / "portal" / "universe.json").read_text(encoding="utf-8"))["series"]
+    want = {u["t"] for u in uni if u["g"] in ("NIFTY 100", "NIFTY 500", "ETF")}
+    store_p = CACHE / "deals_store.json"
+    store = json.loads(store_p.read_text(encoding="utf-8")) if store_p.exists() else {}
+    got = 0
+    for kind in ("bulk", "block"):
+        try:
+            r = requests.get(f"https://nsearchives.nseindia.com/content/equities/{kind}.csv", headers=UA, timeout=30)
+            if r.status_code != 200 or not r.text.startswith("Date"):
+                continue
+        except requests.RequestException:
+            continue
+        df = pd.read_csv(io.StringIO(r.text))
+        df.columns = [c.strip() for c in df.columns]
+        for x in df.itertuples(index=False):
+            d = datetime.strptime(str(x[0]).strip().title(), "%d-%b-%Y").date().isoformat()
+            sym = str(x[1]).strip()
+            row = [kind, sym, str(x[3]).strip(), "B" if str(x[4]).strip().upper().startswith("B") else "S", int(float(str(x[5]).replace(",", ""))), float(str(x[6]).replace(",", ""))]
+            day = store.setdefault(d, [])
+            if row not in day:
+                day.append(row); got += 1
+    cut = (date.today() - timedelta(days=keep_days)).isoformat()
+    store = {d: v for d, v in store.items() if d >= cut}
+    store_p.write_text(json.dumps(store, separators=(",", ":")), encoding="utf-8")
+    rows = [[d, *x] for d in sorted(store) for x in store[d] if x[1] in want]
+    dump(OUT / "deals.json", {"built": datetime.now().isoformat(timespec="minutes"), "days": sorted(store), "cols": ["date", "kind", "sym", "client", "side", "qty", "price"], "rows": rows,
+                              "note": "NSE bulk deals (a client trading more than 0.5% of a company's shares in a day) and block deals (large single trades in the separate block-deal window)."})
+    print("deals new", got, "days", len(store), "published rows", len(rows))
+
+
 if __name__ == "__main__":
-    parts = sys.argv[1:] or ["iv", "flows", "vol", "credit", "mf", "brief", "ta", "fund", "liq", "deliv", "algo", "us"]
-    fns = {"iv": build_iv, "flows": build_flows, "vol": build_vol, "credit": build_credit, "mf": build_mf, "brief": build_brief, "algo": build_algo, "us": build_us, "ta": build_ta, "fund": build_fund, "liq": build_liq, "deliv": build_deliv}
+    parts = sys.argv[1:] or ["iv", "flows", "vol", "credit", "mf", "brief", "ta", "fund", "liq", "deliv", "deals", "algo", "us"]
+    fns = {"iv": build_iv, "flows": build_flows, "vol": build_vol, "credit": build_credit, "mf": build_mf, "brief": build_brief, "algo": build_algo, "us": build_us, "ta": build_ta, "fund": build_fund, "liq": build_liq, "deliv": build_deliv, "deals": build_deals}
     failed = []
     for p in parts:
         print(p)

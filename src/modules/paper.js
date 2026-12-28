@@ -200,7 +200,7 @@ async function trade(root, m, P, D, c) {
     const lq = D.quote(t), isLive = D.liveDate && lq && lq.date === D.liveDate;
     const ref = type === 'market' ? px : +iL.value || px; const val = ref * q, ch = q ? charges(m, side, val, q) : { total: 0 };
     info.innerHTML = '';
-    info.append(h('div', {}, h('b', {}, D.name(t)), ` · ${isLive ? `delayed price at ${timeLabel(lq.ts, m)}` : 'last close'} ${money(m, px, 2)} (${spct(px / prev - 1, 2)})`),
+    info.append(h('div', {}, h('b', {}, D.name(t)), ` · ${isLive ? `delayed price at ${timeLabel(lq.ts, m)}` : 'last close'} ${money(m, px, 2)} (${spct(px / prev - 1, 2)})`, m === 'in' ? h('a', { class: 'pt-an', href: `#/stock/analyse?s=${encodeURIComponent(t)}` }, ' · analyse it') : null),
       q ? h('div', {}, `${side === 'buy' ? 'Cost' : 'Proceeds'} about ${money(m, val, 0)} + charges ${money(m, ch.total, 2)}` + (side === 'buy' ? ` · cash after ${money(m, A.cash - val - ch.total)}` : ` · you hold ${A.pos[t] ? A.pos[t].q : 0}`)) : null,
       h('div', { class: 'faint' }, P.mode === 'instant' ? `Practice fill: executes now at the ${isLive ? 'latest delayed price' : 'last close'}.` : type === 'market' ? (sessionOn() ? 'Fills at the first delayed price published after your order, during this session.' : 'Fills at the first price of the next session that appears after your order (an intraday price, or the close if no intraday price is saved).') : type === 'limit' ? `Fills at the first close ${side === 'buy' ? 'at or below' : 'at or above'} your price, within 30 trading days.` : 'Sells at the first close at or below your price, within 30 trading days.'));
   };
