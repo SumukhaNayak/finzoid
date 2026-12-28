@@ -1,7 +1,7 @@
 {
-  "code": 13,
-  "name": "2.2",
+  "code": 14,
+  "name": "2.3",
   "apk": "https://github.com/SumukhaNayak/finzoid/releases/latest/download/FinZoid.apk",
-  "notes": "Sign in with Google, your own profile (name, nickname, picture, sign out), a new home page, an order ticket in Paper Trading and new headline fonts.",
+  "notes": "Stocks → Analysis for short trades (dividends and ex-dates, delivery, futures, bulk deals, news, odds of a profit target), prices every 5 minutes in market hours, broker holdings import and new screener filters.",
   "date": "2026-12-28"
 }
