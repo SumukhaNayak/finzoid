@@ -150,7 +150,7 @@ async function home(root) {
     vix != null ? `India VIX at ${inr(vix)}.` : '',
     brief?.regime ? `The risk model calls the market ${String(brief.regime).toLowerCase()}.` : '',
   ].filter(Boolean).join(' ');
-  const JOBS = [['Check my portfolio', '#/plab/build'], ['Practise a trade', '#/paper/trade'], ['Plan a SIP', '#/plab/sip']];
+  const JOBS = [['Check my portfolio', '#/plab/build'], ['Analyse a stock', '#/stock/analyse'], ['Practise a trade', '#/paper/trade'], ['Plan a SIP', '#/plab/sip']];
   const lead = h('section', { class: 'fp-lead corners' },
     h('div', { class: 'fp-lead-t' },
       h('div', { class: 'fp-kick' }, open ? `The market, live · ${L.timeLabel(qN.ts, 'in')}` : note && note.lastText ? (note.lastText === 'today' ? 'The market today, at the close' : `The last session · ${note.lastText}`) : `The market · ${short(lastDay)}`),

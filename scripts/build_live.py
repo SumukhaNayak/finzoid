@@ -73,6 +73,8 @@ def session(tickers, names, tz):
             "p": num(s.iloc[-1]), "prev": num(prev.iloc[-1]), "o": num(s.iloc[0]), "h": num(s.max()), "l": num(s.min()),
             "v": int(v.fillna(0).sum()) if v is not None else None,
             "e0": e0, "m": [int((int(x.timestamp()) - e0) / 60) for x in s.index], "c": [num(x) for x in s.values],
+            # volume of each 5-minute bar, for buying and selling pressure during the day
+            "vb": [int(x) if x == x else 0 for x in v.values] if v is not None else None,
         }
         rows[t]["_day"] = day
     # The session is the latest day most symbols traded. Currency rates trade on exchange holidays,
@@ -131,6 +133,7 @@ def main():
     for t, r in q_in["rows"].items():
         if t in small and r.get("m"):
             r["m"], r["c"] = r["m"][-1:], r["c"][-1:]
+            r.pop("vb", None)
     names_us = [r["t"] for r in us]
     q_us = session(names_us, names_us, NY)
     now = datetime.now(timezone.utc)

@@ -10,11 +10,12 @@ import { ready as liveReady, withLive, liveData } from '../lib/live.js';
 import { symbols, picker, SETUPS } from './tech.js';
 import { options } from './stock_opt.js';
 import { liquidity, liqPanel } from './stock_liq.js';
+import { analyse } from './stock_an.js';
 
 export const meta = {
   title: 'Stock Desk',
   sub: 'Everything known about one stock on one page, every NIFTY 500 stock and ETF ranked by liquidity, the market as a heatmap, which sectors are gaining or losing strength, seasonality, and an options strategy builder on real NSE prices.',
-  tabs: [['quote', 'Quote'], ['compare', 'Compare'], ['screen', 'Screener'], ['map', 'Market map'], ['rotation', 'Sector rotation'], ['season', 'Seasonality'], ['events', 'Results calendar'], ['liq', 'Liquidity'], ['options', 'Options builder']],
+  tabs: [['quote', 'Quote'], ['analyse', 'Analysis'], ['compare', 'Compare'], ['screen', 'Screener'], ['map', 'Market map'], ['rotation', 'Sector rotation'], ['season', 'Seasonality'], ['events', 'Results calendar'], ['liq', 'Liquidity'], ['options', 'Options builder']],
 };
 
 const DEF = { s: 'RELIANCE', per: '1y', mapBy: 'd1', mapSize: 'mcap', seas: 'NIFTY50', tail: 8 };
@@ -32,6 +33,7 @@ export async function render(root, tab, params = {}) {
   const c = colors();
   if (tab === 'options') return options(root, c, params);
   if (tab === 'liq') return liquidity(root, c, params);
+  if (tab === 'analyse') return analyse(root, c, params);
   return ({ quote, compare, screen, map, rotation, season, events }[tab] || quote)(root, c);
 }
 
@@ -102,7 +104,7 @@ async function quote(root, c) {
       h('div', { class: d1 >= 0 ? 'pos' : 'neg' }, `${spct(d1, 2)} · ${B.live ? (B.live.open ? 'delayed, ' : 'close, ') + B.live.label : 'close of ' + B.D[n]}`)),
     h('div', { class: 'sd-range' }, h('div', { class: 'sd-rl' }, '52-week range'), h('div', { class: 'sd-bar' }, h('i', { style: { left: `${(100 * pos).toFixed(1)}%` } })),
       h('div', { class: 'sd-rv' }, h('span', {}, n2(lo)), h('span', {}, n2(hi)))),
-    h('div', { class: 'sd-act' }, wb, h('a', { class: 'btn sm', href: `#/tech/chart?s=${encodeURIComponent(id)}` }, 'Full chart'),
+    h('div', { class: 'sd-act' }, wb, us ? null : h('a', { class: 'btn sm primary', href: `#/stock/analyse?s=${encodeURIComponent(id)}` }, 'Full analysis'), h('a', { class: 'btn sm', href: `#/tech/chart?s=${encodeURIComponent(id)}` }, 'Full chart'),
       h('a', { class: 'btn sm', href: '#/stock/compare', onclick: () => { const cur1 = getD().cmp || ['RELIANCE', 'TCS', 'HDFCBANK', 'INFY']; setD({ cmp: [id, ...cur1.filter((x) => x !== id)].slice(0, 4) }); } }, 'Compare'),
       h('a', { class: 'btn sm', href: `#/paper/trade?m=${us ? 'us' : 'in'}&s=${encodeURIComponent(id.replace('US:', ''))}` }, 'Paper-trade'),
       fo ? h('a', { class: 'btn sm', href: `#/options/builder?u=${encodeURIComponent(id)}` }, 'Options') : null));

@@ -12,7 +12,7 @@ Writes public/data/insights/:
 
 Run: python -X utf8 scripts/build_insights.py [part ...]   parts: iv flows vol credit mf brief (default all)
 """
-import json, math, sys, time
+import io, json, math, sys, time
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -1066,9 +1066,42 @@ def build_liq():
     print("liq rows", len(rows), "median NIFTY 100 ADV", med["NIFTY 100"].get("adv"))
 
 
+def build_deliv(n_days=60):
+    """Delivery: the share of each day's traded shares that buyers took into their demat accounts, from NSE's
+    full bhavcopy (sec_bhavdata_full). High delivery means real buying or selling rather than same-day trading."""
+    uni = json.loads((DATA / "portal" / "universe.json").read_text(encoding="utf-8"))["series"]
+    want = {u["t"] for u in uni if u["g"] in ("NIFTY 100", "NIFTY 500", "ETF")}
+    cal = json.loads((DATA / "portal" / "cal.json").read_text(encoding="utf-8"))
+    days = [d for d in cal if d >= "2015-01-01"][-n_days:]
+    got = []
+    for ds in days:
+        d = date.fromisoformat(ds)
+        b = fetch(f"https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_{d:%d%m%Y}.csv", f"sbf_{d:%Y%m%d}.csv",
+                  remember_missing=(date.today() - d).days > 3)
+        if not b:
+            continue
+        df = pd.read_csv(io.BytesIO(b), skipinitialspace=True)
+        df.columns = [c.strip() for c in df.columns]
+        df = df[df.SERIES.astype(str).str.strip().isin(["EQ", "BE"])]
+        df["SYMBOL"] = df.SYMBOL.astype(str).str.strip()
+        df = df[df.SYMBOL.isin(want)]
+        per = pd.to_numeric(df.DELIV_PER.astype(str).str.strip().replace("-", None), errors="coerce")
+        got.append((ds, dict(zip(df.SYMBOL, per))))
+    if not got:
+        raise RuntimeError("no delivery files")
+    rows = {}
+    for t in sorted(want):
+        v = [g.get(t) for _, g in got]
+        if sum(x is not None and x == x for x in v) >= 5:
+            rows[t] = [None if x is None or x != x else round(float(x), 1) for x in v]
+    dump(OUT / "deliv.json", {"built": datetime.now().isoformat(timespec="minutes"), "dates": [d for d, _ in got], "rows": rows,
+                              "note": "Delivery % = delivered quantity / traded quantity, NSE full bhavcopy."})
+    print("deliv days", len(got), "stocks", len(rows))
+
+
 if __name__ == "__main__":
-    parts = sys.argv[1:] or ["iv", "flows", "vol", "credit", "mf", "brief", "ta", "fund", "liq", "algo", "us"]
-    fns = {"iv": build_iv, "flows": build_flows, "vol": build_vol, "credit": build_credit, "mf": build_mf, "brief": build_brief, "algo": build_algo, "us": build_us, "ta": build_ta, "fund": build_fund, "liq": build_liq}
+    parts = sys.argv[1:] or ["iv", "flows", "vol", "credit", "mf", "brief", "ta", "fund", "liq", "deliv", "algo", "us"]
+    fns = {"iv": build_iv, "flows": build_flows, "vol": build_vol, "credit": build_credit, "mf": build_mf, "brief": build_brief, "algo": build_algo, "us": build_us, "ta": build_ta, "fund": build_fund, "liq": build_liq, "deliv": build_deliv}
     failed = []
     for p in parts:
         print(p)
