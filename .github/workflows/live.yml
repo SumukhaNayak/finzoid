@@ -18,6 +18,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: live-prices
@@ -65,12 +66,24 @@ jobs:
                 n=$((n + 1)); echo "published at $(date -u +%H:%M) UTC"
               else echo "push failed at $(date -u +%H:%M) UTC"; fi
             else echo "price fetch failed at $(date -u +%H:%M) UTC"; fi
-            # stop once both sessions are over (NSE 03:30 to 10:15 UTC, US 13:15 to 21:15 UTC, weekdays)
+            # stop once both sessions are over (NSE 03:20 to 10:15 UTC, US 13:15 to 21:15 UTC, weekdays)
             hm=$(( 10#$(date -u +%H) * 60 + 10#$(date -u +%M) )); dow=$(date -u +%u)
-            if [ "$dow" -gt 5 ] || { [ "$hm" -gt 615 ] && [ "$hm" -lt 795 ]; } || [ "$hm" -gt 1275 ] || [ "$hm" -lt 210 ]; then echo "outside market hours, stopping"; break; fi
+            if [ "$dow" -gt 5 ] || { [ "$hm" -gt 615 ] && [ "$hm" -lt 795 ]; } || [ "$hm" -gt 1275 ] || [ "$hm" -lt 200 ]; then echo "outside market hours, stopping"; break; fi
             left=$(( end - $(date +%s) ))
             [ "$left" -lt 300 ] && break
             wait=$(( 300 - ($(date +%s) - t0) ))
             [ "$wait" -gt 0 ] && sleep "$wait"
           done
           echo "published $n times"
+      - name: Start the next run while a market is open
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # GitHub skips many scheduled starts, so each run starts the next one; it waits until this one ends
+          hm=$(( 10#$(date -u +%H) * 60 + 10#$(date -u +%M) )); dow=$(date -u +%u)
+          if [ "$dow" -le 5 ] && { { [ "$hm" -ge 195 ] && [ "$hm" -le 610 ]; } || { [ "$hm" -ge 790 ] && [ "$hm" -le 1270 ]; }; }; then
+            gh workflow run live.yml --repo "${{ github.repository }}" -f minutes=110 && echo "next run started"
+          else
+            echo "markets closed, no next run"
+          fi
