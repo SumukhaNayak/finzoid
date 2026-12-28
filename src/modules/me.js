@@ -1,4 +1,4 @@
-// My FinZoid: a personal watchlist and settings, saved in this browser only.
+// Watchlist, price alerts and settings. Saved in this browser and, when signed in, to the account.
 import { h, panel, kpis, table, button, read, chartBox } from '../lib/ui.js';
 import { draw, colors, line, bars } from '../lib/chart.js';
 import { load } from '../lib/data.js';
@@ -18,6 +18,11 @@ export async function render(root, tab) {
 async function summary(t, cal) {
   const r = await load('portal/px/' + t);
   const a = r.a.map((x, i) => x ?? r.c[i]);
+  // during market hours, today's delayed price is the newest point
+  const L = await import('../lib/live.js'); await L.ready();
+  const q = L.quote(t), lastD = cal[r.s + a.length - 1];
+  let liveTs = null;
+  if (q && q.date > lastD) { a.push(q.p); r.c = [...r.c, q.p]; cal = [...cal.slice(0, r.s + a.length - 1), q.date]; liveTs = L.timeLabel(q.ts, 'in') + (q.open ? '' : ' (close)'); }
   let n = a.length - 1; while (n > 0 && a[n] == null) n--;
   const back = (k) => { let i = n - k; while (i > 0 && a[i] == null) i--; return i >= 0 && a[i] ? a[n] / a[i] - 1 : null; };
   const lr = [];
@@ -26,7 +31,7 @@ async function summary(t, cal) {
   const sd = Math.sqrt(lr.reduce((s, x) => s + (x - m) ** 2, 0) / (lr.length - 1));
   let peak = -Infinity, mdd = 0;
   for (let i = Math.max(0, n - 251); i <= n; i++) if (a[i]) { peak = Math.max(peak, a[i]); mdd = Math.min(mdd, a[i] / peak - 1); }
-  return { t, date: cal[r.s + n], close: r.c[n] ?? a[n], d1: back(1), m1: back(21), y1: back(252), vol: sd * Math.sqrt(252), mdd };
+  return { t, date: cal[r.s + n], live: liveTs, close: r.c[n] ?? a[n], d1: back(1), m1: back(21), y1: back(252), vol: sd * Math.sqrt(252), mdd };
 }
 
 async function watch(root) {
@@ -48,7 +53,7 @@ async function watch(root) {
   const bar = h('div', { class: 'wl-bar' }, add, opts, button('Add', doAdd, 'primary sm'), msg);
   const box = h('div');
   pW.body.append(bar, box);
-  const note = read('Returns use prices adjusted for splits and dividends. Volatility is the annualised standard deviation of daily log returns over the last 252 trading days. Prices are the latest daily close, refreshed every weekday evening.');
+  const note = read('Returns use prices adjusted for splits and dividends. Volatility is the annualised standard deviation of daily log returns over the last 252 trading days. While NSE is open, the last price is delayed by about 15 minutes; otherwise it is the latest close.');
   root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, k), pW.el, h('div', { class: 's12' }, note)));
 
   async function paint() {
@@ -60,7 +65,7 @@ async function watch(root) {
     const calm = rows.slice().sort((a, b) => a.vol - b.vol)[0];
     const up = rows.filter((r) => r.d1 > 0).length;
     k.update([
-      { l: 'Series watched', v: String(rows.length), d: `close of ${rows[0].date}` },
+      { l: 'Series watched', v: String(rows.length), d: rows[0].live ? `delayed price, ${rows[0].live}` : `close of ${rows[0].date}` },
       { l: 'Up on the last day', v: `${up} of ${rows.length}`, tone: up * 2 >= rows.length ? 'pos' : 'neg' },
       { l: 'Best 1-year return', v: spct(best.y1), d: best.t, tone: best.y1 >= 0 ? 'pos' : 'neg' },
       { l: 'Lowest volatility', v: pct(calm.vol), d: calm.t },
@@ -90,14 +95,14 @@ async function watch(root) {
 
 async function settings(root) {
   const me = getMe();
-  const pP = panel({ title: 'Profile', span: 6 });
+  const pP = panel({ title: 'Display name', span: 6 });
   const name = h('input', { type: 'text', value: me.name, placeholder: 'Your name (optional)', 'aria-label': 'Your name', maxlength: 40 });
   const saved = h('span', { class: 'sub' });
   name.addEventListener('change', () => { setMe({ name: name.value.trim() }); saved.textContent = 'Saved.'; });
   pP.body.append(h('div', { class: 'controls' }, h('label', { class: 'ctl' }, h('div', { class: 'ctl-l' }, h('span', {}, 'Display name')), name), saved),
-    read('Your name is used only to greet you on this device. It is stored in this browser and never sent anywhere.'));
+    read('Shown on your watchlist. When you are signed in it is saved to your account with the rest of your data. Your nickname, picture and a few words about you are on the <a href="#/profile">Profile</a> page.'));
 
-  const pD = panel({ title: 'Move your settings to another device', span: 6 });
+  const pD = panel({ title: 'Backup', span: 6 });
   const file = h('input', { type: 'file', accept: 'application/json', style: { display: 'none' } });
   const out = h('span', { class: 'sub' });
   file.addEventListener('change', async () => {
@@ -111,7 +116,7 @@ async function settings(root) {
     } catch (e) { out.textContent = 'Could not read that file: ' + e.message; }
   });
   pD.body.append(
-    read('Your watchlist, portfolio holdings and alerts live in this browser. To use them on your phone or another computer, export them here and import the file there.'),
+    read('When you are signed in, your watchlist, holdings, paper accounts and alerts follow your account to every device. You can also keep your own copy: export a file here and import it later.'),
     h('div', { class: 'controls row', style: { marginTop: '10px' } },
       button('Export settings', () => { const m = getMe(); saveText('finzoid-settings.json', JSON.stringify({ name: m.name, watch: m.watch, port: m.port, portMerged: !!m.portMerged, lab: m.lab, alerts: m.alerts }, null, 2), 'application/json'); }, 'primary sm'),
       button('Import settings', () => file.click(), 'sm'), file,
@@ -157,7 +162,7 @@ async function portfolio(root) {
   const U = new Map(uni.series.map((u) => [u.t, u]));
   const c = colors();
   const k = kpis([]);
-  const pA = panel({ title: 'Add a holding', sub: 'Saved only in this browser', span: 12 });
+  const pA = panel({ title: 'Add a holding', sub: 'Saved to your account', span: 12 });
   const opts = h('datalist', { id: 'fz-uni2' }, ...uni.series.filter((u) => u.g !== 'Index').map((u) => h('option', { value: u.t }, u.n)));
   const iT = h('input', { type: 'search', list: 'fz-uni2', placeholder: 'Ticker, e.g. INFY', 'aria-label': 'Ticker' });
   const iQ = h('input', { type: 'number', min: 0, step: 'any', placeholder: 'Quantity', 'aria-label': 'Quantity' });

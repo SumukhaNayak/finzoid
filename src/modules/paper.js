@@ -285,7 +285,10 @@ async function history(root, m, P, D, c) {
     { key: 'fee', label: 'Charges', num: true, fmt: (v) => money(m, v, 2) }, { key: 'pnl', label: 'Realised P&L', num: true, fmt: (v) => (v == null ? '–' : money(m, v)), cls: (v) => (v > 0 ? 'pos' : v < 0 ? 'neg' : '') }, { key: 'instant', label: 'Fill', fmt: (v) => (v ? 'practice' : 'realistic') }],
     rows: A.fills.slice().reverse(), maxHeight: 480 }) : read('No fills yet.'));
   root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, k), p1.el, p2.el, m === 'in' ? taxPanel(A) : h('div', { class: 's12' }, read('Tax for an Indian resident on US shares: gains on shares held more than 24 months are taxed at 12.5%; shorter holdings at your income-tax slab rate. Dividends are taxed at slab after a 25% US withholding, which can usually be claimed as a foreign tax credit.'))));
-  if (cv.length) {
+  if (cv.length < 2 || !A.fills.length) {
+    c1.replaceWith(h('div', { class: 'pt-empty' }, h('h4', {}, 'Nothing to chart yet.'), h('p', {}, 'The account value is drawn from the first trading day after your first fill, next to the market from the same start.'),
+      h('a', { class: 'btn primary', href: '#/paper/trade' }, 'Place an order')));
+  } else {
     const tr = [line(cv.map((x) => x[0]), cv.map((x) => x[1]), 'Your account', c.accent)];
     if (b0) tr.push(line(cv.map((x) => x[0]), cv.map((x) => (x[2] == null ? null : A.cash0 * x[2] / b0[2])), MK[m].benchName, c.c[0], { line: { width: 1.3, dash: 'dot', color: c.c[0] } }));
     draw(c1, tr, { yaxis: { title: { text: MK[m].cur } }, hovermode: 'x unified', legend: { orientation: 'h', y: -0.15 }, ...(cv.length < 2 ? { xaxis: { type: 'category' } } : {}) });

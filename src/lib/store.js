@@ -1,5 +1,5 @@
-// Personal settings kept in this browser only (watchlist, display name, recent pages).
-// Nothing here is sent anywhere.
+// Personal settings kept in this browser (watchlist, display name, recent pages), synced to the account when signed in.
+// Synced to the signed-in account by cloud.js; nothing else is sent anywhere.
 const KEY = 'finzoid-me';
 const blank = () => ({ port: [], name: '', watch: ['NIFTY50', 'RELIANCE', 'HDFCBANK', 'INFY', 'TCS'], recent: [], since: new Date().toISOString().slice(0, 10) });
 

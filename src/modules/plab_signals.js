@@ -156,7 +156,7 @@ export async function signals(root, P, c, { getLab, setLab, rerender }) {
     rows, maxHeight: 0 }));
 
   // buy prices and dates
-  const pC = panel({ title: 'Your buy prices and dates', sub: 'Optional. Used for the stop-loss, the gain or loss and the tax note. Kept in this browser.', span: 12, flush: true });
+  const pC = panel({ title: 'Your buy prices and dates', sub: 'Optional. Used for the stop-loss, the gain or loss and the tax note. Saved with your holdings.', span: 12, flush: true });
   pC.body.append(table({ columns: [{ key: 'name', label: 'Holding' }, { key: 'px', label: 'Price now', num: true, fmt: (v) => fmt(v, 2) },
     { key: 'cost', label: 'Your average buy price', nosort: true, fmt: (v, r) => { const i = h('input', { type: 'number', step: 'any', min: 0, value: costs[r.id]?.p ?? (port[r.id] || ''), class: 'plab-w', 'aria-label': `Buy price of ${r.name}` }); i.addEventListener('change', () => { const cc = { ...(getLab().cost || {}) }; cc[r.id] = { ...(cc[r.id] || {}), p: +i.value || null }; setLab({ cost: cc }); rerender(); }); return i; } },
     { key: 'bd', label: 'First bought on', nosort: true, fmt: (v, r) => { const i = h('input', { type: 'date', value: costs[r.id]?.d || '', class: 'plab-w', 'aria-label': `Date ${r.name} was bought` }); i.addEventListener('change', () => { const cc = { ...(getLab().cost || {}) }; cc[r.id] = { ...(cc[r.id] || {}), d: i.value || null }; setLab({ cost: cc }); rerender(); }); return i; } }],

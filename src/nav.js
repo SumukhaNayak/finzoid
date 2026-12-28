@@ -47,7 +47,7 @@ export const SECTIONS = [
   ] },
   { id: 'money', label: 'Your money', items: [
     { id: 'plab', mod: 'plab', label: 'Portfolio', icon: 'plab', key: 'p',
-      sub: 'Enter what you hold and see its returns, risk, signals and a full report. Saved only in this browser.',
+      sub: 'Enter what you hold and see its returns, risk, signals and a full report. Saved to your account.',
       tabs: [
         ['build', 'Enter holdings', null, null, 'Holdings'], ['track', 'Profit and loss', null, null, 'Holdings'], ['intel', 'Holdings check', null, null, 'Holdings'],
         ['perf', 'Performance', null, null, 'Returns'], ['score', 'Score', null, null, 'Returns'], ['down', 'Downside', null, null, 'Returns'],

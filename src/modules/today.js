@@ -20,12 +20,42 @@ export async function render(root, tab, params = {}) {
   return { brief, volfc, iv, flows, credit }[tab](root, params);
 }
 
+// ------------------------------------------------------------------ today so far (delayed prices, before the evening report)
+async function todaySoFar(briefDate) {
+  const L = await import('../lib/live.js');
+  await L.ready();
+  const Q = L.liveData();
+  if (!Q || !Q.in || !Q.in.date || Q.in.date <= briefDate) return null;
+  const uni = await load('portal/universe');
+  const q = (id) => L.quote(id), ch = (x) => (x && x.prev ? x.p / x.prev - 1 : null);
+  const stocks = uni.series.filter((u) => u.g === 'NIFTY 100' || u.g === 'NIFTY 500').map((u) => ({ ...u, q: q(u.t) })).filter((u) => u.q && u.q.prev && u.q.date === Q.in.date);
+  const big = stocks.filter((u) => u.g === 'NIFTY 100').map((u) => ({ t: u.t, n: u.n, p: u.q.p, c: ch(u.q) })).sort((a, b) => b.c - a.c);
+  const up = stocks.filter((u) => ch(u.q) > 0).length, dn = stocks.filter((u) => ch(u.q) < 0).length;
+  const nf = q('NIFTY50'), bk = q('BANKNIFTY'), vx = q('INDIAVIX');
+  const open = L.isOpen('in');
+  const p = panel({ title: open ? 'Today so far' : 'Today at the close', sub: `delayed prices, last at ${nf ? L.timeLabel(nf.ts, 'in') : '–'} · the full evening report follows after NSE publishes`, span: 12, cls: 'today-live' });
+  const pc = (v) => (v == null ? '–' : (v > 0 ? '+' : '') + (v * 100).toFixed(2) + '%');
+  p.body.append(kpis([
+    nf ? { l: 'NIFTY 50', v: nf.p.toLocaleString('en-IN', { maximumFractionDigits: 2 }), d: pc(ch(nf)), tone: tone(ch(nf)) } : null,
+    bk ? { l: 'Bank Nifty', v: bk.p.toLocaleString('en-IN', { maximumFractionDigits: 2 }), d: pc(ch(bk)), tone: tone(ch(bk)) } : null,
+    vx ? { l: 'India VIX', v: vx.p.toFixed(2), d: pc(ch(vx)), tone: tone(-ch(vx)) } : null,
+    { l: 'NIFTY 500 breadth', v: `${up} / ${dn}`, d: 'shares up / down', tone: up >= dn ? 'pos' : 'neg' },
+  ].filter(Boolean)));
+  const row = (x) => ({ t: x.t, n: x.n, p: x.p, c: x.c });
+  const cols = [{ key: 't', label: 'Ticker' }, { key: 'n', label: 'Name' }, { key: 'p', label: 'Price', num: true, fmt: (v) => v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }, { key: 'c', label: 'Change', num: true, fmt: pc, cls: (v) => (v >= 0 ? 'pos' : 'neg') }];
+  const open1 = (r) => { location.hash = '#/stock/quote?s=' + encodeURIComponent(r.t); };
+  p.body.append(h('div', { class: 'today-live-g' },
+    h('div', {}, h('h4', {}, 'Rising most · NIFTY 100'), table({ columns: cols, rows: big.slice(0, 6).map(row), maxHeight: 0, onRowClick: open1 })),
+    h('div', {}, h('h4', {}, 'Falling most · NIFTY 100'), table({ columns: cols, rows: big.slice(-6).reverse().map(row), maxHeight: 0, onRowClick: open1 }))));
+  return p.el;
+}
+
 // ------------------------------------------------------------------ risk report
 async function brief(root) {
   const B = await I('brief');
   const c = colors();
   const k = kpis([
-    { l: 'NIFTY 50', v: Number(B.nifty.close).toLocaleString('en-IN'), d: `${sg(B.nifty.ret)}% today · ${sg(B.nifty.ret21)}% in a month`, tone: tone(B.nifty.ret) },
+    { l: 'NIFTY 50', v: Number(B.nifty.close).toLocaleString('en-IN'), d: `${sg(B.nifty.ret)}% on ${B.date.slice(8, 10)}/${B.date.slice(5, 7)} · ${sg(B.nifty.ret21)}% in a month`, tone: tone(B.nifty.ret) },
     { l: '1-day VaR 99%', v: f2(B.var.fhs99) + '%', d: `ES ${f2(B.var.fhs_es99)}% · filtered history`, tip: 'Loss not exceeded on 99 of 100 days, from filtered historical simulation on 500 days with EWMA volatility.' },
     { l: 'India VIX', v: f2(B.vol.vix), d: `${sg(B.vol.vix_chg)} · above ${f2(B.vol.vix_pct, 0)}% of the year` },
     { l: 'NIFTY ATM IV', v: f2(B.vol.atm_iv, 1) + '%', d: `realised 20d ${f2(B.vol.rv20, 1)}%` },
@@ -61,7 +91,8 @@ async function brief(root) {
     pU.body.append(h('div', { class: 'us-g' }, ...etf.map(cell)), h('div', { class: 'us-g' }, ...st.slice(0, 3).map(cell), ...st.slice(-3).reverse().map(cell)),
       h('div', { class: 'read', style: { margin: '0 14px 12px' } }, h('p', { html: 'Top row: index, gold and bond ETFs. Bottom row: the three biggest gainers and losers among 40 US large caps. <a href="#/paper/trade?m=us">Paper-trade US stocks</a>.' })));
   }).catch(() => pU.el.remove());
-  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, k), head.el, mv(B.gainers, 'Top NIFTY 100 gainers'), mv(B.losers, 'Top NIFTY 100 losers'), pS.el, pF.el, pV.el, pU.el,
+  const pLive = await todaySoFar(B.date);
+  root.append(h('div', { class: 'grid' }, pLive, pLive ? h('div', { class: 's12 today-sep' }, `From the evening report of ${B.date.slice(8, 10)}/${B.date.slice(5, 7)}`) : null, h('div', { class: 's12' }, k), head.el, mv(B.gainers, 'Top NIFTY 100 gainers'), mv(B.losers, 'Top NIFTY 100 losers'), pS.el, pF.el, pV.el, pU.el,
     h('div', { class: 's12' }, read(`Built ${B.built.replace('T', ' ')}. Sources: NSE bhavcopies and participant-wise open interest, Yahoo Finance prices, public news feeds. For study only, not investment advice.`))));
   const s = B.sectors.slice().reverse();
   draw(cS, [bars(s.map((x) => x[1]), s.map((x) => x[0]), 'Change', s.map((x) => (x[1] >= 0 ? c.pos : c.neg)), { orientation: 'h', text: s.map((x) => x[2] + (x[2] === 1 ? ' stock' : ' stocks')), textposition: 'outside', cliponaxis: false, textfont: { size: 10 }, hovertemplate: '%{y}: %{x:.2f}% (%{text})<extra></extra>' })],
