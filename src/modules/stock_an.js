@@ -141,7 +141,7 @@ export async function analyse(root, c, params = {}) {
       h('div', { class: d1 >= 0 ? 'pos' : 'neg' }, `${spct(d1, 2)} · ${B.live ? (B.live.open ? 'delayed, ' : 'close, ') + B.live.label : 'close of ' + dshort(B.D[n])}`)),
     h('div', { class: 'sd-act' }, wb, h('a', { class: 'btn sm', href: `#/stock/quote?s=${encodeURIComponent(id)}` }, 'Quote page'),
       h('a', { class: 'btn sm', href: `#/tech/chart?s=${encodeURIComponent(id)}` }, 'Chart'),
-      h('a', { class: 'btn sm primary', href: `#/paper/trade?m=in&s=${encodeURIComponent(id)}` }, 'Practise this trade')));
+      isIdx ? null : h('a', { class: 'btn sm primary', href: `#/paper/trade?m=in&s=${encodeURIComponent(id)}` }, 'Practise this trade')));
 
   // ---------------------------------------------------------------- technical readings
   const sma20 = T.sma(B.c, 20), sma50 = T.sma(B.c, 50), sma200 = T.sma(B.c, 200);
@@ -359,6 +359,7 @@ export async function analyse(root, c, params = {}) {
   }
   [iCap, iProf, iStop].forEach((x) => x.addEventListener('change', plan));
   const pPlan = panel({ title: 'Short-trade planner', sub: 'How often a profit target was reached in the past', span: 12 });
+  if (isIdx) pPlan.body.append(read(`An index cannot be bought directly. The figures below treat ${s1.name} like a share price; to trade it, use an index ETF such as <a href="#/stock/analyse?s=NIFTYBEES">NIFTYBEES</a> or index futures.`));
   pPlan.body.append(h('div', { class: 'an-plan-in' },
     fld('Amount to invest (Rs)', iCap), fld('Profit target (Rs)', iProf, 'after all charges'),
     h('div', { class: 'an-f' }, h('span', {}, 'Hold for at most (trading days)'), sDays), fld('Stop-loss (%)', iStop, `suggested ${pct(stopDef, 1)}: 1.5 typical days`)), out, cHist);
@@ -444,7 +445,7 @@ export async function analyse(root, c, params = {}) {
       { key: 'side', label: 'Side', fmt: (v) => (v === 'B' ? 'Buy' : 'Sell'), cls: (v) => (v === 'B' ? 'pos' : 'neg') }, { key: 'qty', label: 'Shares', num: true, fmt: (v) => v.toLocaleString('en-IN') },
       { key: 'px', label: 'Price', num: true, fmt: (v) => n2(v) }, { key: 'val', label: 'Value', num: true, fmt: (v) => 'Rs ' + (v / 1e7).toFixed(2) + ' cr' }], rows: myDeals.slice(0, 15), maxHeight: 0 }),
     h('p', { class: 'faint an-note', style: { padding: '0 14px 12px' } }, `Net of all listed deals: ${net >= 0 ? 'bought' : 'sold'} about Rs ${Math.abs(net / 1e7).toFixed(1)} crore. A bulk deal is a client trading more than 0.5% of the company's shares in a day; a block deal is a large single trade in the separate block window. One side of every deal is a seller, so a big buyer is not by itself a reason to buy.`));
-  } else pDeals.body.append(read(deals && deals.days && deals.days.length ? `No bulk or block deals in ${id} since ${dshort(deals.days[0])}. FinZoid started keeping this list on 28 Dec 2026, so it grows by one day each evening.` : 'Deal data is not available yet.'));
+  } else pDeals.body.append(read(deals && deals.days && deals.days.length ? `No bulk or block deals in ${id} since ${dshort(deals.days[0])}, the first session FinZoid kept. NSE publishes only the latest day, so this list grows by one session each evening.` : 'Deal data is not available yet.'));
 
   // ---------------------------------------------------------------- price levels
   const lastI = B0.c.length - 1, H = B0.h[lastI], Lo = B0.l[lastI], C = B0.c[lastI];
@@ -459,7 +460,7 @@ export async function analyse(root, c, params = {}) {
     rows: lv, maxHeight: 0, rowClass: (r) => (Math.abs(r.d) < atrP ? 'an-near' : '') }));
 
   // ---------------------------------------------------------------- company
-  const pCo = panel({ title: 'Company', sub: f ? 'Yahoo Finance company data' : '', span: 6 });
+  const pCo = panel({ title: f ? 'Company' : 'Readings', sub: f ? 'Yahoo Finance company data' : '', span: 6 });
   if (f) {
     const kv = [
       ['Market value', f.mcap ? 'Rs ' + Math.round(f.mcap).toLocaleString('en-IN') + ' cr' : '–'], ['P/E (last 12 months)', f.pe ? f.pe.toFixed(1) : '–'], ['P/E (next 12 months)', f.fpe ? f.fpe.toFixed(1) : '–'],
@@ -477,7 +478,7 @@ export async function analyse(root, c, params = {}) {
     h('span', { class: 'tt' }, x.title))))
     : read(`No headlines naming ${id} in the last 30 days in FinZoid's news feeds.`));
 
-  root.append(h('div', { class: 'grid an' }, h('div', { class: 's12' }, ctl), ideas(deliv, fund, uni, today, deals), h('div', { class: 's12' }, head), pStand.el, pPlan.el, pDiv.el, pFlow.el, pFo ? pFo.el : null, pDeals.el, pLev.el, pCo.el, pNews.el,
+  root.append(h('div', { class: 'grid an' }, h('div', { class: 's12' }, ctl), ideas(deliv, fund, uni, today, deals), h('div', { class: 's12' }, head), pStand.el, pPlan.el, pDiv.el, pFlow.el, pFo ? pFo.el : null, isIdx ? null : pDeals.el, pLev.el, pCo.el, pNews.el,
     h('div', { class: 's12' }, read('Everything on this page is a reading of past prices, published data and headlines, worked out by fixed rules. It is not a recommendation to buy or sell. Prices are delayed by about 15 minutes during market hours.'))));
   plan();
 }
