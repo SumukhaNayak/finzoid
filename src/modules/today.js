@@ -46,6 +46,13 @@ async function todaySoFar(briefDate) {
   const row = (x) => ({ t: x.t, n: x.n, p: x.p, c: x.c });
   const cols = [{ key: 't', label: 'Ticker' }, { key: 'n', label: 'Name' }, { key: 'p', label: 'Price', num: true, fmt: (v) => v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }, { key: 'c', label: 'Change', num: true, fmt: pc, cls: (v) => (v >= 0 ? 'pos' : 'neg') }];
   const open1 = (r) => { location.hash = '#/stock/quote?s=' + encodeURIComponent(r.t); };
+  // average move of the NIFTY 500 stocks in each sector
+  const sec = new Map();
+  stocks.forEach((u) => { const v = ch(u.q); if (v == null || !u.s) return; const g = sec.get(u.s) || []; g.push(v); sec.set(u.s, g); });
+  const srows = [...sec.entries()].filter(([, v]) => v.length >= 5).map(([n, v]) => ({ n, c: v.reduce((a, x) => a + x, 0) / v.length, k: v.length, up: v.filter((x) => x > 0).length })).sort((a, b) => b.c - a.c);
+  if (srows.length >= 6) p.body.append(h('div', { class: 'today-sec' }, h('h4', {}, 'Sectors today · average move of their NIFTY 500 stocks'),
+    h('div', { class: 'today-sec-g' }, ...srows.map((r) => h('div', { class: 'ts ' + (r.c >= 0 ? 'pos' : 'neg'), title: `${r.up} of ${r.k} stocks up` },
+      h('span', { class: 'n' }, r.n), h('span', { class: 'v num' }, pc(r.c)), h('i', { style: { width: `${Math.min(100, Math.abs(r.c) / 0.03 * 100)}%` } }))))));
   p.body.append(h('div', { class: 'today-live-g' },
     h('div', {}, h('h4', {}, 'Rising most · NIFTY 100'), table({ columns: cols, rows: big.slice(0, 6).map(row), maxHeight: 0, onRowClick: open1 })),
     h('div', {}, h('h4', {}, 'Falling most · NIFTY 100'), table({ columns: cols, rows: big.slice(-6).reverse().map(row), maxHeight: 0, onRowClick: open1 }))));

@@ -1055,3 +1055,11 @@ body.gated { overflow: hidden; }
 .pt-an { color: var(--accent); font-size: 12px; }
 .an-per { margin: 14px 0 4px; } .an-per h4 { font: 600 10.5px 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 0 0 6px; }
 .an-alert { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.today-sec { margin-top: 14px; }
+.today-sec h4 { font: 600 10.5px 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 0 0 6px; }
+.today-sec-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 18px; }
+.ts { position: relative; display: flex; justify-content: space-between; gap: 8px; padding: 5px 8px; font-size: 12.5px; overflow: hidden; }
+.ts i { position: absolute; left: 0; top: 0; bottom: 0; opacity: .16; z-index: 0; }
+.ts.pos i { background: var(--pos); } .ts.neg i { background: var(--neg); }
+.ts span { position: relative; z-index: 1; } .ts .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ts.pos .v { color: var(--pos); } .ts.neg .v { color: var(--neg); }
