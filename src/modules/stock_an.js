@@ -99,7 +99,7 @@ function ideas(deliv, fund, uni, today, deals) {
       const agg = new Map();
       deals.rows.filter((r) => r[0] === last).forEach((r) => { const k = r[2] + '|' + r[3]; const g = agg.get(k) || { t: r[2], who: r[3], b: 0, s: 0 }; g[r[4] === 'B' ? 'b' : 's'] += r[5] * r[6]; agg.set(k, g); });
       const dr = [...agg.values()].map((g) => ({ ...g, side: g.b && g.s ? 'BS' : g.b ? 'B' : 'S', val: Math.max(g.b, g.s) })).sort((a, b) => (a.side === 'BS') - (b.side === 'BS') || b.val - a.val).slice(0, 6);
-      return dr.length ? table({ columns: [{ key: 't', label: 'Stock' }, { key: 'side', label: '', fmt: (v) => (v === 'B' ? 'Bought' : v === 'S' ? 'Sold' : 'Both sides'), cls: (v) => (v === 'B' ? 'pos' : v === 'S' ? 'neg' : '') }, { key: 'who', label: 'By', fmt: (v) => (v.length > 26 ? v.slice(0, 25) + '…' : v) }, { key: 'val', label: 'Value', num: true, fmt: (v) => 'Rs ' + (v / 1e7).toFixed(1) + ' cr' }], rows: dr, maxHeight: 0, onRowClick: open1 })
+      return dr.length ? table({ columns: [{ key: 't', label: 'Stock' }, { key: 'side', label: '', fmt: (v) => (v === 'B' ? 'Bought' : v === 'S' ? 'Sold' : 'Both sides'), cls: (v) => (v === 'B' ? 'pos' : v === 'S' ? 'neg' : '') }, { key: 'who', label: 'By', fmt: (v) => { const m = window.innerWidth < 620 ? 16 : 26; return v.length > m ? v.slice(0, m - 1) + '…' : v; } }, { key: 'val', label: 'Value', num: true, fmt: (v) => 'Rs ' + (v / 1e7).toFixed(1) + ' cr' }], rows: dr, maxHeight: 0, onRowClick: open1 })
         : read('No bulk or block deals in NIFTY 500 stocks on the last session.');
     })()),
     box('Ex-dividend soon', ex.length ? table({ columns: [{ key: 't', label: 'Stock' }, { key: 'd', label: 'Ex-date', fmt: (v) => dday(v) }, { key: 'amt', label: 'Dividend', num: true, fmt: (v) => (v ? rupee(v) : '–') }], rows: ex, maxHeight: 0, onRowClick: open1 })
@@ -255,7 +255,18 @@ export async function analyse(root, c, params = {}) {
 
   // ---------------------------------------------------------------- news
   const cut30 = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), cut7 = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
-  const items = (news && news.items ? news.items : []).filter((x) => (x.cos || []).includes(id) && String(x.time).slice(0, 10) >= cut30).sort((a, b) => (b.time > a.time ? 1 : -1));
+  // headlines tagged with the company (NIFTY 100); for other stocks, headlines that name the company
+  const nameKey = (() => {
+    const generic = /^(ltd|limited|india|industries|industry|company|co|corporation|corp|the|and|of|enterprises)$/i;
+    const w = String(s1.name || '').replace(/\(.*?\)/g, ' ').replace(/[^A-Za-z0-9& ]+/g, ' ').split(/\s+/).filter(Boolean);
+    while (w.length && /^the$/i.test(w[0])) w.shift();
+    if (w.length >= 2 && !generic.test(w[1])) return w.slice(0, 2).join(' ');
+    return w[0] && w[0].length >= 5 && !generic.test(w[0]) ? w[0] : null;
+  })();
+  const nameRe = nameKey ? new RegExp('\\b' + nameKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+') + '\\b', 'i') : null;
+  const tagged = u.g === 'NIFTY 100';
+  const items = (news && news.items ? news.items : []).filter((x) => String(x.time).slice(0, 10) >= cut30 && ((x.cos || []).includes(id) || (!tagged && !isIdx && nameRe && nameRe.test(x.title))))
+    .sort((a, b) => (b.time > a.time ? 1 : -1));
   const wk = items.filter((x) => String(x.time).slice(0, 10) >= cut7);
   const tone7 = wk.length ? mean(wk.map((x) => +x.s || 0)) : null;
   if (wk.length) stand.push({ t: tone7 > 0.15 ? 'pos' : tone7 < -0.15 ? 'neg' : 'mid', h: `News: ${wk.length} headline${wk.length > 1 ? 's' : ''} this week, ${tone7 > 0.15 ? 'positive' : tone7 < -0.15 ? 'negative' : 'mixed'}`, p: `Average tone ${tone7 > 0 ? '+' : ''}${tone7.toFixed(2)} on a scale from −1 to +1 (FinBERT, a finance language model). Latest: “${wk[0].title}”` });
