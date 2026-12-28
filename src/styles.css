@@ -1053,3 +1053,4 @@ body.gated { overflow: hidden; }
 .plab-import:not(:empty) { margin: 6px 14px 14px; padding: 12px; background: var(--panel-2); border: 1px dashed var(--line-2); }
 .plab-imp-h { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; margin-bottom: 8px; }
 .pt-an { color: var(--accent); font-size: 12px; }
+.an-per { margin: 14px 0 4px; } .an-per h4 { font: 600 10.5px 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 0 0 6px; }

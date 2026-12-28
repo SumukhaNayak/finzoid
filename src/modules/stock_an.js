@@ -328,6 +328,13 @@ export async function analyse(root, c, params = {}) {
           h('div', { class: 'an-bar' }, h('i', { class: 'w', style: { width: `${(100 * L.win) / L.n}%` } }), h('i', { class: 's', style: { width: `${(100 * L.stop) / L.n}%` } }), h('i', { class: 'o', style: { width: `${(100 * L.none) / L.n}%` } })),
           h('div', { class: 'an-leg' }, h('span', { class: 'pos' }, `target hit ${pct(L.win / L.n, 0)}`), h('span', { class: 'neg' }, `stop hit ${pct(L.stop / L.n, 0)}`), h('span', {}, `neither ${pct(L.none / L.n, 0)}`)),
           h('div', { class: 'an-ev' }, 'Average result per trade: ', h('b', { class: evL >= 0 ? 'pos' : 'neg' }, inr0(evL)))) : null),
+      (() => {
+        // the same target and stop for each holding period
+        const per = [2, 3, 4, 5, 7, 10].map((N) => { const R = tradeTest(B0, from, N, up, stop); return { N, win: R.win / R.n, stop: R.stop / R.n, none: R.none / R.n, ev: ev(R), on: N === days }; });
+        return h('div', { class: 'an-per' }, h('h4', {}, `The same Rs ${profit.toLocaleString('en-IN')} target and ${pct(stop, 1)} stop, held for longer or shorter`),
+          table({ columns: [{ key: 'N', label: 'Hold up to', fmt: (v) => v + ' days' }, { key: 'win', label: 'Target hit', num: true, fmt: (v) => pct(v, 0), cls: () => 'pos' }, { key: 'stop', label: 'Stop hit', num: true, fmt: (v) => pct(v, 0), cls: () => 'neg' },
+            { key: 'none', label: 'Neither', num: true, fmt: (v) => pct(v, 0) }, { key: 'ev', label: 'Average result', num: true, fmt: (v) => inr0(v), cls: (v) => (v >= 0 ? 'pos' : 'neg') }], rows: per, maxHeight: 0, rowClass: (r) => (r.on ? 'an-near' : '') }));
+      })(),
       read(`Each start buys at a day's close and watches the next ${days} days: a day whose low reaches the stop counts as a loss even if the high also reached the target that day, since the order within a day is unknown. Trades still open after ${days} days are sold at that close. Past moves say how hard a target is; they do not say what happens next.`));
     // how far the stock moved over N days, with the needed move marked
     const rets = [];
