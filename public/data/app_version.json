@@ -1,7 +1,7 @@
 {
-  "code": 14,
-  "name": "2.3",
+  "code": 15,
+  "name": "2.4",
   "apk": "https://github.com/SumukhaNayak/finzoid/releases/latest/download/FinZoid.apk",
-  "notes": "Stocks → Analysis for short trades (dividends and ex-dates, delivery, futures, bulk deals, news, odds of a profit target), prices every 5 minutes in market hours, broker holdings import and new screener filters.",
-  "date": "2026-12-28"
+  "notes": "Stocks → Analysis → Your position and report: breakeven after charges and margin interest, the chance of reaching it in the next few days, where the numbers point, and a PDF report.",
+  "date": "2026-12-31"
 }
