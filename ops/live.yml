@@ -1,20 +1,21 @@
-# Delayed intraday prices every 10 minutes in market hours.
-# To switch on: put this file at .github/workflows/live.yml in the GitHub repository, then set
-# LIVE_BRANCH_URL in src/config.js to https://raw.githubusercontent.com/SumukhaNayak/finzoid/live/quotes.json
-# It writes only to the separate "live" branch, so it never rebuilds or redeploys the site.
-# GitHub often skips or delays scheduled starts, so each run keeps publishing every 5 minutes for up to
-# 110 minutes; a start that arrives while one is running waits for it, so there are no gaps.
+# Delayed intraday prices every 5 minutes in market hours (NSE 09:05 to 15:45 IST, US 13:15 to 21:15 UTC).
+# It writes only to the separate "live" branch (read through LIVE_BRANCH_URL in src/config.js), so it never redeploys the site.
+# GitHub skips or delays most scheduled starts, so the job keeps itself going: each run publishes while a market is open,
+# waits when the next session starts within its time, and before it ends starts the next run if a session is less than
+# 12 hours away. A start that arrives while one is running waits for it. Scheduled starts and the data job only restart
+# the chain after a weekend or a break.
 name: Live prices
 
 on:
   schedule:
-    - cron: '3,13,23,33,43,53 3-10 * * 1-5'    # NSE session, 08:33 to 16:23 IST
-    - cron: '8,23,38,53 13-21 * * 1-5'          # US session in UTC (summer and winter)
+    - cron: '3,33 3-9 * * 1-5'      # NSE session
+    - cron: '8,38 13-20 * * 1-5'    # US session
+    - cron: '0 18,22 * * 0'          # Sunday evening UTC, to be waiting for Monday's NSE open
   workflow_dispatch:
     inputs:
       minutes:
         description: 'How long to keep publishing (minutes)'
-        default: '110'
+        default: '340'
 
 permissions:
   contents: write
@@ -27,7 +28,7 @@ concurrency:
 jobs:
   live:
     runs-on: ubuntu-latest
-    timeout-minutes: 125
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
         with:
@@ -53,11 +54,35 @@ jobs:
           LIVE_OUT: live/quotes.json
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
-          MINUTES: ${{ github.event.inputs.minutes || '110' }}
+          MINUTES: ${{ github.event.inputs.minutes || '340' }}
         run: |
           end=$(( $(date +%s) + MINUTES * 60 ))
           n=0
+          # minutes until the next session opens (0 while one is open); NSE 03:20 to 10:15 UTC, US 13:15 to 21:15 UTC, weekdays
+          next_open() {
+            local hm=$(( 10#$(date -u +%H) * 60 + 10#$(date -u +%M) )) dow=$(date -u +%u) d day s best=99999
+            for d in 0 1 2 3; do
+              day=$(( (dow + d - 1) % 7 + 1 ))
+              [ "$day" -gt 5 ] && continue
+              for s in 200 795; do
+                e=$(( s == 200 ? 615 : 1275 ))
+                if [ "$d" -eq 0 ] && [ "$hm" -ge "$s" ] && [ "$hm" -le "$e" ]; then echo 0; return; fi
+                t=$(( d * 1440 + s - hm )); [ "$t" -gt 0 ] && [ "$t" -lt "$best" ] && best=$t
+              done
+            done
+            echo "$best"
+          }
           while :; do
+            left=$(( (end - $(date +%s)) / 60 ))
+            wait_m=$(next_open)
+            if [ "$wait_m" -gt 0 ]; then
+              if [ "$wait_m" -ge "$left" ]; then
+                echo "next session opens in ${wait_m} minutes, after this run ends"
+                [ "$left" -gt 10 ] && [ "$wait_m" -le 720 ] && sleep $(( (left - 5) * 60 ))   # wait here so the next run starts closer to the open
+                break
+              fi
+              echo "waiting ${wait_m} minutes for the next session"; sleep $(( wait_m * 60 )); continue
+            fi
             t0=$(date +%s)
             if python -X utf8 scripts/build_live.py; then
               if ( cd live && rm -rf .git && git init -q -b live && git add quotes.json &&
@@ -66,24 +91,26 @@ jobs:
                 n=$((n + 1)); echo "published at $(date -u +%H:%M) UTC"
               else echo "push failed at $(date -u +%H:%M) UTC"; fi
             else echo "price fetch failed at $(date -u +%H:%M) UTC"; fi
-            # stop once both sessions are over (NSE 03:20 to 10:15 UTC, US 13:15 to 21:15 UTC, weekdays)
-            hm=$(( 10#$(date -u +%H) * 60 + 10#$(date -u +%M) )); dow=$(date -u +%u)
-            if [ "$dow" -gt 5 ] || { [ "$hm" -gt 615 ] && [ "$hm" -lt 795 ]; } || [ "$hm" -gt 1275 ] || [ "$hm" -lt 200 ]; then echo "outside market hours, stopping"; break; fi
-            left=$(( end - $(date +%s) ))
-            [ "$left" -lt 300 ] && break
-            wait=$(( 300 - ($(date +%s) - t0) ))
-            [ "$wait" -gt 0 ] && sleep "$wait"
+            [ $(( end - $(date +%s) )) -lt 300 ] && break
+            w=$(( 300 - ($(date +%s) - t0) ))
+            [ "$w" -gt 0 ] && sleep "$w"
           done
           echo "published $n times"
-      - name: Start the next run while a market is open
+      - name: Start the next run if a session is less than 12 hours away
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # GitHub skips many scheduled starts, so each run starts the next one; it waits until this one ends
-          hm=$(( 10#$(date -u +%H) * 60 + 10#$(date -u +%M) )); dow=$(date -u +%u)
-          if [ "$dow" -le 5 ] && { { [ "$hm" -ge 195 ] && [ "$hm" -le 610 ]; } || { [ "$hm" -ge 790 ] && [ "$hm" -le 1270 ]; }; }; then
-            gh workflow run live.yml --repo "${{ github.repository }}" -f minutes=110 && echo "next run started"
+          hm=$(( 10#$(date -u +%H) * 60 + 10#$(date -u +%M) )); dow=$(date -u +%u); best=99999
+          for d in 0 1; do
+            day=$(( (dow + d - 1) % 7 + 1 )); [ "$day" -gt 5 ] && continue
+            for s in 200 795; do e=$(( s == 200 ? 615 : 1275 ))
+              if [ "$d" -eq 0 ] && [ "$hm" -ge "$s" ] && [ "$hm" -le "$e" ]; then best=0; fi
+              t=$(( d * 1440 + s - hm )); [ "$t" -ge 0 ] && [ "$t" -lt "$best" ] && best=$t
+            done
+          done
+          if [ "$best" -le 720 ]; then
+            gh workflow run live.yml --repo "${{ github.repository }}" -f minutes=340 && echo "next run started (next session in ${best} minutes)"
           else
-            echo "markets closed, no next run"
+            echo "no session in the next 12 hours, chain stops"
           fi

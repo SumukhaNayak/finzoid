@@ -31,13 +31,13 @@ export function renderTeX(doc) {
 \\usepackage{pgfplots}
 \\pgfplotsset{compat=1.16}
 \\usepgfplotslibrary{fillbetween}
-\\usepackage[hidelinks,pdftitle={FinZoid by Sumukha: Portfolio Report, ${date}},pdfauthor={Sumukha K Nayak},pdfcreator={FinZoid by Sumukha}]{hyperref}
+\\usepackage[hidelinks,pdftitle={FinZoid by Sumukha: ${doc.meta.kind || 'Portfolio Report'}, ${date}},pdfauthor={Sumukha K Nayak},pdfcreator={FinZoid by Sumukha}]{hyperref}
 \\definecolor{fzblue}{rgb}{0.08,0.24,0.55}\\definecolor{fzred}{rgb}{0.70,0.12,0.12}\\definecolor{fzgray}{rgb}{0.45,0.45,0.45}
 \\definecolor{fzgreen}{rgb}{0.10,0.45,0.22}\\definecolor{fzorange}{rgb}{0.80,0.42,0.05}
 ${FZMARK_TEX}\\pgfplotsset{every axis/.append style={font=\\footnotesize, tick align=inside, legend style={font=\\footnotesize, draw=black, line width=0.3pt, legend cell align=left}, legend pos=north west,
   scaled y ticks=false, yticklabel style={/pgf/number format/fixed, /pgf/number format/1000 sep={,}}}}
 \\pagestyle{fancy}\\fancyhf{}
-\\fancyhead[L]{\\raisebox{-0.2em}{\\fzmark{0.0155}}\\hspace{0.45em}\\small\\itshape FinZoid by Sumukha \\textperiodcentered{} Portfolio Report}\\fancyhead[R]{\\small\\itshape ${date}}
+\\fancyhead[L]{\\raisebox{-0.2em}{\\fzmark{0.0155}}\\hspace{0.45em}\\small\\itshape FinZoid by Sumukha \\textperiodcentered{} ${doc.meta.kind || 'Portfolio Report'}}\\fancyhead[R]{\\small\\itshape ${date}}
 \\fancyfoot[L]{\\footnotesize\\itshape\\color{darkgray}FinZoid by Sumukha}\\fancyfoot[C]{\\thepage}\\fancyfoot[R]{\\footnotesize\\itshape\\color{darkgray}Made by Sumukha K Nayak}
 \\renewcommand{\\headrulewidth}{0.4pt}
 \\fancypagestyle{plain}{\\fancyhf{}\\renewcommand{\\headrulewidth}{0pt}\\fancyfoot[L]{\\footnotesize\\itshape\\color{darkgray}FinZoid by Sumukha}\\fancyfoot[C]{\\thepage}\\fancyfoot[R]{\\footnotesize\\itshape\\color{darkgray}Made by Sumukha K Nayak}}

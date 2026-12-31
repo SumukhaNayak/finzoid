@@ -40,7 +40,7 @@ export async function renderPDF(doc) {
 
   pdf.setTitle(`FinZoid by Sumukha · ${doc.meta.title} · ${doc.meta.date}`);
   pdf.setAuthor('Sumukha K Nayak');
-  pdf.setSubject('Portfolio analysis report from FinZoid');
+  pdf.setSubject(doc.meta.kind ? `${doc.meta.kind} from FinZoid` : 'Portfolio analysis report from FinZoid');
   pdf.setCreator('FinZoid by Sumukha');
   pdf.setProducer('FinZoid by Sumukha');
   pdf.setKeywords(['portfolio', 'risk', 'performance', 'FinZoid']);
@@ -55,7 +55,7 @@ export async function renderPDF(doc) {
     page.drawText(fl, { x: ML, y: MB - 34, size: 8, font: F.it, color: rgb(0.35, 0.35, 0.35) });
     page.drawText(fr, { x: PW - MR - W(fr, F.it, 8), y: MB - 34, size: 8, font: F.it, color: rgb(0.35, 0.35, 0.35) });
     if (pno > 1) {
-      const lt = 'FinZoid by Sumukha  ·  Portfolio Report', rt = doc.meta.date;
+      const lt = `FinZoid by Sumukha  ·  ${doc.meta.kind || 'Portfolio Report'}`, rt = doc.meta.date;
       let lx = ML;
       if (MK) { const mh = 11, mw = mh * MK.width / MK.height; page.drawImage(MK, { x: ML, y: PH - 49, width: mw, height: mh }); lx += mw + 5; }
       page.drawText(lt, { x: lx, y: PH - 48, size: 9, font: F.it, color: K });

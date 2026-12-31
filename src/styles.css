@@ -1063,3 +1063,9 @@ body.gated { overflow: hidden; }
 .ts.pos i { background: var(--pos); } .ts.neg i { background: var(--neg); }
 .ts span { position: relative; z-index: 1; } .ts .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ts.pos .v { color: var(--pos); } .ts.neg .v { color: var(--neg); }
+
+/* Analysis: your position */
+.an-pos .an-chk { justify-content: flex-start; }
+.an-pos .an-chk input { width: 20px; height: 20px; accent-color: var(--accent); }
+.an-pos .an-mtf { margin-top: -4px; }
+.an-pos .an-stand { margin-top: 12px; }

@@ -11,6 +11,7 @@ import { bars as getBars } from '../lib/bars.js';
 import { withLive, liveData, timeLabel, isOpen } from '../lib/live.js';
 import { symbols, picker } from './tech.js';
 import { charges } from './paper.js';
+import { saveBlob } from '../lib/native.js';
 
 const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -121,6 +122,7 @@ export async function analyse(root, c, params = {}) {
     load('insights/fund').catch(() => null), load('insights/deliv').catch(() => null), load('news').catch(() => null),
     load('insights/iv_latest').catch(() => null), load('portal/fo/fut/' + id).catch(() => null), load('portal/universe'),
     load('insights/algo/scores').catch(() => null), load('insights/deals').catch(() => null)]);
+  const liqP = load('insights/liquidity').catch(() => null);
   const B = withLive(B0, id), N = N0 ? withLive(N0, 'NIFTY50') : null;
   const n = B.c.length - 1, px = B.c[n], prevC = B.c[n - 1], d1 = px / prevC - 1;
   const u = uni.series.find((x) => x.t === id) || {};
@@ -375,6 +377,72 @@ export async function analyse(root, c, params = {}) {
     fld('Amount to invest (Rs)', iCap), fld('Profit target (Rs)', iProf, 'after all charges'),
     h('div', { class: 'an-f' }, h('span', {}, 'Hold for at most (trading days)'), sDays), fld('Stop-loss (%)', iStop, `suggested ${pct(stopDef, 1)}: 1.5 typical days`)), out, cHist);
 
+  // ---------------------------------------------------------------- your position and the report
+  const pPos = panel({ title: 'Your position and report', sub: 'Breakeven, the chance of reaching it, where the numbers point, and a PDF report', span: 12, cls: 'an-pos' });
+  const PS = (getMe().pos || {})[id] || {};
+  const iQ = h('input', { type: 'number', min: 0, step: 1, value: PS.q || '', placeholder: 'e.g. 100', 'aria-label': 'Shares held' });
+  const iAvg = h('input', { type: 'number', min: 0, step: 0.05, value: PS.avg || '', placeholder: 'e.g. ' + n2(px), 'aria-label': 'Average buy price' });
+  const iMtf = h('input', { type: 'checkbox', 'aria-label': 'Bought with margin funding (MTF)' }); iMtf.checked = !!PS.mtf;
+  const iOwn = h('input', { type: 'number', min: 5, max: 100, step: 1, value: PS.own != null ? Math.round(PS.own * 100) : 50, 'aria-label': 'Own money in the trade, percent' });
+  const iRate = h('input', { type: 'number', min: 0, max: 40, step: 0.01, value: PS.rate != null ? (PS.rate * 100).toFixed(2) : '14.99', 'aria-label': 'MTF interest, percent a year' });
+  const iDate = h('input', { type: 'date', value: PS.buyDate || '', max: today, 'aria-label': 'Buy date' });
+  const mtfBox = h('div', { class: 'an-plan-in an-mtf' }, fld('Your own money in the trade (%)', iOwn, 'the rest is funded by the broker'), fld('MTF interest (% a year)', iRate, 'Angel One and Groww 14.99%, check yours'), fld('Bought on (optional)', iDate, 'to count the interest so far'));
+  const posOut = h('div', { class: 'an-plan-out' });
+  const repMsg = h('span', { class: 'sub' });
+  const readPos = () => ({ q: Math.max(0, Math.floor(+iQ.value || 0)), avg: Math.max(0, +iAvg.value || 0), mtf: iMtf.checked, own: Math.min(1, Math.max(0.05, (+iOwn.value || 50) / 100)), rate: Math.max(0, (+iRate.value || 0) / 100), buyDate: iDate.value || null });
+  let posCtx = null;
+  const ctxP = (async () => {
+    const liqF = await liqP;
+    const { analysePosition } = await import('../lib/position.js');
+    return { analysePosition, X: { id, name: s1.name, u, B, N, raw, cal, f, deliv, news, iv: iv && iv.rows ? iv.rows[id] : null, fut, scores, deals, liq: liqF && liqF.rows ? liqF.rows[id] : null, divs, today } };
+  })();
+  async function posCalc() {
+    const P = readPos();
+    mtfBox.style.display = P.mtf ? '' : 'none';
+    setMe({ pos: { ...(getMe().pos || {}), [id]: P.q > 0 ? P : undefined } });
+    if (!N) { posOut.innerHTML = ''; posOut.append(read('NIFTY 50 prices are needed for this panel and did not load.')); return; }
+    posCtx = posCtx || (await ctxP);
+    const R = posCtx.analysePosition(posCtx.X, P.q > 0 && P.avg > 0 ? P : null);
+    posOut.innerHTML = '';
+    const rd = R.read;
+    const kp = [];
+    if (R.E) {
+      const E = R.E, o3 = R.odds.find((x) => x.H === 3), o5 = R.odds.find((x) => x.H === 5);
+      kp.push({ l: 'Gain or loss on the price', v: inr0(E.gross), d: `${spct(px / E.avg - 1, 2)} on ${E.q.toLocaleString('en-IN')} shares`, tone: E.gross >= 0 ? 'pos' : 'neg' },
+        { l: 'If sold now, after all costs', v: inr0(E.netNow), d: `charges${E.mtf && E.intSoFar ? ' and interest' : ''} included`, tone: E.netNow >= 0 ? 'pos' : 'neg' },
+        { l: 'Breakeven price', v: rupee(E.be0), d: `${spct(R.need0, 2)} from here${E.mtf ? ` · interest ${inr0(E.perDay)} a day` : ''}` },
+        { l: 'Breakeven within 3 / 5 days', v: `${pct(o3.hist, 0)} / ${pct(o5.hist, 0)}`, d: `past cases · formula ${pct(o3.formula, 0)} / ${pct(o5.formula, 0)}` });
+    }
+    kp.push({ l: 'Readings for the next few days', v: rd.dir > 0 ? 'Lean up' : rd.dir < 0 ? 'Lean down' : 'Mixed', d: `${rd.up} up, ${rd.dn} down of ${rd.avail}`, tone: rd.dir > 0 ? 'pos' : rd.dir < 0 ? 'neg' : '' },
+      { l: 'Tomorrow, 2 days in 3', v: `${rupee(R.tom.lo68)} to ${rupee(R.tom.hi68)}`, d: `closed higher on ${pct(R.tom.upAll, 0)} of past days` },
+      { l: 'Correlation with NIFTY 50', v: R.mkt.c250 != null ? R.mkt.c250.toFixed(2) : '–', d: `beta ${R.mkt.beta != null ? R.mkt.beta.toFixed(2) : '–'} · last year` });
+    posOut.append(kpis(kp));
+    posOut.append(h('div', { class: 'an-stand' }, ...rd.F.map((x) => h('div', { class: 'an-s ' + (x.s > 0 ? 'pos' : x.s < 0 ? 'neg' : 'mid') }, h('b', {}, `${x.name}: ${x.s > 0 ? 'up' : x.s < 0 ? 'down' : 'neither'}`), h('p', {}, x.txt)))));
+    const rg = R.record[R.record.nowG];
+    if (rg && R.record.all) posOut.append(read(`On ${id}'s own history, days with a similar price reading were followed by a higher price five days later ${pct(rg.up5, 0)} of the time (all days: ${pct(R.record.all.up5, 0)}). ${R.record.useful ? 'The readings have had a small edge on this stock.' : 'The readings have not had a clear edge on this stock, so treat them as a description, not a forecast.'}`));
+    return R;
+  }
+  const goRep = async (kind) => {
+    repMsg.textContent = 'Writing the report…';
+    try {
+      const R = await posCalc();
+      const { positionDoc } = await import('../lib/report_pos.js');
+      const doc = positionDoc(R);
+      const stem = `FinZoid-${R.E ? 'position' : 'stock'}-report-${id}-${R.date}`;
+      if (kind === 'pdf') { const { renderPDF } = await import('../lib/report_pdf.js'); await saveBlob(stem + '.pdf', await renderPDF(doc), 'application/pdf'); }
+      else { const { renderTeX } = await import('../lib/report_tex.js'); await saveBlob(stem + '.tex', new TextEncoder().encode(renderTeX(doc)), 'application/x-tex'); }
+      repMsg.textContent = 'Done.';
+    } catch (e) { console.error(e); repMsg.textContent = 'Could not build the report: ' + (e.message || e); }
+  };
+  [iQ, iAvg, iOwn, iRate, iDate].forEach((x) => x.addEventListener('change', posCalc));
+  iMtf.addEventListener('change', posCalc);
+  if (!isIdx) {
+    pPos.body.append(h('div', { class: 'an-plan-in' }, fld('Shares you hold', iQ, 'leave empty for a report on the stock alone'), fld('Average buy price (Rs)', iAvg, 'as shown by your broker'),
+      h('label', { class: 'an-f an-chk' }, h('span', {}, 'Bought with margin (MTF)'), iMtf)), mtfBox, posOut,
+      h('div', { class: 'an-alert' }, button('Download report (PDF)', () => goRep('pdf'), 'sm primary'), button('LaTeX source (.tex)', () => goRep('tex'), 'sm'), repMsg),
+      h('p', { class: 'faint an-note' }, 'The position stays on this device and in your account; the report is built on this device. Readings and past odds describe the data; they are not advice to buy, hold or sell.'));
+  }
+
   // ---------------------------------------------------------------- what stands out
   const pStand = panel({ title: 'What stands out', sub: `${stand.length} readings from the data below · not advice`, span: 12, cls: 'an-stand-p' });
   pStand.body.append(stand.length ? h('div', { class: 'an-stand' }, ...stand.map((x) => h('div', { class: 'an-s ' + x.t }, h('b', {}, x.h), h('p', {}, x.p))))
@@ -489,7 +557,8 @@ export async function analyse(root, c, params = {}) {
     h('span', { class: 'tt' }, x.title))))
     : read(`No headlines naming ${id} in the last 30 days in FinZoid's news feeds.`));
 
-  root.append(h('div', { class: 'grid an' }, h('div', { class: 's12' }, ctl), ideas(deliv, fund, uni, today, deals), h('div', { class: 's12' }, head), pStand.el, pPlan.el, pDiv.el, pFlow.el, pFo ? pFo.el : null, isIdx ? null : pDeals.el, pLev.el, pCo.el, pNews.el,
+  root.append(h('div', { class: 'grid an' }, h('div', { class: 's12' }, ctl), ideas(deliv, fund, uni, today, deals), h('div', { class: 's12' }, head), isIdx ? null : pPos.el, pStand.el, pPlan.el, pDiv.el, pFlow.el, pFo ? pFo.el : null, isIdx ? null : pDeals.el, pLev.el, pCo.el, pNews.el,
     h('div', { class: 's12' }, read('Everything on this page is a reading of past prices, published data and headlines, worked out by fixed rules. It is not a recommendation to buy or sell. Prices are delayed by about 15 minutes during market hours.'))));
   plan();
+  if (!isIdx) posCalc().catch((e) => console.error(e));
 }

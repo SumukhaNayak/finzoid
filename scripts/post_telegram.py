@@ -11,6 +11,11 @@ if not token or not chat:
     sys.exit(0)
 
 B = json.loads((Path(__file__).resolve().parent.parent / "public" / "data" / "insights" / "brief.json").read_text(encoding="utf-8"))
+# one post per session: a later catch-up run for the same date posts nothing
+mark = Path(__file__).resolve().parent.parent / ".cache-nse" / "telegram_last.txt"
+if mark.exists() and mark.read_text().strip() == B["date"]:
+    print("Already posted for", B["date"])
+    sys.exit(0)
 site = "https://sumukhanayak.github.io/finzoid/"
 n, v = B["nifty"], B["vol"]
 sign = lambda x: ("+" if x is not None and x > 0 else "") + (f"{x:.2f}" if x is not None else "–")
@@ -37,3 +42,6 @@ except Exception as e:
 r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage",
                   json={"chat_id": chat, "text": "\n".join(lines), "parse_mode": "HTML", "disable_web_page_preview": True}, timeout=30)
 print("Telegram:", r.status_code, r.json().get("ok"))
+if r.ok:
+    mark.parent.mkdir(exist_ok=True)
+    mark.write_text(B["date"])

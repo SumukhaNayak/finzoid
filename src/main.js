@@ -335,12 +335,12 @@ async function extras() {
   window.addEventListener('finzoid-live', () => setTimeout(runAlerts, 1500));
   // one short note per release for people who used FinZoid before it
   try {
-    const REL = '2026-12-28c';
+    const REL = '2026-12-31a';
     const seen = localStorage.getItem('finzoid-release');
     localStorage.setItem('finzoid-release', REL);
     if (seen !== REL && WAS_HERE && !document.querySelector('.toast')) {
       const box = h('div', { class: 'toast alert-toast', role: 'status' }, h('b', {}, 'New on FinZoid'),
-        h('div', {}, 'New: Stocks → Analysis checks a stock before a short trade (dividends and ex-dates, delivery, futures, bulk deals, news and the odds of a profit target). Prices now update every 5 minutes in market hours, and Portfolio can import your broker\'s holdings file.'),
+        h('div', {}, 'New: Stocks → Analysis → Your position and report. Enter the shares you hold and your buy price to see your breakeven after charges and margin interest, the chance of reaching it in the next few days, where the numbers point, and a PDF report.'),
         h('div', {}, h('a', { href: '#/about/new', onclick: () => box.remove() }, "See what's new"), ' · ', h('a', { href: '#', onclick: (e) => { e.preventDefault(); box.remove(); } }, 'Close')));
       document.body.append(box); setTimeout(() => box.remove(), 20000);
     }

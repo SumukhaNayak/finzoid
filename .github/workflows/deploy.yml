@@ -12,11 +12,13 @@ on:
     - cron: '30 14 * * 1-5'      # 20:00 IST, after NSE posts the day's F&O and cash-market files
     - cron: '0 */3 * * *'        # news every 3 hours
     - cron: '25 3-10 * * 1-5'    # and every hour while NSE is open (08:55 to 15:55 IST)
+    - cron: '50 15,17 * * 1-5'   # 21:20 and 23:20 IST, in case the 8 pm start was skipped
 
 permissions:
   contents: read
   pages: write
   id-token: write
+  actions: write
 
 concurrency:
   group: pages
@@ -28,8 +30,6 @@ jobs:
     timeout-minutes: 90
     outputs:
       stale: ${{ steps.check.outputs.stale }}
-    env:
-      FULL: ${{ github.event_name != 'schedule' || github.event.schedule == '30 14 * * 1-5' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -60,6 +60,12 @@ jobs:
             scripts/mf_codes.json
           key: ins-${{ github.run_id }}
           restore-keys: ins-
+      # Any scheduled run rebuilds everything when the price history is behind the latest finished NSE session,
+      # because GitHub often skips the 8 pm start.
+      - name: Decide whether to rebuild everything
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ] || [ "${{ github.event.schedule }}" = "30 14 * * 1-5" ]; then echo "FULL=true" >> "$GITHUB_ENV"
+          else python -X utf8 scripts/need_full.py >> "$GITHUB_ENV"; fi
       - name: Install Python packages
         run: |
           pip install --index-url https://download.pytorch.org/whl/cpu torch
@@ -92,6 +98,17 @@ jobs:
         run: python -X utf8 scripts/check_data.py
         continue-on-error: true
 
+      - name: Keep the live price job going while a market is open
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          hm=$(( 10#$(date -u +%H) * 60 + 10#$(date -u +%M) )); dow=$(date -u +%u)
+          if [ "$dow" -le 5 ] && { { [ "$hm" -ge 170 ] && [ "$hm" -le 600 ]; } || { [ "$hm" -ge 780 ] && [ "$hm" -le 1260 ]; }; }; then
+            n=$(gh run list --workflow live.yml --repo "${{ github.repository }}" --limit 20 --json status -q '[.[] | select(.status != "completed")] | length')
+            if [ "$n" = "0" ]; then gh workflow run live.yml --repo "${{ github.repository }}" -f minutes=340 && echo "live price job started"; else echo "live price job already running"; fi
+          fi
       - run: npm ci
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
