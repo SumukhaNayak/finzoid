@@ -421,7 +421,7 @@ textarea { width: 100%; background: var(--panel-2); border: 1px solid var(--line
   #main { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
   .ph { padding-top: 16px; }
   .ph-sub { font-size: 14px; }
-  .tabbar { margin-top: 12px; margin-left: calc(-1 * var(--pad-x)); margin-right: calc(-1 * var(--pad-x)); padding: 0 var(--pad-x); }
+  .tabbar { margin-top: 12px; margin-left: 0; margin-right: 0; padding: 0 var(--pad-x); }
   .tabs a { padding: 11px 10px 12px; font-size: 14px; }
   .content { padding-top: 16px; }
   .s3, .s4, .s6 { grid-column: span 12; }
@@ -1103,3 +1103,21 @@ body.sheet-open .hp-fab { display: none; }
 @media (max-width: 420px) { .guide-k { padding-right: 190px; font-size: 12px; } .guide-b .guide-x { padding: 6px 10px; } }
 body.walking .hp-fab, body.walking .hp { display: none; }
 .hp-st { display: block; margin-top: 6px; color: var(--accent); font-size: 12px; }
+
+/* Strategy lab */
+.sl-pick { display: grid; gap: 14px; }
+.sl-grp { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.sl-gl { grid-column: 1 / -1; font-size: 12px; font-weight: 650; color: var(--text-2); text-transform: none; letter-spacing: 0; margin-top: 2px; }
+.sl-card { text-align: left; display: grid; gap: 4px; padding: 10px 12px; border-radius: var(--r-sm); border: 1px solid var(--line-2); background: var(--panel-2); color: var(--text); font: inherit; cursor: pointer; }
+.sl-card b { font-size: 14px; font-weight: 650; }
+.sl-card span { font-size: 12.5px; color: var(--text-2); line-height: 1.4; }
+.sl-card:hover { border-color: var(--accent); }
+.sl-card.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.sl-phone { display: none; }
+.sl-short { font-weight: 600; margin: 0 0 8px; }
+.sl-how { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 6px; color: var(--text-2); }
+.sl-cite { font-size: 12.5px; margin: 0; }
+.sl-sub { font-size: 12px; font-weight: 650; margin: 4px 0 8px; }
+.sl-sub:not(:first-child) { margin-top: 16px; }
+.sl-blend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 12px; }
+@media (max-width: 700px) { .sl-phone { display: grid; } .sl-pick { display: none; } }

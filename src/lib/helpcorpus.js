@@ -72,6 +72,8 @@ export const EXAMPLES = {
   'plan/planner': ['how should i invest', 'where to invest my money', 'i am new to investing', 'how much in equity and gold'],
   'plan/loans': ['home loan emi', 'should i prepay my loan', 'emi calculator', 'car loan interest'],
   'plan/bonds': ['bond price and yield', 'what happens to bonds when rates rise', 'bond duration'],
+  'algo/lab': ['backtest a trading strategy', 'does momentum investing work in india', 'test a moving average strategy', 'rsi strategy backtest', 'pairs trading', 'can i test my own trading rule', 'does the 200 day moving average work'],
+  'algo/compare': ['which trading strategy is best', 'compare trading strategies', 'is this strategy just luck', 'combine strategies'],
   'algo/results': ['does the algo make money', 'trading bot results', 'machine learning stock picks'],
   'algo/live': ['how is the algo doing now', 'live paper results of the trading system'],
   'vol/race': ['best volatility model for nifty', 'garch versus har'],

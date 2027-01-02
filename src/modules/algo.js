@@ -8,14 +8,16 @@ import { ready as liveReady, liveData, quote, timeLabel } from '../lib/live.js';
 
 export const meta = {
   title: 'Algo Trader',
-  sub: 'A machine-learning trading system for NIFTY 100 stocks with news sentiment and risk management. Paper money only.',
-  tabs: [['results', 'Backtest'], ['live', 'Live paper trading'], ['model', 'The model'], ['how', 'How it works']],
+  sub: 'Test 14 published trading strategies on NIFTY 100 stocks with your own settings, compare them, and follow a machine-learning system with risk rules. Paper money only.',
+  tabs: [['lab', 'Strategy lab'], ['compare', 'Compare strategies'], ['results', 'ML system backtest'], ['live', 'Live paper trading'], ['model', 'The model'], ['how', 'How it works']],
 };
 
 const COL = (c) => ({ 'ML + risk management': c.accent, 'ML only': c.neg, 'Momentum 12-1 + risk management': c.c[2], 'NIFTY 50': c.c[0], 'Equal-weight NIFTY 100': c.muted });
 
 export async function render(root, tab) {
   const c = colors();
+  if (tab === 'lab' || !tab) return (await import('./algo_lab.js')).labTab(root);
+  if (tab === 'compare') return (await import('./algo_lab.js')).compareTab(root);
   if (tab === 'live') return live(root, c);
   const B = await load('insights/algo/backtest');
   if (tab === 'model') return model(root, B, c);

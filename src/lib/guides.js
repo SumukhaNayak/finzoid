@@ -265,6 +265,16 @@ export const GUIDES = {
   },
 
   // Research and models ----------------------------------------------------------
+  'algo/lab': {
+    q: 'Would this trading rule have beaten simply holding the NIFTY 50?',
+    steps: [['in', 'Pick a strategy and move its settings.'], ['out', 'Read the return, Sharpe ratio and worst fall against the NIFTY 50 ETF.'], [null, 'Check the out-of-sample years and press "Test every setting" to see whether the result is luck.']],
+    read: 'Out of sample means years the rule was not tuned on. A rule that only works at one exact setting, or only before the split year, was probably fitted to noise.',
+  },
+  'algo/compare': {
+    q: 'Which trading strategies held up best, and which are just luck?',
+    steps: [['in', 'Set the costs, years and risk filters for all strategies.'], ['tbl', 'Sort the table by Sharpe ratio, worst fall or costs.'], [null, 'Tick strategies at the bottom to combine them.']],
+    read: 'The deflated Sharpe ratio lowers the score of the best strategy because many were tried; a value above 95% is hard to get by luck.',
+  },
   'algo/results': {
     q: 'Would the trading system have made money in the past?',
     steps: [['out', 'Read the return a year, Sharpe ratio and worst fall.'], [null, 'Compare all strategies in the chart and the table.'], [null, 'The calendar years show good and bad years.']],

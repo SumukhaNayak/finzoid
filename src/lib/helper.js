@@ -50,6 +50,8 @@ const INTENTS = [
   ['corp/engine', [[/\b(valuation|value a company|dcf|intrinsic|fair value|worth|undervalued|overvalued)\b/, 2.5]]],
   ['corp/ma', [[/\b(merger|acquisition|takeover|accretion)\b/, 3]]],
   ['climate/rank', [[/\b(emission|emissions|carbon|climate|co2|esg|green)\b/, 3]]],
+  ['algo/lab', [[/\b(backtest|back test|strateg(y|ies)|trading rule|momentum|moving average|crossover|pairs trading|mean reversion|breakout|donchian|bollinger|turtle)\b/, 3]]],
+  ['algo/compare', [[/\b(compare|best|which)\b.*\bstrateg/, 4]]],
   ['algo/results', [[/\b(algo|algorithm|machine learning|ml model|trading system|bot)\b/, 3]]],
   ['risk/var', [[/\b(var backtest|kupiec|value at risk)\b/, 3]]],
   ['vol/rough', [[/\b(rough volatility|hurst|roughness)\b/, 3]]],

@@ -10,7 +10,7 @@ Writes public/data/insights/:
   credit_watch.json daily Merton distance to default for the 122 companies of the credit project
   mf/index.json, mf/<code>.json   NAV history of popular mutual funds (mfapi.in, AMFI data)
 
-Run: python -X utf8 scripts/build_insights.py [part ...]   parts: iv flows vol credit mf brief (default all)
+Run: python -X utf8 scripts/build_insights.py [part ...]   parts: iv flows vol credit mf brief ta fund liq deliv deals climate algo lab us (default all)
 """
 import io, json, math, sys, time
 from datetime import date, datetime, timedelta
@@ -726,6 +726,39 @@ def build_algo():
     subprocess.run([sys.executable, "-X", "utf8", str(Path(__file__).resolve().parent / "build_algo.py")], check=True)
 
 
+# ---------------------------------------------------------------- strategy lab prices (part "lab")
+def build_lab():
+    """Adjusted daily closes of the NIFTY 100 stocks, NIFTYBEES, the NIFTY 50 and gold for the Strategy lab
+    (src/lib/strat.js backtests in the browser). Prices keep 5 significant figures; missing days are null."""
+    cal = jload(PORTAL / "cal.json")
+    uni = jload(PORTAL / "universe.json")["series"]
+    stocks = [u for u in uni if u["g"] == "NIFTY 100"]
+    extra = {"NIFTYBEES": "NIFTY 50 ETF", "NIFTY50": "NIFTY 50", "GOLDBEES": "Gold ETF"}
+    def series(t):
+        r = jload(PORTAL / "px" / f"{t}.json")
+        if not r:
+            return None
+        a = r.get("a") or r["c"]
+        out = [None] * len(cal)
+        for i, v in enumerate(a):
+            j = r["s"] + i
+            if j < len(cal) and v is not None and v == v and v > 0:
+                out[j] = float(f"{v:.5g}")
+        return out
+    px_s = {}
+    for u in stocks:
+        v = series(u["t"])
+        if v and sum(x is not None for x in v) > 260:
+            px_s[u["t"]] = v
+    ex = {t: series(t) for t in extra}
+    out = {"d": cal, "t": list(px_s), "n": [next(u["n"] for u in stocks if u["t"] == t) for t in px_s],
+           "sec": [next(u.get("s") or "" for u in stocks if u["t"] == t) for t in px_s],
+           "a": list(px_s.values()), "x": {k: v for k, v in ex.items() if v}, "xn": extra}
+    (OUT / "algo").mkdir(parents=True, exist_ok=True)
+    (OUT / "algo" / "lab.json").write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
+    print("lab stocks", len(px_s), "days", len(cal))
+
+
 # ---------------------------------------------------------------- technical scanner (part "ta")
 # Same definitions as src/lib/ta.js: averages seeded with a simple average, Wilder smoothing for RSI, ATR and ADX.
 def _expo(x, n, alpha):
@@ -1146,8 +1179,8 @@ def build_deals(keep_days=180):
 
 
 if __name__ == "__main__":
-    parts = sys.argv[1:] or ["iv", "flows", "vol", "credit", "mf", "brief", "ta", "fund", "liq", "deliv", "deals", "climate", "algo", "us"]
-    fns = {"iv": build_iv, "flows": build_flows, "vol": build_vol, "credit": build_credit, "mf": build_mf, "brief": build_brief, "algo": build_algo, "us": build_us, "ta": build_ta, "fund": build_fund, "liq": build_liq, "deliv": build_deliv, "deals": build_deals, "climate": build_climate}
+    parts = sys.argv[1:] or ["iv", "flows", "vol", "credit", "mf", "brief", "ta", "fund", "liq", "deliv", "deals", "climate", "algo", "lab", "us"]
+    fns = {"lab": build_lab, "iv": build_iv, "flows": build_flows, "vol": build_vol, "credit": build_credit, "mf": build_mf, "brief": build_brief, "algo": build_algo, "us": build_us, "ta": build_ta, "fund": build_fund, "liq": build_liq, "deliv": build_deliv, "deals": build_deals, "climate": build_climate}
     failed = []
     for p in parts:
         print(p)
