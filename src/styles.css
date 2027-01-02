@@ -1151,3 +1151,6 @@ body.walking .hp-fab, body.walking .hp { display: none; }
 .gl-row input[type=text] { width: 100%; }
 .ctl.chk { display: flex; flex-direction: row; gap: 8px; align-items: center; cursor: pointer; }
 @media (max-width: 760px) { .gl-row { grid-template-columns: 1fr 1fr; } .gl-row > .ctl:first-child { grid-column: 1 / -1; } }
+.q-chip.on { border-color: var(--accent); }
+.q-chip .q-bell { font-size: 12px; }
+.q-chip.on .q-bell { color: var(--accent); }

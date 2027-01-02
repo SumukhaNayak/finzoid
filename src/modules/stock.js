@@ -12,6 +12,7 @@ import { options } from './stock_opt.js';
 import { liquidity, liqPanel } from './stock_liq.js';
 import { analyse } from './stock_an.js';
 import { parse as qParse, test as qTest, fieldsOf, FIELDS as QF, EXAMPLES as QEX } from '../lib/query.js';
+import { universeRows, watchScreen } from '../lib/screenrows.js';
 
 export const meta = {
   title: 'Stock Desk',
@@ -34,6 +35,7 @@ export async function render(root, tab, params = {}) {
   const c = colors();
   if (tab === 'options') return options(root, c, params);
   if (tab === 'liq') return liquidity(root, c, params);
+  if (tab === 'screen' && params.q) { const D0 = getD(); setD({ scr: { ...(D0.scr || {}), q: decodeURIComponent(params.q) } }); history.replaceState(null, '', '#/stock/screen'); }
   if (tab === 'analyse') return analyse(root, c, params);
   return ({ quote, compare, screen, map, rotation, season, events }[tab] || quote)(root, c);
 }
@@ -400,23 +402,6 @@ const SCREENS = {
   high: ['Near 52-week high', { h52_max: 3 }], growth: ['Low debt, growing', { de_max: 0.3, g_min: 15 }],
   buyers: ['Buyers stepping in (volume and delivery)', { d1_min: 1, vr_min: 1.3, dr_min: 1.15 }], deliv: ['High delivery', { dl_min: 60 }],
 };
-async function universeRows() {
-  const [scan, fund, uni, dv] = await Promise.all([load('insights/ta_scan'), load('insights/fund').catch(() => null), load('portal/universe'), load('insights/deliv').catch(() => null)]);
-  // delivery of the last session and its 20-day average, volume against its 20-day average
-  const k = dv ? dv.dates.length - 1 : -1;
-  const dvOf = (t) => {
-    if (!dv || !dv.rows[t]) return {};
-    const d = dv.rows[t], prev = d.slice(Math.max(0, k - 20), k).filter((x) => x != null), avg = prev.length >= 10 ? prev.reduce((a, x) => a + x, 0) / prev.length : null;
-    return { dl: d[k], dr: d[k] != null && avg ? d[k] / avg : null, vr: dv.last && dv.last[t] ? dv.last[t][1] : null };
-  };
-  const LQ = liveData(), live = LQ && LQ.in && LQ.in.date > scan.date;
-  const name = new Map(uni.series.map((x) => [x.t, x.n]));
-  return { scan, fund, rows: scan.rows.filter((r) => r.mrank != null).map((r) => {
-    const f = (fund && fund.rows[r.t]) || {}, q = live && LQ.in.rows[r.t];
-    // the scan's pb is the Bollinger position; the company ratio of the same name must win
-    return { ...r, ...f, ...dvOf(r.t), bbp: r.pb, pb: f.pb ?? null, n: name.get(r.t) || r.t, px: q ? q.p : r.c, d1: q && q.prev ? q.p / q.prev - 1 : r.ch1 };
-  }) };
-}
 async function screen(root) {
   const D = getD();
   const S = { pre: 'none', f: {}, trend: 'any', above: 'any', sec: 'all', ...(D.scr || {}) };
@@ -450,9 +435,11 @@ async function screen(root) {
     const q = qIn.value.trim(); if (!q) return;
     try { qParse(q); } catch (e) { return run(); }
     const n = nameIn.value.trim() || q.slice(0, 40);
-    setD({ scrSaved: [...saved.filter((x) => x.n !== n), { n, q }].slice(-30), scr: { ...S, q } }); rerender();
+    const old = saved.find((x) => x.n === n); setD({ scrSaved: [...saved.filter((x) => x.n !== n), { n, q, watch: old && old.q === q ? old.watch : false, members: old && old.q === q ? old.members : null, date: old && old.q === q ? old.date : null }].slice(-30), scr: { ...S, q } }); rerender();
   }, 'sm');
-  const chip = (label, q, del) => h('span', { class: 'q-chip' }, h('button', { type: 'button', onclick: () => save({ q }), title: q }, label),
+  const chip = (label, q, del, watch) => h('span', { class: 'q-chip' + (watch ? ' on' : '') }, h('button', { type: 'button', onclick: () => save({ q }), title: q }, label),
+    del ? h('button', { type: 'button', class: 'q-x q-bell', 'aria-pressed': watch ? 'true' : 'false', title: watch ? 'Alerts on: you are told when a company joins or leaves this screen. Click to turn off.' : 'Tell me when a company joins or leaves this screen',
+      onclick: async () => { await watchScreen(label, !watch); rerender(); } }, watch ? 'Alerts on' : 'Alert me') : null,
     del ? h('button', { type: 'button', class: 'q-x', 'aria-label': 'Remove ' + label, onclick: () => { setD({ scrSaved: saved.filter((x) => x.n !== label) }); rerender(); } }, '×') : null);
   const qMsg = qErr ? h('div', { class: 'q-err' }, h('b', {}, 'This query cannot be read. '), qErr.message + '.', h('code', {}, S.q.slice(0, qErr.at) + ' ▸ ' + S.q.slice(qErr.at)))
     : qTree ? h('div', { class: 'faint' }, `${hit.length} companies pass this query and the filters below.`) : null;
@@ -460,7 +447,8 @@ async function screen(root) {
   qPanel.body.append(qIn, qMsg || '',
     h('div', { class: 'q-row' }, button('Run', run, 'sm primary'), button('Clear query', () => save({ q: '' }), 'sm'), nameIn, saveBtn),
     h('div', { class: 'q-chips' }, h('span', { class: 'faint' }, 'Examples: '), ...QEX.map(([l, q]) => chip(l, q))),
-    saved.length ? h('div', { class: 'q-chips' }, h('span', { class: 'faint' }, 'Your saved screens: '), ...saved.map((x) => chip(x.n, x.q, true))) : '',
+    saved.length ? h('div', { class: 'q-chips' }, h('span', { class: 'faint' }, 'Your saved screens: '), ...saved.map((x) => chip(x.n, x.q, true, x.watch))) : '',
+    saved.length ? h('p', { class: 'faint', style: { marginTop: '6px' } }, 'With alerts on, FinZoid checks the screen each time it opens after the evening data update and tells you which companies joined or left it. The check runs in this browser.') : '',
     h('details', { class: 'q-help' }, h('summary', {}, 'Fields you can use'),
       h('p', { class: 'faint' }, 'Percent fields are written in percent, so roe > 15 means 15%. Numbers may end in k (thousand) or lakh. Text fields are compared with text in quotes using =, != or contains, for example sector contains "Financial". Arithmetic works between fields, for example pe < growth or price > 0.95 * high52. A company without a value for a field in the query is left out.'),
       h('div', { class: 'q-fields' }, ...Object.entries(QF).map(([k, [l]]) => h('div', {}, h('code', {}, k), ' ', l)))));

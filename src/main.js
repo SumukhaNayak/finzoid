@@ -469,6 +469,21 @@ async function extras() {
   } catch (e) { /* alerts are optional */ } };
   await runAlerts();
   window.addEventListener('finzoid-live', () => setTimeout(runAlerts, 1500));
+  // saved screens with alerts: companies that joined or left since the last evening update
+  try {
+    const { getMe } = await import('./lib/store.js');
+    if (((getMe().desk || {}).scrSaved || []).some((x) => x.watch)) {
+      const { checkScreens } = await import('./lib/screenrows.js');
+      const ch = await checkScreens();
+      if (ch.length) {
+        const few = (a) => a.slice(0, 5).join(', ') + (a.length > 5 ? ` and ${a.length - 5} more` : '');
+        const box = h('div', { class: 'toast alert-toast', role: 'status' }, h('b', {}, ch.length === 1 ? 'Screen alert' : `${ch.length} screen alerts`),
+          ...ch.map((x) => h('div', {}, h('a', { href: '#/stock/screen?q=' + encodeURIComponent(x.q), onclick: () => box.remove() }, x.n), ': ', x.joined.length ? `joined ${few(x.joined)}` : '', x.joined.length && x.left.length ? '; ' : '', x.left.length ? `left ${few(x.left)}` : '', ` (data of ${x.date})`)),
+          h('div', {}, h('a', { href: '#', onclick: (e) => { e.preventDefault(); box.remove(); } }, 'Close')));
+        document.body.append(box);
+      }
+    }
+  } catch (e) { /* screen alerts are optional */ }
   // one short note per release for people who used FinZoid before it
   try {
     const REL = '2027-01-03c';
