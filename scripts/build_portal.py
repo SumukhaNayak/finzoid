@@ -253,7 +253,8 @@ def build_fo():
             ge = ge[((ge.OptnTp == "CE") & (ge.StrkPric >= S * 0.998)) | ((ge.OptnTp == "PE") & (ge.StrkPric <= S * 1.002))]
             ivs = [iv for iv in (bs_iv(float(x.ClsPric), S, float(x.StrkPric), T, 0.065, x.OptnTp == "CE") for x in ge.itertuples()) if iv]
             stats.append([ds, sym, r2(S), r2(pcr, 3), mp, r2(float(np.median(ivs)) * 100 if ivs else None),
-                          pd.Timestamp(tgt).strftime("%Y-%m-%d"), int(ce.OpnIntrst.sum()), int(pe.OpnIntrst.sum())])
+                          pd.Timestamp(tgt).strftime("%Y-%m-%d"), int(ce.OpnIntrst.sum()), int(pe.OpnIntrst.sum()),
+                          pd.Timestamp(g.XpryDt.min()).strftime("%Y-%m-%d")])
         # Full chains for the last few days
         if i >= len(days) - OPT_DAYS:
             op = df[df.FinInstrmTp.isin(["IDO", "STO"]) & ((df.OpnIntrst > 0) | (df.TtlTradgVol > 0))]

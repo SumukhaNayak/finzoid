@@ -1129,3 +1129,19 @@ body.walking .hp-fab, body.walking .hp { display: none; }
 .tx-row input, .tx-row select { background: var(--panel-2); border: 1px solid var(--line-2); color: var(--text); border-radius: var(--r-sm); padding: 7px 9px; font: inherit; font-size: 13.5px; min-width: 0; }
 .tx-row input[type=text] { width: 150px; } .tx-row input[type=number] { width: 130px; }
 .tx-row input[type=date] { color-scheme: dark; } [data-theme=light] .tx-row input[type=date] { color-scheme: light; }
+
+/* Stocks → Screener: typed screens */
+.q-in { width: 100%; font-family: var(--ff-code); font-size: 14px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); resize: vertical; }
+.q-in:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.q-err { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--neg-soft); color: var(--text); font-size: 13px; }
+.q-err code { display: block; margin-top: 4px; font-size: 12px; white-space: pre-wrap; color: var(--text-2); }
+.q-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; font-size: 13px; }
+.q-chip { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.q-chip button { background: none; border: 0; color: var(--text); padding: 4px 10px; font: inherit; cursor: pointer; }
+.q-chip button:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.q-chip .q-x { padding: 4px 8px; color: var(--muted); border-left: 1px solid var(--line); }
+.q-help { margin-top: 10px; font-size: 13px; }
+.q-help summary { cursor: pointer; color: var(--accent); }
+.q-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 4px 16px; margin-top: 6px; }
+.q-fields code { color: var(--accent); }
+.q-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }

@@ -47,8 +47,8 @@ export const GUIDES = {
   },
   'stock/screen': {
     q: 'Which stocks meet my conditions?',
-    steps: [['in', 'Start from a ready-made screen or set your own limits.'], ['out', 'Read how many companies pass and their medians.'], ['tbl', 'Sort the table by any column and download it as CSV.']],
-    read: 'An empty box means no limit. A screen gives a reading list, not a verdict.',
+    steps: [['in', 'Type a screen such as pe < 20 AND roe > 15, pick an example, or set the limits in the boxes.'], ['out', 'Read how many companies pass and their medians.'], ['tbl', 'Sort the table by any column, save the screen, or download it as CSV.']],
+    read: 'Percent fields are typed in percent, so roe > 15 means 15%. An empty box means no limit. A screen gives a reading list, not a verdict.',
   },
   'stock/map': {
     q: 'Which stocks and sectors are up or down?',
@@ -264,6 +264,11 @@ export const GUIDES = {
     read: 'Modified duration of 5 means the price falls about 5% if yields rise by 1 percentage point.',
   },
 
+  'options/oi': {
+    q: 'Where are option traders building positions, and what range does the market expect?',
+    steps: [['in', 'Choose an index or stock, an expiry and a day.'], ['out', 'Read the put-call ratio, max pain, the largest open interest and the expected move.'], ['tbl', 'See which strikes gained or lost most contracts, and what that usually means.']],
+    read: 'The price of the at-the-money straddle is roughly the move the market expects by expiry. The last panel tests whether max pain has really predicted expiry closes.',
+  },
   'tax/income': {
     q: 'Which tax regime gives me less tax this year?',
     steps: [['in', 'Enter your salary, other income, gains on shares and, for the old regime, your deductions.'], ['out', 'Read the tax in both regimes and which one is lower.'], ['tbl', 'Check the line-by-line working.']],

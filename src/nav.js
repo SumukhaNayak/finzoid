@@ -25,6 +25,7 @@ export const LOAD = {
   profile: () => import('./modules/profile.js'),
   tools: () => import('./modules/tools.js'),
   tax: () => import('./modules/tax.js'),
+  optoi: () => import('./modules/options_oi.js'),
 };
 
 export const SECTIONS = [
@@ -42,8 +43,8 @@ export const SECTIONS = [
       sub: 'Price charts with indicators explained in plain words, a daily scanner for chart setups and a tester for trading rules.',
       tabs: [['chart', 'Chart'], ['scan', 'Scanner'], ['test', 'Strategy tester'], ['learn', 'How to read charts']] },
     { id: 'options', mod: 'stock', label: 'Options', icon: 'options', key: 'o',
-      sub: 'Build option strategies on real NSE prices, see which options are cheap or expensive, and learn how each Greek moves.',
-      tabs: [['builder', 'Strategy builder', 'stock', 'options'], ['iv', 'IV rank and skew', 'today', 'iv'], ['greeks', 'Greeks', 'risk', 'options']] },
+      sub: 'Build option strategies on real NSE prices, see where open interest is building, which options are cheap or expensive, and how each Greek moves.',
+      tabs: [['builder', 'Strategy builder', 'stock', 'options'], ['oi', 'Open interest', 'optoi', 'oi'], ['iv', 'IV rank and skew', 'today', 'iv'], ['greeks', 'Greeks', 'risk', 'options']] },
     { id: 'news', mod: 'news', label: 'News', icon: 'news', key: '7',
       sub: 'Indian market headlines, the tone of each one, a daily mood index and whether news really moves prices.',
       tabs: [['feed', 'Latest'], ['pulse', 'Mood index'], ['study', 'Does news move prices?'], ['analyse', 'Score a headline'], ['label', 'Test the models']] },

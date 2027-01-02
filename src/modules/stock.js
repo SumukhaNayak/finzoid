@@ -11,6 +11,7 @@ import { symbols, picker, SETUPS } from './tech.js';
 import { options } from './stock_opt.js';
 import { liquidity, liqPanel } from './stock_liq.js';
 import { analyse } from './stock_an.js';
+import { parse as qParse, test as qTest, fieldsOf, FIELDS as QF, EXAMPLES as QEX } from '../lib/query.js';
 
 export const meta = {
   title: 'Stock Desk',
@@ -433,7 +434,36 @@ async function screen(root) {
     if (S.sec !== 'all' && r.s !== S.sec) return false;
     return true;
   };
-  const hit = rows.filter(pass);
+  // a typed screen, such as pe < 20 AND roe > 15, applied on top of the boxes below
+  let qTree = null, qErr = null;
+  if (S.q && S.q.trim()) { try { qTree = qParse(S.q); } catch (e) { qErr = e; } }
+  const hit = rows.filter((r) => pass(r) && (!qTree || qTest(qTree, r) === true));
+  const qFields = qTree ? [...fieldsOf(qTree)] : [];
+  for (const r of hit) for (const f of qFields) r['q_' + f] = QF[f][1](r);
+  const saved = D.scrSaved || [];
+  const qIn = h('textarea', { rows: 2, spellcheck: 'false', class: 'q-in', placeholder: 'For example: pe < 20 AND roe > 15 AND de < 0.5', 'aria-label': 'Screen query' });
+  qIn.value = S.q || '';
+  const run = () => save({ q: qIn.value.trim() });
+  qIn.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); run(); } });
+  const nameIn = h('input', { type: 'text', placeholder: 'Name for this screen', 'aria-label': 'Name for this screen', style: { maxWidth: '220px' } });
+  const saveBtn = button('Save screen', () => {
+    const q = qIn.value.trim(); if (!q) return;
+    try { qParse(q); } catch (e) { return run(); }
+    const n = nameIn.value.trim() || q.slice(0, 40);
+    setD({ scrSaved: [...saved.filter((x) => x.n !== n), { n, q }].slice(-30), scr: { ...S, q } }); rerender();
+  }, 'sm');
+  const chip = (label, q, del) => h('span', { class: 'q-chip' }, h('button', { type: 'button', onclick: () => save({ q }), title: q }, label),
+    del ? h('button', { type: 'button', class: 'q-x', 'aria-label': 'Remove ' + label, onclick: () => { setD({ scrSaved: saved.filter((x) => x.n !== label) }); rerender(); } }, '×') : null);
+  const qMsg = qErr ? h('div', { class: 'q-err' }, h('b', {}, 'This query cannot be read. '), qErr.message + '.', h('code', {}, S.q.slice(0, qErr.at) + ' ▸ ' + S.q.slice(qErr.at)))
+    : qTree ? h('div', { class: 'faint' }, `${hit.length} companies pass this query and the filters below.`) : null;
+  const qPanel = panel({ title: 'Write a screen', sub: 'Type conditions joined by AND and OR, with brackets; press Enter to run', span: 12 });
+  qPanel.body.append(qIn, qMsg || '',
+    h('div', { class: 'q-row' }, button('Run', run, 'sm primary'), button('Clear query', () => save({ q: '' }), 'sm'), nameIn, saveBtn),
+    h('div', { class: 'q-chips' }, h('span', { class: 'faint' }, 'Examples: '), ...QEX.map(([l, q]) => chip(l, q))),
+    saved.length ? h('div', { class: 'q-chips' }, h('span', { class: 'faint' }, 'Your saved screens: '), ...saved.map((x) => chip(x.n, x.q, true))) : '',
+    h('details', { class: 'q-help' }, h('summary', {}, 'Fields you can use'),
+      h('p', { class: 'faint' }, 'Percent fields are written in percent, so roe > 15 means 15%. Numbers may end in k (thousand) or lakh. Text fields are compared with text in quotes using =, != or contains, for example sector contains "Financial". Arithmetic works between fields, for example pe < growth or price > 0.95 * high52. A company without a value for a field in the query is left out.'),
+      h('div', { class: 'q-fields' }, ...Object.entries(QF).map(([k, [l]]) => h('div', {}, h('code', {}, k), ' ', l)))));
   const fbox = h('div', { class: 'scr-grid' }, ...FILTERS.map(([k, l]) => {
     const i = h('input', { type: 'number', step: 'any', value: S.f[k] ?? '', placeholder: 'any', 'aria-label': l });
     i.addEventListener('change', () => { const f = { ...S.f }; if (i.value === '') delete f[k]; else f[k] = +i.value; save({ f, pre: 'none' }); });
@@ -445,7 +475,7 @@ async function screen(root) {
     seg({ label: 'Above 200-day average', options: [['any', 'Any'], ['yes', 'Yes'], ['no', 'No']], value: S.above, onChange: (v) => save({ above: v, pre: 'none' }) }));
   const sSel = h('select', { 'aria-label': 'Sector' }, h('option', { value: 'all' }, 'All sectors'), ...secs.map((s) => h('option', { value: s, selected: s === S.sec }, s)));
   sSel.addEventListener('change', () => save({ sec: sSel.value }));
-  const reset = button('Clear all filters', () => save({ pre: 'none', f: {}, trend: 'any', above: 'any', sec: 'all' }), 'sm');
+  const reset = button('Clear all filters', () => save({ pre: 'none', f: {}, trend: 'any', above: 'any', sec: 'all', q: '' }), 'sm');
   const med = (a, k) => median(a.map((r) => r[k]));
   const k = kpis([
     { l: 'Companies passing', v: `${hit.length} of ${rows.length}`, d: 'NIFTY 500 companies' },
@@ -460,10 +490,12 @@ async function screen(root) {
     { key: 'roe', label: 'ROE', num: true, fmt: PC }, { key: 'de', label: 'D/E', num: true, fmt: (v) => (v == null ? '–' : fmt(v, 2)) }, { key: 'dy', label: 'Yield', num: true, fmt: (v) => (v == null ? '–' : pct(v, 2)) },
     { key: 'epsg', label: 'Profit growth', num: true, fmt: (v) => (v == null ? '–' : spct(v, 0)), cls: cl }, { key: 'r1y', label: '1 year', num: true, fmt: SP, cls: cl },
     { key: 'rsi', label: 'RSI', num: true, fmt: (v) => fmt(v, 0) }, { key: 'dl', label: 'Delivery', num: true, fmt: (v) => (v == null ? '–' : fmt(v, 0) + '%') }, { key: 'vr', label: 'Volume ×', num: true, fmt: (v) => (v == null ? '–' : fmt(v, 1)) }, { key: 'trend', label: 'Trend', cls: (v) => (v === 'up' ? 'pos' : v === 'down' ? 'neg' : '') }, { key: 'mrank', label: 'Mom. rank', num: true }];
-  const p = panel({ title: SCREENS[S.pre] && S.pre !== 'none' ? SCREENS[S.pre][0] : 'Your screen', sub: `ratios: Yahoo Finance${fund ? ', ' + fund.built.slice(0, 10) : ''} · prices and technicals: close of ${scan.date}, day change delayed when the market is open · click a row to open the company`, span: 12, flush: true,
+  const have = { pe: 1, pb: 1, roe: 1, de: 1, dy: 1, growth: 1, r1y: 1, rsi: 1, delivery: 1, volx: 1, trend: 1, momrank: 1, price: 1, mcap: 1, sector: 1, day: 1 };
+  for (const f of qFields) if (!have[f]) cols.push({ key: 'q_' + f, label: QF[f][0].replace(/, %$/, ' %'), num: QF[f][2] !== 'text', fmt: (v) => (v == null ? '–' : typeof v === 'number' ? fmt(v, Math.abs(v) >= 100 ? 0 : 2) : v) });
+  const p = panel({ title: qTree ? 'Your screen: ' + S.q : SCREENS[S.pre] && S.pre !== 'none' ? SCREENS[S.pre][0] : 'Your screen', sub: `ratios: Yahoo Finance${fund ? ', ' + fund.built.slice(0, 10) : ''} · prices and technicals: close of ${scan.date}, day change delayed when the market is open · click a row to open the company`, span: 12, flush: true,
     actions: [button('Download CSV', () => downloadCSV('finzoid-screen.csv', hit.map((r) => Object.fromEntries(cols.map((c1) => [c1.label, r[c1.key]])))), 'sm')] });
   p.body.append(table({ columns: cols, rows: hit, maxHeight: 640, initialSort: ['mcap', -1], onRowClick: (r) => { location.hash = `#/stock/quote?s=${encodeURIComponent(r.t)}`; } }));
-  root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, ctl), h('div', { class: 's12' }, fbox, h('div', { class: 'plab-goal', style: { marginTop: '8px' } }, h('label', { class: 'ctl' }, h('div', { class: 'ctl-l' }, h('span', {}, 'Sector')), sSel), reset)),
+  root.append(h('div', { class: 'grid' }, qPanel.el, h('div', { class: 's12' }, ctl), h('div', { class: 's12' }, fbox, h('div', { class: 'plab-goal', style: { marginTop: '8px' } }, h('label', { class: 'ctl' }, h('div', { class: 'ctl-l' }, h('span', {}, 'Sector')), sSel), reset)),
     h('div', { class: 's12' }, k), p.el, h('div', { class: 's12' }, read(
       'A blank box means no limit. A company with no value for a filtered ratio (for example debt to equity for banks) is left out of that screen. P/B is left blank where Yahoo\'s figure disagrees with its own P/E and ROE by more than two times, which happens for a few companies. P/E and P/B use the latest reported profit and book value; profit growth compares the latest quarter with the same quarter a year earlier.',
       'These screens use today\'s ratios only, so they cannot be back-tested honestly here: that would need the ratios exactly as they were known at each past date. A screen is a starting list for reading annual reports, not a list to buy.'))));

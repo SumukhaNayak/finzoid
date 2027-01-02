@@ -572,7 +572,7 @@ async function fo(root) {
     draw(cI3, [thin(d, rows.map((r) => r[3]), 'PCR', c.c[0])], { yaxis: { title: { text: 'Put-call ratio (OI)' } }, showlegend: false, hovermode: 'x unified', shapes: [{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 1, y1: 1, line: { color: c.muted, dash: 'dot', width: 1 } }] });
     draw(cI2, [thin(d, rows.map((r) => r[2]), 'Spot', c.text2), thin(d, rows.map((r) => r[4]), 'Max pain (near expiry)', c.accent, { line: { shape: 'hv', color: c.accent, width: 1.2 } })],
       { yaxis: { title: { text: 'Index level' } }, hovermode: 'x unified' });
-    idxOut = { cols: ['date', 'index', 'spot', 'pcr_oi', 'max_pain_near_expiry', 'atm_iv_pct', 'iv_expiry_used', 'call_oi_total', 'put_oi_total'], rows };
+    idxOut = { cols: ['date', 'index', 'spot', 'pcr_oi', 'max_pain_near_expiry', 'atm_iv_pct', 'iv_expiry_used', 'call_oi_total', 'put_oi_total', 'near_expiry'], rows };
     dlI.innerHTML = ''; dlI.append(downloadBox(() => idxOut, () => `finzoid_${st.idx}_option_indicators`));
   };
   await Promise.all([updF(), updO(), updI()]);
