@@ -51,7 +51,7 @@ export function kpis(items) {
     for (const it of list) {
       el.append(h('div', { class: 'kpi' },
         h('div', { class: 'l' }, h('span', {}, it.l), it.tip ? h('button', { type: 'button', class: 'info', 'aria-label': 'What this means', 'data-t': typeof it.l === 'string' ? it.l : '', 'data-d': it.tip }, '?') : null),
-        h('div', { class: `v ${it.tone || ''}` }, it.v),
+        h('div', { class: `v ${(it.tone === 'pos' || it.tone === 'neg') && !/[1-9]/.test(String(it.v ?? '')) ? '' : it.tone || ''}` }, it.v), // a zero is neither a gain nor a loss
         it.d ? h('div', { class: 'd' }, it.d) : null));
     }
   };
@@ -138,7 +138,7 @@ export function table({ columns, rows, maxHeight = 420, onRowClick, rowClass, in
   const render = () => {
     tbl.innerHTML = '';
     const thead = h('thead', {}, h('tr', {}, ...columns.map((c) => {
-      const th = h('th', { class: (c.num ? 'r ' : '') + (c.nosort ? '' : 'sortable'), title: c.tip || '' }, c.label + (sortKey === c.key ? (dir > 0 ? ' ↑' : ' ↓') : ''));
+      const th = h('th', { class: (c.num ? 'r ' : '') + (c.nosort ? '' : 'sortable') + (String(c.label || '').length > 16 ? ' wrap' : ''), title: c.tip || '' }, c.label + (sortKey === c.key ? (dir > 0 ? ' ↑' : ' ↓') : ''));
       if (!c.nosort) th.addEventListener('click', () => { dir = sortKey === c.key ? -dir : (c.num ? -1 : 1); sortKey = c.key; doSort(); render(); });
       return th;
     })));
@@ -149,6 +149,8 @@ export function table({ columns, rows, maxHeight = 420, onRowClick, rowClass, in
         const content = c.fmt ? c.fmt(v, r) : v;
         const td = h('td', { class: (c.num ? 'n ' : '') + (c.cls ? (typeof c.cls === 'function' ? c.cls(v, r) : c.cls) : '') });
         if (content instanceof Node) td.append(content); else td.textContent = content ?? '–';
+        // long text wraps instead of pushing the table wider than the page
+        if (!c.num && (td.textContent || '').length > 34) td.classList.add('wrap');
         return td;
       }));
       if (onRowClick) tr.addEventListener('click', () => onRowClick(r));

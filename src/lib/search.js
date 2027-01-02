@@ -23,7 +23,7 @@ async function buildIndex() {
     const tabs = tabsOf(m, metas[i]);
     for (const t of tabs) {
       const g = GUIDES[`${m.id}/${t.id}`] || (tabs.length === 1 ? GUIDES[m.id] : null);
-      if (g && m.id) out.push({ kind: 'Do', act: true, title: g.q, sub: tabs.length > 1 ? `${m.label} → ${t.label}` : m.label, href: `#/${m.id}${tabs.length > 1 ? '/' + t.id : ''}` });
+      if (g && m.id) out.push({ kind: 'Do', act: m.section?.id === 'research' ? 1.1 : 1.8, title: g.q, sub: tabs.length > 1 ? `${m.label} → ${t.label}` : m.label, href: `#/${m.id}${tabs.length > 1 ? '/' + t.id : ''}` });
     }
   });
   out.push({ kind: 'Page', title: 'All tools', sub: 'Every tool and the question it answers', href: '#/tools' });
@@ -57,14 +57,19 @@ async function buildIndex() {
   return out;
 }
 
+const esc = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Whole words count more than parts of words, and the title more than the description,
+// so "emi" finds the EMI question before "emissions".
 function score(x, words) {
   let s = 0;
+  const t = (x.tl ||= String(x.title || '').toLowerCase());
   for (const w of words) {
-    const i = x.hay.indexOf(w);
-    if (i < 0) return -1;
-    s += i === 0 ? 3 : x.hay.includes(' ' + w) ? 2 : 1;
+    if (!x.hay.includes(w)) return -1;
+    const whole = new RegExp('(^|[^a-z0-9])' + esc(w) + '(e?s)?($|[^a-z0-9])'), start = new RegExp('(^|[^a-z0-9])' + esc(w));
+    s += whole.test(t) ? 7 : start.test(t) ? 4 : whole.test(x.hay) ? 3.5 : start.test(x.hay) ? 2 : 0.5;
+    if (t.startsWith(w)) s += 1;
   }
-  return s + (x.page ? 2 : x.act ? 1.8 : x.main ? 1.5 : 0);
+  return s + (x.page ? 2 : x.act ? x.act : x.main ? 1.5 : 0);
 }
 
 export function openSearch(modules) {
@@ -103,4 +108,12 @@ export function openSearch(modules) {
   });
   paint();
   if (!index) buildIndex().then((ix) => { index = ix; if (overlay) paint(); });
+}
+
+// The same index and ranking, for the help panel.
+export async function searchIndex() { if (!index) index = await buildIndex(); return index; }
+export function rankIndex(ix, q, n = 8) {
+  const words = q.toLowerCase().split(/\s+/).filter((w) => w.length > 1);
+  if (!words.length) return [];
+  return ix.map((x) => [score(x, words), x]).filter(([s]) => s >= 0).sort((a, b) => b[0] - a[0]).slice(0, n).map(([s, x]) => ({ ...x, s }));
 }

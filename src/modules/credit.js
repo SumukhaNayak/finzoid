@@ -263,7 +263,7 @@ async function validation(root) {
     const a = auc.filter((r) => r.model === m);
     return { type: 'scatter', mode: 'lines+markers', name: m, x: a.map((r) => r.horizon_months), y: a.map((r) => r.auc), line: { color: C.c[i], width: 2 }, marker: { size: 7, color: C.c[i] },
       error_y: { type: 'data', symmetric: false, array: a.map((r) => r.ci_high - r.auc), arrayminus: a.map((r) => r.auc - r.ci_low), color: withAlpha(C.c[i], 0.5), width: 3 } };
-  }), { xaxis: { title: { text: 'months before default' }, tickvals: [3, 6, 12, 24] }, yaxis: { title: { text: 'AUC' }, range: [0.7, 1] } });
+  }), { xaxis: { title: { text: 'months before default' }, tickvals: [3, 6, 12, 24] }, yaxis: { title: { text: 'AUC' }, range: [0.7, 1] }, legend: { orientation: 'h', x: 0, y: -0.22, yanchor: 'top' }, margin: { b: 110 } });
   draw(c2, [
     bars(cal.map((r) => r.grade), cal.map((r) => r.mean_calibrated_pd), 'Model PD', C.c[0]),
     bars(cal.map((r) => r.grade), cal.map((r) => r.observed_rate_reweighted), 'Observed (reweighted)', C.c[2]),
@@ -523,15 +523,15 @@ async function cp(root) {
   const p1 = panel({ title: 'Exposure profile', sub: 'Rs crore', badge: 'live', span: 7 });
   const c1 = chartBox('tall'); p1.body.append(c1);
   const p2 = panel({ title: 'CVA as the link changes', badge: 'live', span: 5 });
-  const c2 = chartBox('tall'); p2.body.append(c2);
+  const c2 = chartBox('tall'); const c2note = h('p', { class: 'faint small' }, 'Working out the CVA at five link values, a few seconds…'); p2.body.append(c2note, c2);
   const p3 = panel({ title: 'Measured link for 115 Indian companies', sub: 'weekly share returns vs USD/INR', badge: 'real', span: 12 });
   const c3 = chartBox(); p3.body.append(c3, h('p', { class: 'desc' }, 'Average link −0.12: most Indian companies do worse when the rupee weakens, so wrong-way risk is the normal case. The project\'s CVA multiple over the textbook (no-link) CVA averages 1.5x. Healthcare 1.12x, oil and gas 1.74x, Reliance 2.1x. Theory: Gregory (2015), Hull and White (2012). Implementation: Sumukha K Nayak.'));
   root.append(h('div', { class: 'stack' }, k, h('div', { class: 'grid' }, p0.el, p1.el, p2.el, p3.el)));
 
   const S0 = 92.3, USD = 10, RI = 0.065, RU = 0.042, Y = 3, W = 52 * Y, LGD = 0.6724;
   const Kf = S0 * Math.exp((RI - RU) * Y);
-  function simulate(corr, seed = 7) {
-    const n = st.n, R = M.rng(seed);
+  function simulate(corr, seed = 7, nPaths = st.n) {
+    const n = nPaths, R = M.rng(seed);
     const V = Array.from({ length: n }, () => new Float32Array(W));
     const Hh = Array.from({ length: n }, () => new Float32Array(W));
     const half = n / 2;
@@ -607,9 +607,11 @@ async function cp(root) {
     // CVA vs link curve (cheaper: reuse exposure paths, vary only health correlation by re-simulating health)
     const links = [-0.5, -0.3, -0.12, 0, 0.3];
     const ys = [];
-    for (const lk of links) { const s2 = simulate(lk); ys.push(cva(exposure(s2.V), defaultWeeks(s2.Hh, st.pd))); await idle(() => 0); if (my !== token) return; }
+    c2note.textContent = 'Working out the CVA at five link values, a few seconds…';
+    for (const lk of links) { const s2 = simulate(lk, 7, Math.min(st.n, 2000)); ys.push(cva(exposure(s2.V), defaultWeeks(s2.Hh, st.pd))); await idle(() => 0); if (my !== token) return; }
     draw(c2, [line(links, ys, 'CVA', C.c[0], { mode: 'lines+markers', marker: { size: 8 } }), dots([st.corr], [c], 'your setting', C.accent)],
       { xaxis: { title: { text: 'link (negative = wrong way)' } }, yaxis: { title: { text: 'CVA, Rs crore' } }, shapes: [vline(0, C.faint)] });
+    c2note.textContent = 'The simulation run again at each link value with 2,000 paths. The orange dot is your setting with the paths you chose, so it can sit slightly off the line.';
   }, 250);
   const secs = [...new Set(LK.map((r) => r.sector))];
   const agg = secs.map((s) => { const a = LK.filter((r) => r.sector === s); return { s, link: M.mean(a.map((r) => r.link)), mult: M.mean(a.map((r) => r.cva_multiple)), n: a.length }; }).sort((a, b) => a.mult - b.mult);

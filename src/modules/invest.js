@@ -17,7 +17,7 @@ export async function render(root, tab) {
   return ({ optimizer, bonds, regime, planner, loans }[tab] || optimizer)(root);
 }
 
-const SHORT = (n) => n.replace('NIFTY ', '').replace(' (GOLDBEES)', '').replace(' (INR)', '').replace('GS 10YR', 'G-SEC 10Y');
+const SHORT = (n) => (n === 'NIFTY 50' ? n : n.replace('NIFTY ', '')).replace(' (GOLDBEES)', '').replace(' (INR)', '').replace('GS 10YR', 'G-SEC 10Y');
 
 // ------------------------------------------------------------------ shared helpers
 function monthly(d, names, from, to) {
@@ -595,7 +595,7 @@ async function loans(root) {
       'EMI = P × r × (1 + r)<sup>n</sup> ÷ ((1 + r)<sup>n</sup> − 1), where P is the amount borrowed, r the monthly rate (the yearly rate divided by 12) and n the number of months. Each month the interest is charged on the amount still owed, and the rest of the EMI repays principal, so early EMIs are mostly interest.',
       'Most floating-rate home loans in India are linked to an external benchmark such as the RBI repo rate, so a repo cut or rise reaches the loan rate at the next reset. Lenders usually keep the EMI and change the tenure unless you ask otherwise. RBI rules do not allow prepayment charges on floating-rate loans taken by individuals for non-business use. Processing fees, insurance and tax benefits are not included.')));
     const xs = (a) => a.map((_, i) => +(i / 12).toFixed(3));
-    draw(c1, [line(xs(base.bal), base.bal, 'As planned', c.muted, { line: { width: 1.6, dash: 'dot', color: c.muted } }), ...(changed ? [line(xs(S.bal), S.bal, 'With your changes', c.accent)] : [])],
+    draw(c1, [line(xs(base.bal), base.bal, 'As planned', changed ? c.muted : c.accent, changed ? { line: { width: 1.6, dash: 'dot', color: c.muted } } : { fill: 'tozeroy', fillcolor: 'rgba(255,140,40,0.08)' }), ...(changed ? [line(xs(S.bal), S.bal, 'With your changes', c.accent)] : [])],
       { xaxis: { title: { text: 'Years from now' } }, yaxis: { title: { text: 'Rs' } }, hovermode: 'x unified', legend: { orientation: 'h', y: -0.2 } });
     const Y = (changed ? S : base).yr, yl = Y.map((_, i) => i + 1);
     draw(c2, [bars(yl, Y.map((v) => v.p), 'Principal', c.c[0]), bars(yl, Y.map((v) => v.i), 'Interest', c.neg)],

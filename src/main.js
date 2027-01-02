@@ -15,6 +15,7 @@ import { installButton } from './lib/install.js';
 import { gateStart, gateCheck, gated, showGate, hideGate } from './lib/gate.js';
 import { who, avatar, refreshUser } from './lib/profile.js';
 import { openSearch } from './lib/search.js';
+import { helpButton, openHelp, closeHelp } from './lib/helper.js';
 import { addRecent } from './lib/store.js';
 import { icon } from './lib/icons.js';
 import { guideFor } from './lib/guides.js';
@@ -104,7 +105,7 @@ function buildTop() {
     ...MENU.map((sec) => h('div', { class: 'sheet-sec' }, h('h4', {}, sec.label), megaItems(sec, null))),
     h('div', { class: 'sheet-foot' }, themeBtn('btn sheet-theme'), installButton('btn'), h('a', { class: 'btn', href: '#/tools', onclick: closeSheet }, icon('grid'), 'All tools')));
   sheet.addEventListener('click', (e) => { if (e.target.closest('a')) closeSheet(); });
-  document.body.append(sheet,
+  document.body.append(sheet, helpButton(),
     h('nav', { class: 'bnav', 'aria-label': 'Main pages' }, ...[['', 'Home', 'home'], ['today', 'Market', 'today'], ['stock', 'Stocks', 'stock'], ['plab', 'Portfolio', 'plab'], ['paper', 'Trade', 'paper']].map(([id, l, ic]) =>
       h('a', { href: `#/${id}`, 'data-id': id }, icon(ic), h('span', {}, l)))));
   paintMe();
@@ -121,6 +122,7 @@ function markHere(m) {
 const GKEY = 'finzoid-guides';
 const gState = () => { try { return JSON.parse(localStorage.getItem(GKEY) || '{}'); } catch (e) { return {}; } };
 const gSave = (s) => { try { localStorage.setItem(GKEY, JSON.stringify(s)); } catch (e) { /* private mode */ } };
+let curWalk = null;
 const TARGET = {
   in: '.controls, .ctl, .seg, .wl-bar, .plab-presets, .pt-ticket, input[type="search"], input[type="text"], select, textarea',
   go: '.btn.primary, .pt-go, .lab-b .btn',
@@ -143,10 +145,12 @@ function guideEl(key, G, root) {
     }));
     box.append(h('section', { class: 'guide', 'aria-label': 'How to use this page' },
       h('div', { class: 'guide-in' },
-        h('div', {}, h('div', { class: 'guide-k' }, 'How to use this page'), h('p', { class: 'guide-q' }, G.q)),
+        h('div', { class: 'guide-l' }, h('div', { class: 'guide-k' }, 'How to use this page'), h('p', { class: 'guide-q' }, G.q),
+          G.read ? h('details', { class: 'guide-read', open: window.innerWidth > 860 }, h('summary', {}, 'What the numbers mean'), h('p', {}, G.read)) : null),
         steps,
-        h('button', { type: 'button', class: 'guide-x', onclick: () => { const s = gState(); s.closed = { ...(s.closed || {}), [key]: 1 }; gSave(s); paint(); } }, 'Got it'),
-        G.read ? h('details', { class: 'guide-read', open: window.innerWidth > 860 }, h('summary', {}, 'What the numbers mean'), h('p', {}, G.read)) : null)));
+        h('div', { class: 'guide-b' },
+          h('button', { type: 'button', class: 'guide-x walk', onclick: () => walkPage() }, 'Walk me through'),
+          h('button', { type: 'button', class: 'guide-x', onclick: () => { const s = gState(); s.closed = { ...(s.closed || {}), [key]: 1 }; gSave(s); paint(); } }, 'Got it')))));
     markSteps(box, root);
   };
   box.repaint = paint;
@@ -174,6 +178,22 @@ function markSteps(box, root) {
   });
 }
 
+// ------------------------------------------------------------------ option buttons that wrap
+// A row of options in a box looks broken once it wraps onto two lines, so those rows
+// are drawn as separate pills instead.
+function fitSegs(root = view) {
+  root.querySelectorAll('.seg').forEach((sg) => {
+    if (!sg.offsetParent) return;
+    sg.classList.remove('many');
+    const b = sg.querySelectorAll(':scope > button');
+    if (b.length > 1 && b[b.length - 1].offsetTop > b[0].offsetTop + 4) sg.classList.add('many');
+  });
+}
+let segT = null;
+const segSoon = () => { clearTimeout(segT); segT = setTimeout(() => fitSegs(), 60); };
+new MutationObserver(segSoon).observe(view, { childList: true, subtree: true });
+window.addEventListener('resize', segSoon);
+
 // ------------------------------------------------------------------ routing
 function parseHash() {
   const raw = location.hash.replace(/^#\/?/, '');
@@ -197,6 +217,8 @@ async function route(force = false) {
   // sign-in page first, when sign-in is required (the legal page stays readable)
   if (gated() && mod !== 'legal') { routeSeq++; showGate(); current.key = ''; document.title = 'Sign in · FinZoid by Sumukha'; return; }
   hideGate();
+  // the home page's own tab addresses (#//home) also open the home page
+  if (mod && !findItem(mod) && tabsOf(ITEMS[0]).some((x) => x.id === mod)) { location.replace('#/' + (query ? '?' + query : '')); return; }
   const found = findItem(mod);
   const m = found || ITEMS[0];
   const key = `${m.id}/${tab || ''}?${new URLSearchParams(params).toString()}`; // a new symbol in the address is a new page
@@ -226,7 +248,7 @@ async function route(force = false) {
   }
   const isHome = m.id === '';
   const head = isHome ? null : h('header', { class: 'ph wrap' },
-    h('div', { class: 'crumbs' }, h('a', { href: '#/' }, 'Home'), h('span', { class: 'sep' }, '›'), m.section?.label ? h('span', {}, m.section.label) : h('span', {}, 'More'),
+    h('div', { class: 'crumbs' }, h('a', { href: '#/' }, 'Home'), m.section?.label ? h('span', { class: 'sep' }, '›') : null, m.section?.label ? h('span', {}, m.section.label) : null,
       tabs.length > 1 ? h('span', { class: 'sep' }, '›') : null, tabs.length > 1 ? h('a', { href: `#/${m.id}` }, m.label) : null),
     h('div', { class: 'ph-title' }, h('h1', {}, m.label)),
     m.sub ? h('p', { class: 'ph-sub' }, m.sub) : null);
@@ -234,6 +256,7 @@ async function route(force = false) {
   const root = h('div', { class: 'mod' });
   const G = isHome ? null : guideFor(m.id, t.id);
   const gbox = G ? guideEl(`${m.id}/${t.id}`, G, root) : null;
+  curWalk = G ? { G, root } : null;
   content.append(...(gbox ? [gbox] : []), root);
   const foot = h('footer', { class: 'site-foot' }, h('div', { class: 'wrap' },
     h('div', {}, h('b', {}, 'FinZoid'), ' · Made by ', h('b', {}, 'Sumukha K Nayak')),
@@ -306,30 +329,53 @@ async function marketPill() {
 // ------------------------------------------------------------------ first-visit tour of the shell
 export function tour() {
   const wide = window.innerWidth > 980;
+  const steps0 = tourSteps(wide);
+  runSpot(steps0, 'Start using FinZoid', () => { try { localStorage.setItem('finzoid-toured', '1'); } catch (e) { /* private */ } });
+}
+function tourSteps(wide) {
   const steps = [
     [wide ? '.tb-menus' : '.tb-menu-btn', 'The menu', wide ? 'Tools are grouped in four menus. Each item says which question it answers.' : 'The menu lists every tool with the question it answers.'],
     [wide ? '.tb-search' : '.bnav', wide ? 'Search' : 'The main pages', wide ? 'Type a company, a fund, a term or what you want to do, for example "EMI" or "SIP".' : 'Home, the market, stocks, your portfolio and paper trading are always one tap away.'],
     ['.h-ask', 'Start with a question', 'Pick the question closest to yours. Each opens the right tool.'],
-    [null, 'Every page explains itself', 'Each tool opens with "How to use this page": the question it answers and three steps. Words with a dotted underline open a short definition when you tap them.'],
+    [null, 'Every page explains itself', 'Each tool opens with "How to use this page": the question it answers and three steps. "Walk me through" goes through those steps on the page itself. Words with a dotted underline open a short definition when you tap them.'],
+    ['.hp-fab', 'Help', 'Ask about a stock, a term or a task, for example "How is TCS doing?" or "What is VaR?". The answer links to the right tool.'],
   ];
+  return steps;
+}
+// Walk through the steps of the current page's guide, pointing at each part of the page.
+function walkPage() {
+  if (!curWalk) { openHelp(); return; }
+  const { G, root } = curWalk;
+  const steps = [[null, 'This page', G.q], ...G.steps.map(([k, text], i) => [k && TARGET[k] ? { el: root.querySelector(TARGET[k]) } : null, `Step ${i + 1}`, text])];
+  if (G.read) steps.push([null, 'Reading the numbers', G.read]);
+  runSpot(steps, 'Done');
+}
+window.addEventListener('finzoid-walk', () => walkPage());
+function runSpot(steps, lastLabel, onEnd) {
   let i = 0;
   const hole = h('div', { class: 'tour-hole' }), card = h('div', { class: 'tour-card', role: 'dialog', 'aria-label': 'A short tour' });
-  const end = () => { hole.remove(); card.remove(); window.removeEventListener('resize', show); try { localStorage.setItem('finzoid-toured', '1'); } catch (e) { /* private */ } };
+  document.body.classList.add('walking');
+  const end = () => { document.body.classList.remove('walking'); hole.remove(); card.remove(); window.removeEventListener('resize', show); window.removeEventListener('keydown', key); onEnd && onEnd(); };
+  const key = (e) => { if (e.key === 'Escape') end(); else if (e.key === 'ArrowRight') next(); else if (e.key === 'ArrowLeft' && i > 0) { i--; show(); } };
+  const next = () => { i++; if (i >= steps.length) end(); else show(); };
   const show = () => {
     const [sel, title, text] = steps[i];
-    const el = sel && document.querySelector(sel);
+    const el = sel && (typeof sel === 'string' ? document.querySelector(sel) : sel.el);
     card.innerHTML = '';
     card.append(h('div', { class: 'n' }, `${i + 1} of ${steps.length}`), h('h4', {}, title), h('p', {}, text),
-      h('div', { class: 'row-flex' }, h('button', { type: 'button', class: 'btn ghost sm', onclick: end }, 'Skip'),
-        h('button', { type: 'button', class: 'btn primary sm', onclick: () => { i++; if (i >= steps.length) end(); else show(); } }, i === steps.length - 1 ? 'Start using FinZoid' : 'Next')));
+      h('div', { class: 'row-flex' }, h('button', { type: 'button', class: 'btn ghost sm', onclick: end }, i === steps.length - 1 ? 'Close' : 'Skip'),
+        i > 0 ? h('button', { type: 'button', class: 'btn sm', onclick: () => { i--; show(); } }, 'Back') : null,
+        h('button', { type: 'button', class: 'btn primary sm', onclick: next }, i === steps.length - 1 ? lastLabel : 'Next')));
     if (el) {
-      if (el.getBoundingClientRect().top > window.innerHeight - 100 || el.getBoundingClientRect().bottom < 60) el.scrollIntoView({ block: 'center' });
-      const r = el.getBoundingClientRect();
-      Object.assign(hole.style, { display: 'block', left: r.left - 6 + 'px', top: r.top - 6 + 'px', width: r.width + 12 + 'px', height: r.height + 12 + 'px' });
-      const cw = Math.min(360, window.innerWidth - 24);
-      const below = r.bottom + 16 + 190 < window.innerHeight;
+      if (el.getBoundingClientRect().top > window.innerHeight - 220 || el.getBoundingClientRect().top < 70) el.scrollIntoView({ block: el.offsetHeight > window.innerHeight * 0.5 ? 'start' : 'center' });
+      const r0 = el.getBoundingClientRect(), vh = window.innerHeight;
+      // a part taller than the screen is outlined only where it shows
+      const r = { left: r0.left, width: r0.width, top: Math.max(r0.top, 64), bottom: Math.min(r0.bottom, vh - 8) };
+      Object.assign(hole.style, { display: 'block', left: r.left - 6 + 'px', top: r.top - 6 + 'px', width: r.width + 12 + 'px', height: Math.max(0, r.bottom - r.top) + 12 + 'px' });
+      const cw = Math.min(360, window.innerWidth - 24), ch = card.offsetHeight || 190;
+      const top = r.bottom + 16 + ch < vh ? r.bottom + 16 : r.top - 16 - ch > 60 ? r.top - 16 - ch : vh - ch - 16;
       card.style.left = Math.min(Math.max(12, r.left), window.innerWidth - cw - 12) + 'px';
-      card.style.top = (below ? r.bottom + 16 : Math.max(12, r.top - 16 - card.offsetHeight - 170)) + 'px';
+      card.style.top = top + 'px';
     } else {
       Object.assign(hole.style, { display: 'block', left: '50%', top: '40%', width: '0px', height: '0px' });
       card.style.left = Math.max(12, (window.innerWidth - Math.min(360, window.innerWidth - 24)) / 2) + 'px';
@@ -338,6 +384,7 @@ export function tour() {
   };
   document.body.append(hole, card);
   window.addEventListener('resize', show);
+  window.addEventListener('keydown', key);
   show();
 }
 window.addEventListener('finzoid-tour', () => tour());
@@ -424,12 +471,12 @@ async function extras() {
   window.addEventListener('finzoid-live', () => setTimeout(runAlerts, 1500));
   // one short note per release for people who used FinZoid before it
   try {
-    const REL = '2027-01-03a';
+    const REL = '2027-01-03b';
     const seen = localStorage.getItem('finzoid-release');
     localStorage.setItem('finzoid-release', REL);
     if (seen !== REL && WAS_HERE && !document.querySelector('.toast')) {
       const box = h('div', { class: 'toast alert-toast', role: 'status' }, h('b', {}, 'New on FinZoid'),
-        h('div', {}, 'FinZoid has a new look. The menus at the top say what each tool answers, every page opens with a short "How to use this page", and words with a dotted underline explain themselves when you tap them.'),
+        h('div', {}, 'New: the Help button in the corner answers questions such as "How is TCS doing?" or "What is VaR?" and opens the right tool, and "Walk me through" on any page points at each step on the page itself.'),
         h('div', {}, h('a', { href: '#/about/new', onclick: () => box.remove() }, "See what's new"), ' · ', h('a', { href: '#', onclick: (e) => { e.preventDefault(); box.remove(); } }, 'Close')));
       document.body.append(box); setTimeout(() => box.remove(), 20000);
     }
@@ -452,7 +499,7 @@ window.addEventListener('keydown', (e) => {
   if (e.target.matches('input, select, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === '/') { e.preventDefault(); openSearch(); return; }
   if (e.key === '?') { help(); return; }
-  if (e.key === 'Escape') closeSheet();
+  if (e.key === 'Escape') { closeSheet(); closeHelp(); }
   const m = ITEMS.find((x) => x.key && x.key === e.key.toLowerCase());
   if (m) location.hash = `#/${m.id}`;
 });

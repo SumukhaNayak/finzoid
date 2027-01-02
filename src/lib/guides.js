@@ -254,7 +254,7 @@ export const GUIDES = {
     read: 'The five profiles are model mixes tested on real Indian data. They are a starting point to discuss with an adviser, not advice.',
   },
   'plan/loans': {
-    q: 'What is my EMI, and how much does prepaying save?',
+    q: 'What will my loan EMI be, and how much does prepaying save?',
     steps: [['in', 'Enter the loan amount, interest rate and tenure.'], ['out', 'Read the EMI and the total interest.'], [null, 'Add an extra monthly payment, a one-time prepayment or a rate change to see the saving.']],
     read: 'EMI is the fixed monthly payment. Early EMIs are mostly interest, so early prepayments save the most.',
   },

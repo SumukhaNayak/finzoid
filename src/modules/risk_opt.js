@@ -7,7 +7,7 @@ import { fmt, pct, rs, int } from '../lib/format.js';
 import { GREEKS, position } from '../lib/greeks.js';
 
 const range = (n, a, b) => Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1));
-const sci = (v) => (v == null || !Number.isFinite(v) ? '–' : v === 0 ? '0' : Math.abs(v) >= 100 ? int(v) : Math.abs(v) >= 0.01 ? fmt(v, Math.abs(v) >= 1 ? 2 : 4) : v.toExponential(2));
+const sci = (v) => (v == null || !Number.isFinite(v) ? '–' : v === 0 ? '0' : Math.abs(v) >= 100 ? int(v) : Math.abs(v) >= 0.01 ? fmt(v, Math.abs(v) >= 1 ? 2 : 4) : v.toFixed(Math.min(12, 2 - Math.floor(Math.log10(Math.abs(v))))));
 
 export async function options(root) {
   const d = await load('market');
@@ -71,6 +71,7 @@ export async function options(root) {
     legBox.innerHTML = '';
     legs.forEach((L, i) => {
       const t = select({ options: [['C', 'Call'], ['P', 'Put'], ['F', 'Index']], value: L[0], onChange: (v) => { L[0] = v; upd(); } });
+      t.style.width = '120px'; t.style.flex = 'none';
       const q = h('input', { type: 'number', value: L[1], step: 1, style: { width: '80px' } }); q.addEventListener('change', () => { L[1] = +q.value; upd(); });
       const s = h('input', { type: 'number', value: L[2], step: 50, style: { width: '110px' } }); s.addEventListener('change', () => { L[2] = +s.value; upd(); });
       legBox.append(h('div', { class: 'row-flex' }, h('span', { class: 'faint small', style: { width: '44px' } }, `Leg ${i + 1}`), t, h('span', { class: 'small muted' }, 'qty'), q, h('span', { class: 'small muted' }, 'strike'), s,

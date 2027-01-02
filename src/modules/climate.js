@@ -16,7 +16,7 @@ const getC = () => ({ g: 'all', sec: 'all', price: 1000, scope: 's12', s: 'ULTRA
 const setC = (p) => setMe({ climate: { ...getC(), ...p } });
 const rerender = () => window.dispatchEvent(new Event('finzoid-rerender'));
 const GN = { 'NIFTY 100': 'NIFTY 100', 'NIFTY 500': 'Rest of NIFTY 500' };
-const tons = (v) => (v == null || !isFinite(v) ? '–' : v >= 1e6 ? fmt(v / 1e6, 2) + ' Mt' : v >= 1e3 ? fmt(v / 1e3, 1) + ' kt' : int(v) + ' t');
+const tons = (v) => (v == null || !isFinite(v) ? '–' : v >= 1e6 ? fmt(v / 1e6, 2) + ' Mt' : v >= 1e3 ? fmt(v / 1e3, 1) + ' kt' : v >= 10 ? int(v) + ' t' : v >= 1 ? fmt(v, 1) + ' t' : v > 0 ? int(v * 1000) + ' kg' : '0 t');
 const inten = (v) => (v == null || !isFinite(v) ? '–' : v >= 100 ? int(v) : v >= 10 ? fmt(v, 1) : fmt(v, 2));
 const s12 = (y) => (y && (y.s1 != null || y.s2 != null) ? (y.s1 || 0) + (y.s2 || 0) : null);
 const median = (a) => { const x = a.filter((v) => v != null && isFinite(v)).sort((p, q) => p - q); const n = x.length; return n ? (n % 2 ? x[(n - 1) / 2] : (x[n / 2 - 1] + x[n / 2]) / 2) : null; };
@@ -70,7 +70,7 @@ function ranking(root, C, fund, c) {
     { l: 'Companies with a filing', v: int(rows.length), d: `latest BRSR, mostly ${mode(rows.map((r) => r.fy))}` },
     { l: 'Scope 1 emissions, total', v: tons(tot), d: 'CO2e a year; Scope 2 is left out because it is a power company\'s Scope 1' },
     { l: 'Median intensity', v: inten(median(withI.map((r) => r.int))), d: 'tonnes CO2e per Rs crore of revenue' },
-    { l: 'Intensity rose since last year', v: `${upN} of ${up.length}`, d: 'companies with both years', tone: upN > up.length / 2 ? 'neg' : 'pos' },
+    { l: 'Intensity rose since last year', v: `${upN} of ${up.length}`, d: 'companies with both years' },
     { l: 'Reasonable assurance', v: pct(rows.length ? reas / rows.length : null, 0), d: 'an auditor checked the emission numbers closely' },
   ]);
 

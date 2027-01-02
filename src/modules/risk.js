@@ -216,7 +216,7 @@ async function corr(root) {
       const xa = [], xb = []; for (const i of idx) if (ret[a][i] != null && ret[b][i] != null) { xa.push(ret[a][i]); xb.push(ret[b][i]); }
       return xa.length > 20 ? M.corr(xa, xb) : null;
     }));
-    const short = (s) => s.replace('NIFTY ', '').replace(' (GOLDBEES)', '').replace(' (INR)', '');
+    const short = (s) => (s === 'NIFTY 50' ? s : s.replace('NIFTY ', '')).replace(' (GOLDBEES)', '').replace(' (INR)', '');
     draw(c1, [{ type: 'heatmap', x: cols.map(short), y: cols.map(short), z, zmin: -1, zmax: 1, colorscale: [[0, '#1757ac'], [0.5, C.panel2 || '#383838'], [1, '#eb6263']],
       text: z.map((r) => r.map((v) => (v == null ? '' : v.toFixed(2)))), texttemplate: '%{text}', textfont: { size: 9, color: C.text2 },
       colorbar: { thickness: 10, tickfont: { size: 10, color: C.muted } }, hovertemplate: '%{y} · %{x}<br>ρ = %{z:.2f}<extra></extra>' }],
