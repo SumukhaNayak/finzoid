@@ -195,7 +195,7 @@ async function answer(raw) {
   if (!LABELS) { try { const ix = await searchIndex(); LABELS = {}; for (const x of ix) if (x.kind === 'Do') LABELS[x.href.slice(2)] = x.sub; } catch (e) { LABELS = {}; } }
   if (!q || /^(hi|hello|hey|help)\b/.test(q)) return { text: 'Ask about a stock, a term, or what you want to do. For example "How is TCS doing?", "What is VaR?" or "SIP for 10 years".', chips: START };
   if (WALK.test(q)) return { text: 'Here is a walk through this page, one step at a time.', walk: true };
-  if (ADVICE.test(q) && !/\b(how (many|much)|position siz|stop[- ]?loss|lot)\b/.test(q)) return { text: 'FinZoid does not say what to buy or sell, because it is a learning project and not a registered adviser. These tools help you check a stock yourself: the screener finds stocks that meet your conditions, Analysis shows what stands out and past hit rates, and paper trading lets you practise with virtual money.', links: [['Screener', '#/stock/screen'], ['Analysis', '#/stock/analyse'], ['Paper Trading', '#/paper/trade']] };
+  if (ADVICE.test(q) && !/\b(how (many|much)|position siz|stop[- ]?loss|lot|house|home|flat|rent)\b/.test(q)) return { text: 'FinZoid does not say what to buy or sell, because it is a learning project and not a registered adviser. These tools help you check a stock yourself: the screener finds stocks that meet your conditions, Analysis shows what stands out and past hit rates, and paper trading lets you practise with virtual money.', links: [['Screener', '#/stock/screen'], ['Analysis', '#/stock/analyse'], ['Paper Trading', '#/paper/trade']] };
   if (!uni) { try { uni = (await load('portal/universe')).series; } catch (e) { uni = []; } }
 
   // Follow-up questions: "and Infosys?", "what about over 10 years?", "is it risky?"
