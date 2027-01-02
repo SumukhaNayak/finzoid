@@ -1,7 +1,7 @@
 {
-  "code": 17,
-  "name": "2.6",
+  "code": 18,
+  "name": "2.7",
   "apk": "https://github.com/SumukhaNayak/finzoid/releases/latest/download/FinZoid.apk",
-  "notes": "A new look: clear menus, a short guide on every page, tap-to-explain terms, search by task and new fonts.",
+  "notes": "A Help button that answers questions and opens the right tool, Walk me through on every page, and layout fixes across all pages.",
   "date": "2027-01-03"
 }
