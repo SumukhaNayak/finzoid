@@ -1,7 +1,7 @@
 {
-  "code": 19,
-  "name": "2.8",
+  "code": 20,
+  "name": "2.9",
   "apk": "https://github.com/SumukhaNayak/finzoid/releases/latest/download/FinZoid.apk",
-  "notes": "A Help button that answers questions and opens the right tool, Walk me through on every page, layout fixes across all pages, and an updated About page.",
-  "date": "2027-01-03"
+  "notes": "Help now understands what you mean, not only exact words, and answers follow-up questions such as \"and Infosys?\". It runs on your phone and sends nothing you type anywhere.",
+  "date": "2027-01-02"
 }
