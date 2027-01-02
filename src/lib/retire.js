@@ -140,3 +140,42 @@ export function safeW(S, target = 0.9, paths = 800) {
   for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (f(m) >= target) lo = m; else hi = m; }
   return lo;
 }
+
+// ---------------------------------------------------------------- goals
+// G: cost (today's rupees), yrs, inf (yearly rise in this goal's cost), have (saved for it today), step (yearly SIP rise)
+// M: eq (equity share), re, rd, se, glide (move equity to 20% over the last 3 years)
+export function goalEq(M, t, T) {
+  // with the glide on, the equity share falls in a straight line to 20% (or stays, if already lower) over the last 3 years
+  const left = (T - t) / 12, floor = Math.min(0.2, M.eq);
+  return !M.glide || left >= 3 ? M.eq : floor + (M.eq - floor) * Math.max(0, left) / 3;
+}
+export function goalRun(G, M, sip, paths = 1000, seed = 3, keep = false) {
+  const T = Math.max(1, Math.round(G.yrs * 12)), target = G.cost * Math.pow(1 + G.inf, G.yrs), z = rng(seed);
+  const mm = Array.from({ length: T }, (_, t) => monthly(goalEq(M, t, T), M.re, M.rd, M.se));
+  const end = new Float64Array(paths), band = keep ? Array.from({ length: Math.ceil(T / 12) + 1 }, () => new Float64Array(paths)) : null;
+  for (let p = 0; p < paths; p++) {
+    let W = G.have, s = sip; if (keep) band[0][p] = W;
+    for (let t = 0; t < T; t++) { W = W * Math.exp(mm[t].mu + mm[t].sd * z()) + s; if ((t + 1) % 12 === 0) { s *= 1 + (G.step || 0); if (keep) band[(t + 1) / 12][p] = W; } }
+    if (keep && T % 12) band[band.length - 1][p] = W;
+    end[p] = W;
+  }
+  let hit = 0; for (const w of end) if (w >= target) hit++;
+  return { ok: hit / paths, target, p50: pctl(end, 0.5), p10: pctl(end, 0.1), band: keep ? band.map((b) => [0.1, 0.25, 0.5, 0.75, 0.9].map((q) => pctl(b, q))) : null };
+}
+// the SIP at the expected return: each month's growth uses that month's mix
+export function goalSipExpected(G, M) {
+  const T = Math.max(1, Math.round(G.yrs * 12)), target = G.cost * Math.pow(1 + G.inf, G.yrs);
+  const g = Array.from({ length: T }, (_, t) => monthly(goalEq(M, t, T), M.re, M.rd, M.se).g);
+  const fv = (sip) => { let W = G.have, s = sip; for (let t = 0; t < T; t++) { W = W * (1 + g[t]) + s; if ((t + 1) % 12 === 0) s *= 1 + (G.step || 0); } return W; };
+  if (fv(0) >= target) return 0;
+  let lo = 0, hi = target / T; while (fv(hi) < target) hi *= 2;
+  for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (fv(m) < target) lo = m; else hi = m; }
+  return hi;
+}
+export function goalSip90(G, M, q = 0.9) {
+  if (goalRun(G, M, 0, 600).ok >= q) return 0;
+  let lo = 0, hi = Math.max(1000, goalSipExpected(G, M) * 1.5);
+  let guard = 0; while (goalRun(G, M, hi, 600).ok < q && guard++ < 20) hi *= 1.6;
+  for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; if (goalRun(G, M, m, 600).ok < q) lo = m; else hi = m; }
+  return hi;
+}

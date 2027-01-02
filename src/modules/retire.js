@@ -2,7 +2,7 @@
 import { h, panel, kpis, table, read, chartBox, select, numInput, button, downloadCSV } from '../lib/ui.js';
 import { draw, colors, line, bars, withAlpha } from '../lib/chart.js';
 import { rs, pct } from '../lib/format.js';
-import { retirePlan, retireExpected, solveFor, swpPlan, path, fdPath, safeW, monthly } from '../lib/retire.js';
+import { retirePlan, retireExpected, solveFor, swpPlan, path, fdPath, safeW, monthly, goalRun, goalSipExpected, goalSip90 } from '../lib/retire.js';
 
 export const meta = { title: 'Retirement and withdrawals' };
 const KEY = 'finzoid-retire';
@@ -15,6 +15,7 @@ const SD = { W0: 10000000, w: 50000, g: 5, yrs: 25, eq: 70, re: 11, rd: 7, se: 1
 
 export async function render(root, tab) {
   if (tab === 'swp') return swp(root);
+  if (tab === 'goals') return goals(root);
   return retire(root);
 }
 
@@ -142,6 +143,87 @@ function swp(root) {
       const v = cell.querySelector('.v'), d = cell.querySelector('.d');
       if (v) v.textContent = rs(Math.floor(s / 100) * 100);
       if (d) d.textContent = `rising ${I.g}% a year, for ${I.yrs} years; ${pct(12 * s / Q.W0, 1)} of the amount in the first year`;
+    }, 50);
+  }
+  paint();
+}
+
+// ---------------------------------------------------------------- goals
+const GD = [
+  { n: 'Child\'s college', cost: 2000000, yrs: 15, inf: 8, have: 0 },
+  { n: 'House down payment', cost: 2500000, yrs: 7, inf: 6, have: 300000 },
+  { n: 'Car', cost: 800000, yrs: 4, inf: 5, have: 100000 },
+];
+const MD = { eq: 70, re: 11, rd: 7, se: 16, glide: true, step: 0 };
+function goals(root) {
+  const c = colors();
+  const st = getS();
+  const G = (st.g && st.g.length ? st.g : GD).map((x) => ({ ...x }));
+  const MX = { ...MD, ...(st.gm || {}) };
+  const out = h('div', { class: 'grid' });
+  const save = () => { putS({ g: G, gm: MX }); paint(); };
+  const list = h('div', { class: 'gl-list' });
+  const paintList = () => {
+    list.innerHTML = '';
+    G.forEach((g, i) => {
+      const f = (k, label, suffix, lo, hi, step) => numInput({ label, value: g[k], suffix, step: step || 'any', onChange: (v) => { g[k] = clamp(Number.isFinite(v) ? v : 0, lo, hi); save(); } });
+      const name = h('input', { type: 'text', value: g.n, 'aria-label': 'Goal name', maxlength: 40 });
+      name.addEventListener('change', () => { g.n = name.value.trim() || 'Goal ' + (i + 1); save(); });
+      list.append(h('div', { class: 'gl-row' }, h('label', { class: 'ctl' }, h('div', { class: 'ctl-l' }, h('span', {}, 'Goal')), name),
+        f('cost', 'Cost in today\'s rupees', 'Rs', 0, 1e11), f('yrs', 'Years away', 'years', 0.5, 50, 1), f('inf', 'Cost rises by', '% a year', 0, 20, 0.5), f('have', 'Already saved for it', 'Rs', 0, 1e11),
+        h('button', { type: 'button', class: 'btn sm', 'aria-label': 'Remove ' + g.n, onclick: () => { G.splice(i, 1); paintList(); save(); } }, 'Remove')));
+    });
+  };
+  paintList();
+  const mix = (k, label, suffix, lo, hi, step) => numInput({ label, value: MX[k], suffix, step: step || 'any', onChange: (v) => { MX[k] = clamp(Number.isFinite(v) ? v : MD[k], lo, hi); save(); } });
+  const glide = h('input', { type: 'checkbox', checked: MX.glide || null });
+  glide.addEventListener('change', () => { MX.glide = glide.checked; save(); });
+  const form = panel({ title: 'Your goals', sub: 'Each goal is planned on its own, with its own SIP', span: 12 });
+  form.body.append(list,
+    h('div', { class: 'q-row' }, button('Add a goal', () => { G.push({ n: 'Goal ' + (G.length + 1), cost: 500000, yrs: 5, inf: 6, have: 0 }); paintList(); save(); }, 'sm'),
+      button('Reset to the examples', () => { putS({ g: [], gm: {} }); root.innerHTML = ''; goals(root); }, 'sm')),
+    h('div', { class: 'faint sl-sub', style: { marginTop: '14px' } }, 'How the money is invested'),
+    h('div', { class: 'controls row', style: { gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 260px))' } }, mix('eq', 'In equity', '%', 0, 100, 5), mix('re', 'Equity return', '% a year', 0, 25, 0.5), mix('se', 'Equity volatility', '% a year', 0, 40, 1), mix('rd', 'Debt return', '% a year', 0, 15, 0.5), mix('step', 'SIP increase each year', '%', 0, 30, 1),
+      h('label', { class: 'ctl chk' }, glide, h('span', {}, 'Move out of equity over the last 3 years (to 20%)'))));
+  root.append(h('div', { class: 'grid' }, form.el), out);
+  let timer = null;
+  function paint() {
+    out.innerHTML = '';
+    if (!G.length) { out.append(h('div', { class: 's12' }, read('Add a goal to plan it.'))); return; }
+    const M = { eq: MX.eq / 100, re: MX.re / 100, rd: MX.rd / 100, se: MX.se / 100, glide: !!MX.glide };
+    const rows = G.map((g) => { const Gq = { cost: g.cost, yrs: g.yrs, inf: g.inf / 100, have: g.have, step: MX.step / 100 }; return { g, Gq, fut: g.cost * Math.pow(1 + g.inf / 100, g.yrs), sipE: goalSipExpected(Gq, M), sip90: null }; });
+    const totE = rows.reduce((a, r) => a + r.sipE, 0);
+    const k = kpis([
+      { l: 'Monthly SIP for all goals, at the expected return', v: rs(Math.ceil(totE / 100) * 100), d: `${rows.length} goals` },
+      { l: 'Monthly SIP for all goals, for a 90% chance each', v: '…', d: 'working it out' },
+      { l: 'Total cost when each goal comes due', v: big(rows.reduce((a, r) => a + r.fut, 0)), d: `${big(rows.reduce((a, r) => a + r.g.cost, 0))} in today's rupees` },
+    ]);
+    const tbl = h('div', {});
+    const p1 = panel({ title: 'Each goal', sub: 'The 90% figure is the SIP that reached the goal in 9 of 10 simulated market paths', span: 12, flush: true }); p1.body.append(tbl);
+    const p2 = panel({ title: 'Path to the nearest goal', span: 12 }), c2 = chartBox(); p2.body.append(c2);
+    const paintTbl = () => {
+      tbl.innerHTML = '';
+      tbl.append(table({ columns: [{ key: 'n', label: 'Goal' }, { key: 'yrs', label: 'Years away', num: true }, { key: 'cost', label: 'Cost today', num: true, fmt: (v) => big(v) }, { key: 'fut', label: 'Cost when due', num: true, fmt: (v) => big(v) },
+        { key: 'have', label: 'Saved', num: true, fmt: (v) => big(v) }, { key: 'sipE', label: 'SIP at expected return', num: true, fmt: (v) => rs(Math.ceil(v / 100) * 100) }, { key: 'sip90', label: 'SIP for a 90% chance', num: true, fmt: (v) => (v == null ? '…' : rs(Math.ceil(v / 100) * 100)) },
+        { key: 'okE', label: 'Chance with the first SIP', num: true, fmt: (v) => (v == null ? '…' : pct(v, 0)) }],
+        rows: rows.map((r) => ({ n: r.g.n, yrs: r.g.yrs, cost: r.g.cost, fut: r.fut, have: r.g.have, sipE: r.sipE, sip90: r.sip90, okE: r.okE })) }));
+    };
+    paintTbl();
+    out.append(h('div', { class: 's12' }, k), p1.el, p2.el, h('div', { class: 's12' }, read(
+      '<b>How this is worked out.</b> Each goal\'s cost grows at its own rate until it is due; education costs in India have often risen faster than general inflation, so a higher rate is used for college in the example. The SIP at the expected return is the monthly amount that reaches that cost if every month earns exactly the expected return. Markets do not do that, so 2,000 random market paths are also drawn (1,000 per trial while searching), and the SIP is raised until 9 paths in 10 reach the goal. The last column shows how often the first SIP alone would have been enough.',
+      '<b>Moving out of equity near the goal.</b> With the box ticked, the equity share falls in a straight line to 20% over the last three years, as target-date funds do, so a market fall just before the goal does less harm. Lower returns in those years raise the SIP a little; the 90% SIP usually falls because the bad paths improve.',
+      '<b>Limits.</b> Taxes on selling, fees beyond those in the returns you enter, and the order in which you fund goals are left out. This is a planning aid, not advice.')));
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      let tot = 0;
+      for (const r of rows) { r.sip90 = goalSip90(r.Gq, M); r.okE = goalRun(r.Gq, M, r.sipE, 2000).ok; tot += r.sip90; }
+      paintTbl();
+      const cell = k.querySelectorAll('.kpi')[1]; if (cell) { cell.querySelector('.v').textContent = rs(Math.ceil(tot / 100) * 100); cell.querySelector('.d').textContent = `${pct(tot / totE - 1, 0)} more than at the expected return`; }
+      const f = rows.slice().sort((a, b) => a.g.yrs - b.g.yrs)[0], R0 = goalRun(f.Gq, M, f.sip90, 2000, 3, true);
+      const xs = R0.band.map((_, i) => i === R0.band.length - 1 ? f.g.yrs : i);
+      const h3 = p2.el.querySelector('h3'); if (h3) h3.textContent = `Path to "${f.g.n}", the nearest goal, with its 90% SIP of ${rs(Math.ceil(f.sip90 / 100) * 100)} a month`;
+      draw(c2, [...fan(c, xs, R0.band, 'Median path'), line([0, f.g.yrs], [R0.target, R0.target], 'Cost when due', c.pos, { line: { dash: 'dot', width: 1.5, color: c.pos } })],
+        { xaxis: { title: { text: 'Years from now' } }, yaxis: { title: { text: 'Rs' }, rangemode: 'tozero' }, hovermode: 'x unified', legend: { orientation: 'h', y: -0.18 } });
     }, 50);
   }
   paint();

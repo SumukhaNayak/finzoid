@@ -52,6 +52,7 @@ const INTENTS = [
   ['climate/rank', [[/\b(emission|emissions|carbon|climate|co2|esg|green)\b/, 3]]],
   ['options/oi', [[/\b(open interest|oi|max pain|pcr|put.call ratio|long build.?up|short build.?up|short covering)\b/, 4]]],
   ['plan/retire', [[/\b(retire|retirement|fire|corpus|pension plan)\b/, 4]]],
+  ['plan/goals', [[/\b(goal|goals|child education|college fund|down payment)\b/, 4]]],
   ['plan/swp', [[/\b(swp|systematic withdrawal|withdrawal rate|monthly income|money last)\b/, 4]]],
   ['tax/harvest', [[/\b(harvest|harvesting|book (a )?loss|save tax on (shares|stocks))\b/, 4]]],
   ['tax/gains', [[/\b(capital gains?|ltcg|stcg|tradebook|112a|grandfather)/, 3]]],

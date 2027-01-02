@@ -1145,3 +1145,9 @@ body.walking .hp-fab, body.walking .hp { display: none; }
 .q-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 4px 16px; margin-top: 6px; }
 .q-fields code { color: var(--accent); }
 .q-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+/* Calculators → Goals */
+.gl-list { display: grid; gap: 10px; }
+.gl-row { display: grid; grid-template-columns: minmax(160px, 1.4fr) repeat(4, minmax(130px, 1fr)) auto; gap: 10px; align-items: end; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.gl-row input[type=text] { width: 100%; }
+.ctl.chk { display: flex; flex-direction: row; gap: 8px; align-items: center; cursor: pointer; }
+@media (max-width: 760px) { .gl-row { grid-template-columns: 1fr 1fr; } .gl-row > .ctl:first-child { grid-column: 1 / -1; } }

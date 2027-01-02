@@ -274,6 +274,11 @@ export const GUIDES = {
     steps: [['in', 'Enter your age, spending, savings, SIP and how your money is invested.'], ['out', 'Read the corpus you need, the corpus you are on course for and the chance it lasts.'], ['go', 'Change the SIP or the retirement age and watch the chance move.']],
     read: 'The chance comes from 2,000 simulated market paths. A chance near 90% or above leaves room for bad luck; below 60% the plan depends on good years.',
   },
+  'plan/goals': {
+    q: 'How much should I invest each month for each of my goals?',
+    steps: [['in', 'List your goals with their cost today, how far away they are and how fast their cost rises.'], ['out', 'Read the total SIP at the expected return and for a 90% chance.'], ['tbl', 'See the SIP and the chance for each goal.']],
+    read: 'The 90% SIP reached the goal in 9 of 10 simulated market paths. The gap between it and the expected-return SIP is the price of planning for bad luck.',
+  },
   'plan/swp': {
     q: 'How much can I withdraw every month, and how much tax will I pay?',
     steps: [['in', 'Enter the amount, the monthly withdrawal, the yearly increase and the fund type.'], ['out', 'Read the chance it lasts, the tax, and the withdrawal with a 90% chance.'], ['tbl', 'Compare with taking the same money from a fixed deposit.']],
