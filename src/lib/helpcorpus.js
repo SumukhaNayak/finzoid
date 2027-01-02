@@ -74,6 +74,7 @@ export const EXAMPLES = {
   'plan/bonds': ['bond price and yield', 'what happens to bonds when rates rise', 'bond duration'],
   'options/oi': ['open interest analysis', 'nifty max pain', 'put call ratio today', 'where is support and resistance from options', 'oi change by strike', 'expected move this week', 'does max pain work'],
   'plan/retire': ['retirement calculator', 'how much do i need to retire', 'fire number india', 'am i saving enough for retirement', 'retirement corpus', 'early retirement plan'],
+  'plab/div': ['how much dividend will i get', 'dividends from my portfolio', 'dividend income of my holdings', 'when is the next ex dividend date for my stocks', 'my dividend yield'],
   'plan/small': ['ppf calculator', 'ppf interest rate', 'sukanya samriddhi calculator', 'nsc maturity value', 'senior citizen savings scheme interest', 'post office monthly income scheme', 'kvp doubling', 'ppf vs fd'],
   'plan/charges': ['brokerage calculator', 'how much stt will i pay', 'charges on intraday trade', 'position size calculator', 'how many shares should i buy with a stop loss', 'breakeven after charges', 'f&o charges calculator'],
   'plan/goals': ['goal planner', 'sip for child education', 'how much sip for a house down payment', 'plan several financial goals', 'sip needed for a goal', 'save for my child college'],

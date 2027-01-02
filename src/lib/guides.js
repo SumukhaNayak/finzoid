@@ -274,6 +274,11 @@ export const GUIDES = {
     steps: [['in', 'Enter your age, spending, savings, SIP and how your money is invested.'], ['out', 'Read the corpus you need, the corpus you are on course for and the chance it lasts.'], ['go', 'Change the SIP or the retirement age and watch the chance move.']],
     read: 'The chance comes from 2,000 simulated market paths. A chance near 90% or above leaves room for bad luck; below 60% the plan depends on good years.',
   },
+  'plab/div': {
+    q: 'How much do my holdings pay in dividends, and when is the next one?',
+    steps: [['out', 'Read the dividends of the last 12 months and the yield.'], ['tbl', 'See each holding\'s dividend, yield and ex-dates.'], ['go', 'Check the ex-dates coming up.']],
+    read: 'Yield is the last 12 months of dividends divided by today\'s price. Yield on cost divides by what you paid.',
+  },
   'plan/small': {
     q: 'How much will PPF, SSY, NSC or a post office scheme give me, and is it better than an FD?',
     steps: [['in', 'Pick a scheme, the amount and your tax slab.'], ['out', 'Read the maturity value and how it compares with a bank FD after tax.'], ['tbl', 'Compare every scheme\'s rate, term, limit and tax.']],

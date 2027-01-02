@@ -55,6 +55,7 @@ export async function render(root, tab, params = {}) {
 }
 
 const CHANGES = [
+  ['3 Jan 2027', 'Portfolio → Dividends: what your shares and ETFs paid over the last 12 months and each of the last five years, the yield on today\'s value and on what you paid, and ex-dates coming up.'],
   ['3 Jan 2027', 'Calculators → PPF and small savings: PPF, Sukanya Samriddhi, NSC, KVP, SCSS and Post Office MIS at the rates for January to March 2027, with the maturity value and a comparison with a bank FD after tax.'],
   ['3 Jan 2027', 'Calculators → Trade charges: every charge on an NSE trade in shares, futures or options, with the April 2026 STT rates, the profit after charges, the breakeven price, and a position size from your capital, risk share and stop-loss. Paper Trading and the reports now use the current NSE fee of 0.00307%.'],
   ['3 Jan 2027', 'Screen alerts: turn on "Alert me" for a saved screen in Stocks → Screener, and FinZoid tells you which companies joined or left it after each evening data update.'],

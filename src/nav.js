@@ -57,7 +57,7 @@ export const SECTIONS = [
       sub: 'Enter what you hold and see its returns, risk, signals and a full report. Saved to your account.',
       tabs: [
         ['build', 'Enter holdings', null, null, 'Holdings'], ['track', 'Profit and loss', null, null, 'Holdings'], ['intel', 'Holdings check', null, null, 'Holdings'],
-        ['perf', 'Performance', null, null, 'Returns'], ['score', 'Score', null, null, 'Returns'], ['down', 'Downside', null, null, 'Returns'],
+        ['perf', 'Performance', null, null, 'Returns'], ['score', 'Score', null, null, 'Returns'], ['down', 'Downside', null, null, 'Returns'], ['div', 'Dividends', null, null, 'Returns'],
         ['risk', 'Risk and VaR', null, null, 'Risk'], ['stress', 'Stress tests', null, null, 'Risk'], ['liq', 'Liquidity', null, null, 'Risk'], ['vol', 'Volatility forecast', null, null, 'Risk'], ['climate', 'Climate', null, null, 'Risk'],
         ['signals', 'Signals', null, null, 'Signals'], ['sbt', 'Signal backtest', null, null, 'Signals'], ['outlook', 'Outlook', null, null, 'Signals'], ['actions', 'Decisions', null, null, 'Signals'],
         ['opt', 'Optimise', null, null, 'Plan'], ['rebal', 'Rebalance', null, null, 'Plan'], ['sip', 'SIP backtest', null, null, 'Plan'], ['goal', 'Goal planner', null, null, 'Plan'],

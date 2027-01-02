@@ -12,6 +12,7 @@ import { collect } from '../lib/preport.js';
 import { saveBlob } from '../lib/native.js';
 import { portLiq } from '../lib/pliq.js';
 import { downTab, scoreTab } from './plab_down.js';
+import { divTab } from './plab_div.js';
 
 export const meta = {
   title: 'Portfolio Lab',
@@ -71,7 +72,7 @@ export async function render(root, tab, params = {}) {
     root.append(h('div', { class: 'grid' }, h('div', { class: 's12' }, read(P.empty ? 'Your portfolio is empty. Open the <a href="#/plab/build">Enter holdings</a> tab and add what you own.' : 'These holdings share fewer than 60 trading days of history. Choose a longer window or a fund with more history on the <a href="#/plab/build">Enter holdings</a> tab.'))));
     return;
   }
-  const f = { build, perf, signals: (r, P, c) => sigTab(r, P, c, { getLab, setLab, rerender }), outlook: (r, P, c) => outlookTab(r, P, c, { getLab }), actions: (r, P, c) => decisionsTab(r, P, c, { getLab }), risk, track, down: (r, P, c) => downTab(r, P, c), score: (r, P, c) => scoreTab(r, P, c, { getLab }), liq, climate: (r, P, c) => import('./climate.js').then((m) => m.portClimate(r, P, c, getLab().value || 1000000)), sbt, stress, vol, opt, rebal, sip, goal, intel, report }[tab] || build;
+  const f = { build, perf, signals: (r, P, c) => sigTab(r, P, c, { getLab, setLab, rerender }), outlook: (r, P, c) => outlookTab(r, P, c, { getLab }), actions: (r, P, c) => decisionsTab(r, P, c, { getLab }), risk, track, down: (r, P, c) => downTab(r, P, c), div: (r, P, c) => divTab(r, P, c, { getLab }), score: (r, P, c) => scoreTab(r, P, c, { getLab }), liq, climate: (r, P, c) => import('./climate.js').then((m) => m.portClimate(r, P, c, getLab().value || 1000000)), sbt, stress, vol, opt, rebal, sip, goal, intel, report }[tab] || build;
   return f(root, P, c);
 }
 
