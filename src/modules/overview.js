@@ -106,7 +106,7 @@ async function home(root) {
   let nLvl = qN?.p, nChg = qN && qN.prev ? qN.p / qN.prev - 1 : null;
   let D6 = [], C6 = [];
   if (px && cal) {
-    const all = px.c.map((c, i) => [cal[px.s + i], c]);
+    const all = px.c.map((c, i) => [cal[px.s + i], c]).filter((x) => x[0] && x[1] != null);
     if (qN && qN.date && qN.date > all[all.length - 1][0]) all.push([qN.date, qN.p]);
     const six = all.slice(-126); D6 = six.map((x) => x[0]); C6 = six.map((x) => x[1]);
     // once the official close of the day is in, it replaces the last delayed price

@@ -43,6 +43,7 @@ const ICON = {
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm9 3-4.3-4.3',
   menu: 'M4 6h16M4 12h16M4 18h16',
   options: 'M3 18c4 0 5-12 9-12s5 12 9 12M3 18h18',
+  climate: 'M5 19c0-8 6-14 15-14 0 9-6 15-14 15M5 19l7-7',
   calc: 'M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM8 7h8M8 12h2M14 12h2M8 16h2M14 16h2',
   about: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 9a7 7 0 0 1 14 0',
 };
@@ -335,12 +336,12 @@ async function extras() {
   window.addEventListener('finzoid-live', () => setTimeout(runAlerts, 1500));
   // one short note per release for people who used FinZoid before it
   try {
-    const REL = '2026-12-31a';
+    const REL = '2027-01-02a';
     const seen = localStorage.getItem('finzoid-release');
     localStorage.setItem('finzoid-release', REL);
     if (seen !== REL && WAS_HERE && !document.querySelector('.toast')) {
       const box = h('div', { class: 'toast alert-toast', role: 'status' }, h('b', {}, 'New on FinZoid'),
-        h('div', {}, 'New: Stocks → Analysis → Your position and report. Enter the shares you hold and your buy price to see your breakeven after charges and margin interest, the chance of reaching it in the next few days, where the numbers point, and a PDF report.'),
+        h('div', {}, 'New: Climate. See how much each NIFTY 500 company emits from its own SEBI filing, how it compares with its sector, and what a carbon price would do to its profit. Portfolio has a Climate tab too.'),
         h('div', {}, h('a', { href: '#/about/new', onclick: () => box.remove() }, "See what's new"), ' · ', h('a', { href: '#', onclick: (e) => { e.preventDefault(); box.remove(); } }, 'Close')));
       document.body.append(box); setTimeout(() => box.remove(), 20000);
     }

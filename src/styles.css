@@ -620,7 +620,7 @@ td.strong { font-weight: 600; }
 .breadth .bar i.u { background: var(--pos); } .breadth .bar i.d { background: var(--neg); }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 2px 0 0; font-size: 13px; }
 .facts dt { color: var(--muted); } .facts dd { margin: 0; text-align: right; color: var(--text); }
-.hl { margin: 0; padding-left: 16px; color: var(--text-2); font-size: 12.5px; line-height: 1.5; display: grid; gap: 4px; }
+.hl:not(tr) { margin: 0; padding-left: 16px; color: var(--text-2); font-size: 12.5px; line-height: 1.5; display: grid; gap: 4px; }
 .hnews { display: grid; }
 .hn { display: grid; grid-template-columns: 10px minmax(0, 1fr); grid-template-areas: "d t" ". s"; gap: 1px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .hn:last-child { border-bottom: none; }

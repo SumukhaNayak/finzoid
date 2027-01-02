@@ -170,6 +170,7 @@ async function quote(root, c) {
   // options, credit, news, liquidity
   const extra = [];
   if (!us) { const lp = await liqPanel(id).catch(() => null); if (lp) extra.push(lp); }
+  if (!us) { const cp = await import('./climate.js').then((m) => m.climatePanel(id)).catch(() => null); if (cp) extra.push(cp); }
   if (fo) {
     const p = panel({ title: 'Options market', sub: `implied volatility from NSE option prices, ${iv.date}`, span: 4,
       actions: [h('a', { class: 'btn sm', href: `#/options/builder?u=${encodeURIComponent(id)}` }, 'Build a strategy')] });
