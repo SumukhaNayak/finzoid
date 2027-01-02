@@ -54,6 +54,24 @@ function rsiArr(D, key, s, n) {
   }
   D.cache.set(ck, out); return out;
 }
+// exponential moving average over n days, for every day of a series (cached); starts at the first price
+function emaArr(D, key, s, n) {
+  const ck = key + ':ema' + n; if (D.cache.has(ck)) return D.cache.get(ck);
+  const out = new Float64Array(D.T).fill(NaN), a = 2 / (n + 1);
+  for (let t = s.first, e = NaN; t < D.T; t++) { e = Number.isNaN(e) ? s.p[t] : e + a * (s.p[t] - e); if (t - s.first >= n) out[t] = e; }
+  D.cache.set(ck, out); return out;
+}
+// MACD line (fast EMA minus slow EMA) and its signal line (an EMA of the MACD line), cached
+function macdArr(D, key, s, f, sl, sg) {
+  const ck = `${key}:macd${f}:${sl}:${sg}`; if (D.cache.has(ck)) return D.cache.get(ck);
+  const A = emaArr(D, key, s, f), B = emaArr(D, key, s, sl), m = new Float64Array(D.T).fill(NaN), g = new Float64Array(D.T).fill(NaN), a = 2 / (sg + 1);
+  let e = NaN, k = 0;
+  for (let t = 0; t < D.T; t++) {
+    if (Number.isNaN(A[t]) || Number.isNaN(B[t])) continue;
+    m[t] = A[t] - B[t]; e = Number.isNaN(e) ? m[t] : e + a * (m[t] - e); if (++k > sg) g[t] = e;
+  }
+  const r = { m, g }; D.cache.set(ck, r); return r;
+}
 const listed = (D, i, t, need = 252) => t - need >= D.S[i].first;
 const lastOf = (arr, t) => t === arr.length - 1 || arr[t + 1] !== arr[t];
 const topK = (scores, k, desc = true) => scores.filter((x) => Number.isFinite(x[1])).sort((a, b) => (desc ? b[1] - a[1] : a[1] - b[1])).slice(0, k).map((x) => x[0]);
@@ -107,6 +125,25 @@ export const STRATS = [
       const hold = st.left[nx] < p.b || st.pos[nx] < p.a;
       return new Map([[-1, hold ? 1 : 0]]);
     } },
+  { id: 'macd', group: 'Timing the index', name: 'MACD crossover', short: 'Hold the NIFTY 50 ETF while its MACD line is above its signal line.',
+    how: ['The MACD line is a fast exponential average of the price minus a slow one; the signal line is an exponential average of the MACD line.', 'MACD above its signal line: hold the ETF. Below: move to cash.', 'Trade at the next close. It reacts faster than a 200-day average, so it trades more often.'],
+    cite: 'Appel (2005), Technical Analysis: Power Tools for Active Investors', kind: 'w', freq: 'D',
+    params: [{ k: 'f', l: 'Fast average (days)', min: 5, max: 20, step: 1, def: 12 }, { k: 's', l: 'Slow average (days)', min: 20, max: 60, step: 2, def: 26 }, { k: 'g', l: 'Signal average (days)', min: 3, max: 15, step: 1, def: 9 }],
+    target: (D, t, p) => { if (p.f >= p.s) return null; const s = D.X[IDX], M = macdArr(D, IDX, s, p.f, p.s, p.g); return Number.isFinite(M.g[t]) ? new Map([[-1, M.m[t] > M.g[t] ? 1 : 0]]) : null; } },
+  { id: 'tsmom', group: 'Timing the index', name: 'Time-series momentum', short: 'Each month hold the NIFTY 50 ETF if it rose over the past year, and cash if it fell.',
+    how: ['At each month end, look at the NIFTY 50 ETF\'s own return over the last N months.', 'If it beat what cash earned over the same months, hold the ETF for the next month.', 'If not, hold cash. This compares the index with its own past, not with other assets.'],
+    cite: 'Moskowitz, Ooi and Pedersen (2012), Time Series Momentum', kind: 'w', freq: 'M',
+    params: [{ k: 'n', l: 'Look back (months)', min: 1, max: 12, step: 1, def: 12 }],
+    target: (D, t, p, st, o) => { const n = Math.round(p.n * 21), e = mom(D.X[IDX], t, n); if (!Number.isFinite(e)) return null; return new Map([[-1, e > Math.pow(1 + o.rf, n / 252) - 1 ? 1 : 0]]); } },
+  { id: 'dip', group: 'Timing the index', name: 'Buy the dip', short: 'Buy the NIFTY 50 ETF after it falls a set amount from its high, sell when it recovers to a new high.',
+    how: ['Keep money in cash until the NIFTY 50 ETF closes a set percentage below its highest close of the last N days.', 'Then buy, and hold until it closes at a new N-day high again.', 'A common retail rule, tested here because many people follow it; there is no single research paper behind it.'],
+    cite: 'A widely followed retail rule; no single published source', kind: 'w', freq: 'D', state: true,
+    params: [{ k: 'x', l: 'Buy after a fall of (%)', min: 3, max: 20, step: 1, def: 7 }, { k: 'n', l: 'High over (days)', min: 60, max: 252, step: 12, def: 252 }],
+    target: (D, t, p, st) => {
+      const s = D.X[IDX], H = hi(s, t, p.n); if (!Number.isFinite(H)) return null;
+      if (!st.on && s.p[t] <= H * (1 - p.x / 100)) st.on = 1; else if (st.on && s.p[t] >= H) st.on = 0;
+      return new Map([[-1, st.on || 0]]);
+    } },
   { id: 'mom', group: 'Picking stocks', name: 'Momentum 12-1', short: 'Each month hold the NIFTY 100 stocks that rose most over the past year, leaving out the last month.',
     how: ['At each month end, rank the stocks by their return from N months ago to one month ago.', 'Hold the top K in equal amounts.', 'The most recent month is skipped because very short-term moves tend to reverse.'],
     cite: 'Jegadeesh and Titman (1993), Returns to Buying Winners and Selling Losers', kind: 'w', freq: 'M', stocks: true,
@@ -131,6 +168,17 @@ export const STRATS = [
       const rk = (arr, j, desc) => { const o = [...arr].sort((a, b) => (desc ? b[j] - a[j] : a[j] - b[j])); const r = new Map(); o.forEach((x, q) => r.set(x[0], q)); return r; };
       const a = rk(m, 1, true), b = rk(m, 2, false), w = p.w / 100;
       return equal(topK(m.map((x) => [x[0], -(w * a.get(x[0]) + (1 - w) * b.get(x[0]))]), p.k));
+    } },
+  { id: 'secrot', group: 'Picking stocks', name: 'Sector rotation', short: 'Each month hold the stocks of the sectors that rose most over the past months.',
+    how: ['At each month end, give every sector the average return of its NIFTY 100 stocks over the last N months.', 'Pick the S best sectors and hold all their stocks, with each sector getting an equal share of the money.', 'Whole industries tend to keep leading for a while, because news about demand and costs reaches prices slowly.'],
+    cite: 'Moskowitz and Grinblatt (1999), Do Industries Explain Momentum?', kind: 'w', freq: 'M', stocks: true,
+    params: [{ k: 'n', l: 'Look back (months)', min: 1, max: 12, step: 1, def: 6 }, { k: 'k', l: 'Sectors held', min: 1, max: 6, step: 1, def: 3 }],
+    target: (D, t, p) => {
+      const by = new Map();
+      D.S.forEach((s, i) => { if (!listed(D, i, t)) return; const r = mom(s, t, p.n * 21); if (!Number.isFinite(r)) return; const k = D.sec[i] || 'Other'; if (!by.has(k)) by.set(k, []); by.get(k).push([i, r]); });
+      const secs = [...by.entries()].filter(([, v]) => v.length >= 2).map(([k, v]) => [k, v.reduce((a, x) => a + x[1], 0) / v.length]).sort((a, b) => b[1] - a[1]).slice(0, p.k);
+      const w = new Map(); for (const [k] of secs) { const v = by.get(k); for (const [i] of v) w.set(i, 1 / secs.length / v.length); }
+      return w;
     } },
   { id: 'rev', group: 'Picking stocks', name: 'Short-term reversal', short: 'Each week hold the stocks that fell most over the past few days.',
     how: ['At each week end, rank the stocks by their return over the last N trading days.', 'Hold the K biggest losers in equal amounts for a week.', 'Very short-term falls often bounce back, but the weekly trading is expensive.'],

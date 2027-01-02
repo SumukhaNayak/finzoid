@@ -8,7 +8,7 @@ import { ready as liveReady, liveData, quote, timeLabel } from '../lib/live.js';
 
 export const meta = {
   title: 'Algo Trader',
-  sub: 'Test 14 published trading strategies on NIFTY 100 stocks with your own settings, compare them, and follow a machine-learning system with risk rules. Paper money only.',
+  sub: 'Test 18 trading strategies, 17 of them from published research, on NIFTY 100 stocks with your own settings, compare them, and follow a machine-learning system with risk rules. Paper money only.',
   tabs: [['lab', 'Strategy lab'], ['compare', 'Compare strategies'], ['results', 'ML system backtest'], ['live', 'Live paper trading'], ['model', 'The model'], ['how', 'How it works']],
 };
 

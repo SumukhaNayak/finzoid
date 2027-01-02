@@ -76,7 +76,7 @@ export const SECTIONS = [
   ] },
   { id: 'research', label: 'Research', fold: true, items: [
     { id: 'algo', mod: 'algo', label: 'Algo Trader', icon: 'algo', key: 'a',
-      sub: 'Test 14 published trading strategies with your own settings, compare them, and follow a machine-learning system that is paper-traded every evening.',
+      sub: 'Test 18 trading strategies, 17 of them from published research, with your own settings, compare them, and follow a machine-learning system that is paper-traded every evening.',
       tabs: [['lab', 'Strategy lab'], ['compare', 'Compare strategies'], ['results', 'ML system backtest'], ['live', 'Live paper trading'], ['model', 'The model'], ['how', 'How it works']] },
     { id: 'vol', mod: 'vol', label: 'Volatility', icon: 'vol', key: '2',
       sub: 'Research on how rough Indian index volatility is, how long news is remembered, and which forecast works best.' },

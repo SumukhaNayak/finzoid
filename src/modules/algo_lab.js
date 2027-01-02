@@ -58,7 +58,7 @@ export async function labTab(root) {
     ...M.STRATS.filter((x) => x.group === g).map((x) => h('button', { type: 'button', class: 'sl-card' + (x.id === S.id ? ' on' : ''), 'data-id': x.id, onclick: () => pick(x.id) }, h('b', {}, x.name), h('span', {}, x.short))))));
   const phonePick = select({ label: 'Strategy', options: M.STRATS.map((x) => [x.id, `${x.group}: ${x.name}`]), value: S.id, onChange: (v) => pick(v) });
   phonePick.classList.add('sl-phone');
-  const pPick = panel({ title: 'Choose a strategy', sub: `${M.STRATS.length} rules from published research, tested on NIFTY 100 stocks, the NIFTY 50 ETF and gold`, span: 12 });
+  const pPick = panel({ title: 'Choose a strategy', sub: `${M.STRATS.length} rules, ${M.STRATS.filter((s) => !/no single published source/.test(s.cite)).length} of them from published research, tested on NIFTY 100 stocks, the NIFTY 50 ETF and gold`, span: 12 });
   pPick.body.append(phonePick, cards);
 
   const pRule = panel({ title: 'The rule', span: 5 }), ruleBox = h('div'); pRule.body.append(ruleBox);
