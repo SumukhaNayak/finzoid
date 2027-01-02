@@ -1121,3 +1121,11 @@ body.walking .hp-fab, body.walking .hp { display: none; }
 .sl-sub:not(:first-child) { margin-top: 16px; }
 .sl-blend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 12px; }
 @media (max-width: 700px) { .sl-phone { display: grid; } .sl-pick { display: none; } }
+
+/* Tax */
+.tx-add { margin: 10px 0; }
+.tx-add summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 13.5px; }
+.tx-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+.tx-row input, .tx-row select { background: var(--panel-2); border: 1px solid var(--line-2); color: var(--text); border-radius: var(--r-sm); padding: 7px 9px; font: inherit; font-size: 13.5px; min-width: 0; }
+.tx-row input[type=text] { width: 150px; } .tx-row input[type=number] { width: 130px; }
+.tx-row input[type=date] { color-scheme: dark; } [data-theme=light] .tx-row input[type=date] { color-scheme: light; }

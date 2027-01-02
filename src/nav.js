@@ -24,6 +24,7 @@ export const LOAD = {
   legal: () => import('./modules/legal.js'),
   profile: () => import('./modules/profile.js'),
   tools: () => import('./modules/tools.js'),
+  tax: () => import('./modules/tax.js'),
 };
 
 export const SECTIONS = [
@@ -67,6 +68,9 @@ export const SECTIONS = [
     { id: 'plan', mod: 'invest', label: 'Calculators', icon: 'calc', key: 'k',
       sub: 'Everyday money tools: your investor profile and asset mix, loan EMIs and prepayment, and bond prices and yields.',
       tabs: [['planner', 'Investor profile', 'invest', 'planner'], ['loans', 'Loans and EMI', 'invest', 'loans'], ['bonds', 'Bond calculator', 'invest', 'bonds']] },
+    { id: 'tax', mod: 'tax', label: 'Tax', icon: 'tax', key: 'i',
+      sub: 'Old or new regime with your capital gains, the capital gains in your broker\'s tradebook, and legal ways to lower this year\'s tax on shares. Worked out on your device.',
+      tabs: [['income', 'Old or new regime'], ['gains', 'Capital gains from trades'], ['harvest', 'Tax harvesting']] },
   ] },
   { id: 'research', label: 'Research', fold: true, items: [
     { id: 'algo', mod: 'algo', label: 'Algo Trader', icon: 'algo', key: 'a',
@@ -113,6 +117,7 @@ export const ASK = {
   paper: 'Practise buying and selling with virtual money',
   me: 'Follow stocks and set price alerts',
   plan: 'EMI, bond price and the right asset mix',
+  tax: 'Which tax regime is better, and what tax is due on my trades?',
   algo: 'Would a trading rule have beaten the market, and is it luck?',
   vol: 'How rough is market volatility, and which forecast wins?',
   credit: 'How likely is a company to default?',
@@ -135,6 +140,7 @@ export const GIVES = {
   paper: ['A symbol, a quantity and Buy or Sell', 'Fills at real delayed prices with real charges'],
   me: ['Stocks to follow, alert prices', 'Moves of your list and alerts when prices are hit'],
   plan: ['Loan, bond or personal details', 'EMI and prepayment savings, bond prices, a model mix'],
+  tax: ['Your income, or your broker\'s tradebook file', 'Tax in both regimes, capital gains by sale and ways to lower the tax'],
   algo: ['A strategy and its settings', 'Its past return, risk, trades and a test for luck'],
   vol: ['An index and a few settings', 'Roughness estimates and forecast comparisons'],
   credit: ['A company or loan book settings', 'Default probabilities, losses and RBI provisions'],

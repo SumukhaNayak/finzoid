@@ -19,6 +19,7 @@ export const ICON = {
   menu: 'M4 6h16M4 12h16M4 18h16',
   options: 'M3 18c4 0 5-12 9-12s5 12 9 12M3 18h18',
   climate: 'M5 19c0-8 6-14 15-14 0 9-6 15-14 15M5 19l7-7',
+  tax: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3',
   calc: 'M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM8 7h8M8 12h2M14 12h2M8 16h2M14 16h2',
   about: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 9a7 7 0 0 1 14 0',
   grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',

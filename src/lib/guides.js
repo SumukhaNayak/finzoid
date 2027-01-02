@@ -264,6 +264,22 @@ export const GUIDES = {
     read: 'Modified duration of 5 means the price falls about 5% if yields rise by 1 percentage point.',
   },
 
+  'tax/income': {
+    q: 'Which tax regime gives me less tax this year?',
+    steps: [['in', 'Enter your salary, other income, gains on shares and, for the old regime, your deductions.'], ['out', 'Read the tax in both regimes and which one is lower.'], ['tbl', 'Check the line-by-line working.']],
+    read: 'The break-even figure is how much more in old-regime deductions you would need for the old regime to win.',
+  },
+  'tax/gains': {
+    q: 'How much capital gains tax do I owe on the shares I sold?',
+    steps: [['go', 'Choose your broker\'s tradebook files (CSV), or try the sample.'], ['out', 'Pick the financial year and read the short-term and long-term gains and the tax.'], ['tbl', 'Check every sale, and download the long-term sales in the ITR layout.']],
+    read: 'Held 12 months or less is short term (20%); longer is long term (12.5% above Rs 1.25 lakh a year). Same-day trades are intraday business income.',
+  },
+  'tax/harvest': {
+    q: 'Can I legally lower this year\'s tax on my shares?',
+    steps: [['go', 'Add your tradebook files, or try the sample.'], ['tbl', 'See which losses would lower this year\'s tax, and by how much.'], [null, 'See how much long-term gain you can still book free of tax.']],
+    read: 'Booking a loss or a tax-free gain and buying back the next trading day keeps your holding and changes only your tax.',
+  },
+
   // Research and models ----------------------------------------------------------
   'algo/lab': {
     q: 'Would this trading rule have beaten simply holding the NIFTY 50?',
