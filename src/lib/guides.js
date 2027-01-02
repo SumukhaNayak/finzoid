@@ -269,6 +269,16 @@ export const GUIDES = {
     steps: [['in', 'Choose an index or stock, an expiry and a day.'], ['out', 'Read the put-call ratio, max pain, the largest open interest and the expected move.'], ['tbl', 'See which strikes gained or lost most contracts, and what that usually means.']],
     read: 'The price of the at-the-money straddle is roughly the move the market expects by expiry. The last panel tests whether max pain has really predicted expiry closes.',
   },
+  'plan/retire': {
+    q: 'Am I saving enough to retire, and how likely is the money to last?',
+    steps: [['in', 'Enter your age, spending, savings, SIP and how your money is invested.'], ['out', 'Read the corpus you need, the corpus you are on course for and the chance it lasts.'], ['go', 'Change the SIP or the retirement age and watch the chance move.']],
+    read: 'The chance comes from 2,000 simulated market paths. A chance near 90% or above leaves room for bad luck; below 60% the plan depends on good years.',
+  },
+  'plan/swp': {
+    q: 'How much can I withdraw every month, and how much tax will I pay?',
+    steps: [['in', 'Enter the amount, the monthly withdrawal, the yearly increase and the fund type.'], ['out', 'Read the chance it lasts, the tax, and the withdrawal with a 90% chance.'], ['tbl', 'Compare with taking the same money from a fixed deposit.']],
+    read: 'Only the gain in each withdrawal is taxed, so a fund usually pays far less tax in the early years than a fixed deposit, whose interest is taxed every year.',
+  },
   'tax/income': {
     q: 'Which tax regime gives me less tax this year?',
     steps: [['in', 'Enter your salary, other income, gains on shares and, for the old regime, your deductions.'], ['out', 'Read the tax in both regimes and which one is lower.'], ['tbl', 'Check the line-by-line working.']],

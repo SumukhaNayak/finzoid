@@ -44,8 +44,10 @@ export function maxPain(rows) {
   return best;
 }
 
-export async function render(root) {
+export async function render(root, tab, params = {}) {
   const c = colors();
+  const ask = decodeURIComponent(params.u || params.s || '').toUpperCase();
+  if (ask) putS({ u: { NIFTY50: 'NIFTY', NIFTYBANK: 'BANKNIFTY', NIFTYFIN: 'FINNIFTY' }[ask] || ask, exp: null });
   const days = await load('portal/fo/days');
   const list = days.opt.slice();
   const s = getS();
@@ -82,7 +84,7 @@ export async function render(root) {
   const topC = rows.filter((r) => r.c).sort((a, b) => b.c.oi - a.c.oi)[0], topP = rows.filter((r) => r.p).sort((a, b) => b.p.oi - a.p.oi)[0];
 
   // controls
-  const rer = () => { root.innerHTML = ''; render(root); };
+  const rer = () => { root.innerHTML = ''; render(root, tab); };
   const ctl = h('div', { class: 'controls row' },
     select({ label: 'Index or stock', options: unds.map((x) => [x, x]), value: sym, onChange: (v) => { putS({ u: v, exp: null }); rer(); } }),
     select({ label: 'Expiry', options: exps.slice(0, 12).map((e) => [e, `${e} (${dte(e)} days)`]), value: exp, onChange: (v) => { putS({ exp: v }); rer(); } }),

@@ -51,6 +51,8 @@ const INTENTS = [
   ['corp/ma', [[/\b(merger|acquisition|takeover|accretion)\b/, 3]]],
   ['climate/rank', [[/\b(emission|emissions|carbon|climate|co2|esg|green)\b/, 3]]],
   ['options/oi', [[/\b(open interest|oi|max pain|pcr|put.call ratio|long build.?up|short build.?up|short covering)\b/, 4]]],
+  ['plan/retire', [[/\b(retire|retirement|fire|corpus|pension plan)\b/, 4]]],
+  ['plan/swp', [[/\b(swp|systematic withdrawal|withdrawal rate|monthly income|money last)\b/, 4]]],
   ['tax/harvest', [[/\b(harvest|harvesting|book (a )?loss|save tax on (shares|stocks))\b/, 4]]],
   ['tax/gains', [[/\b(capital gains?|ltcg|stcg|tradebook|112a|grandfather)/, 3]]],
   ['tax/income', [[/\b(income tax|tax regime|old regime|new regime|tax slab|hra|80c|tds)\b/, 3]]],
@@ -160,7 +162,7 @@ function faqFor(q) {
 
 // What the chat remembers between questions: the last stock, the last page or term, and the question itself.
 const ctx = { u: null, key: null, q: '' };
-const STOCKPAGE = /^(stock|tech)\/|^paper\/trade$/;
+const STOCKPAGE = /^(stock|tech)\/|^paper\/trade$|^options\/oi$/;
 // Pages that are about one stock, used for the rest of a question that names a stock.
 const STOCKTOPIC = /^(stock|tech|options|news)\/(?!learn$|label$|analyse_text$)|^(corp\/engine|data\/capm|climate\/rank|paper\/trade|me\/alerts|me\/watch)$/;
 const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -171,7 +173,7 @@ const SURE = 0.5, MAYBE = 0.38;
 
 function glossaryAnswer(t) { return { title: t.t, text: t.d, note: t.area, links: [['Glossary', `#/about/glossary?q=${encodeURIComponent(t.t.split(' (')[0])}`]] }; }
 function faqAnswer(f) { return { title: f.q, text: f.a, links: f.l }; }
-function withStock(href, u) { return u && STOCKPAGE.test(href.slice(2).split('?')[0]) && u.g !== 'Index' ? href + (href.includes('?') ? '&' : '?') + 's=' + u.t : href; }
+function withStock(href, u) { const pg = href.slice(2).split('?')[0]; return u && STOCKPAGE.test(pg) && (u.g !== 'Index' || pg === 'options/oi') ? href + (href.includes('?') ? '&' : '?') + 's=' + u.t : href; }
 // The answer for a matched item of the meaning list ('g:page/tab', 'f:<n>' or 't:<term>').
 function itemAnswer(k, u) {
   if (k.startsWith('f:')) return faqAnswer(FAQ[+k.slice(2)]);
@@ -229,7 +231,7 @@ async function answer(raw) {
       // the page for the rest of the question: a clear word match first, then a close meaning match
       const s0 = sem.find((x) => x.k.startsWith('g:') && x.s >= SURE);
       const key = kw && intentScore(topicQ) >= 3 ? kw : s0 ? s0.k.slice(2) : kw;
-      const top = key && key !== 'stock/quote' ? [[`Open ${toolLabel(key).split(' → ').pop()}${STOCKPAGE.test(key) && u.g !== 'Index' ? ' for ' + u.t : ''}`, key.startsWith('news/') ? '#/' + key + `?q=${encodeURIComponent(u.n.split(' ')[0])}` : withStock('#/' + key, u)]] : [];
+      const top = key && key !== 'stock/quote' ? [[`Open ${toolLabel(key).split(' → ').pop()}${STOCKPAGE.test(key) && (u.g !== 'Index' || key === 'options/oi') ? ' for ' + (u.g === 'Index' ? u.n : u.t) : ''}`, key.startsWith('news/') ? '#/' + key + `?q=${encodeURIComponent(u.n.split(' ')[0])}` : withStock('#/' + key, u)]] : [];
       ctx.u = u; ctx.key = key ? 'g:' + key : 'g:stock/quote'; ctx.q = topicQ;
       const r = { title: `${u.t} · ${u.n}`, text: top.length ? text + ' The first button opens the page for the rest of your question.' : text, links: [...top, ...links] };
       if (top.length && GUIDES[key]) r.steps = GUIDES[key].steps.map((x) => x[1]);

@@ -73,6 +73,8 @@ export const EXAMPLES = {
   'plan/loans': ['home loan emi', 'should i prepay my loan', 'emi calculator', 'car loan interest'],
   'plan/bonds': ['bond price and yield', 'what happens to bonds when rates rise', 'bond duration'],
   'options/oi': ['open interest analysis', 'nifty max pain', 'put call ratio today', 'where is support and resistance from options', 'oi change by strike', 'expected move this week', 'does max pain work'],
+  'plan/retire': ['retirement calculator', 'how much do i need to retire', 'fire number india', 'am i saving enough for retirement', 'retirement corpus', 'early retirement plan'],
+  'plan/swp': ['swp calculator', 'systematic withdrawal plan tax', 'how long will my money last', 'monthly income from mutual funds', 'safe withdrawal rate india', 'swp vs fixed deposit'],
   'tax/income': ['old or new tax regime', 'which tax regime is better for me', 'how much income tax will i pay', 'income tax calculator', 'is 12 lakh salary tax free', 'hra exemption', 'tax on my salary'],
   'tax/gains': ['capital gains tax on shares', 'how much tax on my stock profits', 'ltcg stcg calculation', 'tax on selling shares', 'upload zerodha tradebook', 'grandfathering 31 january 2018', 'schedule 112a'],
   'tax/harvest': ['tax loss harvesting', 'save tax on shares', 'book losses to save tax', 'use 1.25 lakh ltcg exemption', 'sell and buy back shares for tax'],
