@@ -14,7 +14,7 @@ export async function render(root, tab, params = {}) {
   ));
   const who = panel({ title: 'Made by Sumukha K Nayak', span: 6 });
   who.body.append(read(
-    'I am a dual-degree student at <b>BITS Pilani</b> (B.E. Chemical Engineering and M.Sc. Chemistry) with a minor in finance. My work is on <b>market and credit risk</b>, volatility modelling and corporate finance.',
+    'I am a dual-degree engineering student at <b>BITS Pilani</b> who works on fintech, with a minor in finance. My work is on <b>market and credit risk</b>, volatility modelling and corporate finance.',
     'FinZoid started as four of my research projects, rebuilt as tools that anyone can change and check. The everyday sections (portfolio, paper trading, stocks, charts, options, news) were added on top of them. Every tool names the authors of the theory it uses; the code is mine.',
   ));
   const proj = panel({ title: 'What each section is built on', span: 12 });
