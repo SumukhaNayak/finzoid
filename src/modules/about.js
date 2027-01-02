@@ -55,6 +55,7 @@ export async function render(root, tab, params = {}) {
 }
 
 const CHANGES = [
+  ['3 Jan 2027', 'Calculators → Trade charges: every charge on an NSE trade in shares, futures or options, with the April 2026 STT rates, the profit after charges, the breakeven price, and a position size from your capital, risk share and stop-loss. Paper Trading and the reports now use the current NSE fee of 0.00307%.'],
   ['3 Jan 2027', 'Screen alerts: turn on "Alert me" for a saved screen in Stocks → Screener, and FinZoid tells you which companies joined or left it after each evening data update.'],
   ['3 Jan 2027', 'Calculators → Goals: list your goals (college, a house, a car) with their cost today, how far away they are and how fast the cost rises, and get the monthly SIP for each at the expected return and for a 90% chance across simulated markets, with an option to move out of equity over the last three years.'],
   ['3 Jan 2027', 'Strategy lab: four more strategies, now 18. MACD crossover and time-series momentum on the NIFTY 50 ETF, buying the dip (a common retail rule, tested because many people follow it), and sector rotation across NIFTY 100 sectors.'],

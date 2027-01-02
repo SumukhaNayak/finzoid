@@ -60,7 +60,7 @@ export function charges(m, side, value, q) {
     const sec = side === 'sell' ? value * 27.8e-6 : 0, taf = side === 'sell' ? Math.min(0.000166 * q, 8.3) : 0;
     return { total: sec + taf, parts: { 'SEC fee': sec, 'FINRA TAF': taf, Commission: 0 } };
   }
-  const stt = 0.001 * value, stamp = side === 'buy' ? 0.00015 * value : 0, exch = 0.0000297 * value, sebi = 0.000001 * value, gst = 0.18 * (exch + sebi), dp = side === 'sell' ? 15.34 : 0;
+  const stt = 0.001 * value, stamp = side === 'buy' ? 0.00015 * value : 0, exch = 0.0000307 * value, sebi = 0.000001 * value, gst = 0.18 * (exch + sebi), dp = side === 'sell' ? 15.34 : 0;
   return { total: stt + stamp + exch + sebi + gst + dp, parts: { STT: stt, 'Stamp duty': stamp, 'Exchange fee': exch, 'SEBI fee': sebi, GST: gst, 'DP charge': dp, Brokerage: 0 } };
 }
 
@@ -341,6 +341,6 @@ function rules(root) {
     ...Object.entries(us.parts).map(([k, v]) => ({ m: 'US sell $10,000', k, v: '$' + v.toFixed(2) })),
   ];
   q.body.append(table({ columns: [{ key: 'm', label: 'Trade' }, { key: 'k', label: 'Charge' }, { key: 'v', label: 'Amount', num: true }], rows, maxHeight: 0 }),
-    read('India: delivery trades with a zero-brokerage broker. STT 0.1% on both sides, stamp duty 0.015% on buys, NSE fee 0.00297%, SEBI fee Rs 10 a crore, 18% GST on the exchange and SEBI fees, and a DP charge of about Rs 15.34 per stock sold. US: zero commission; the SEC fee and FINRA trading activity fee apply to sells (approximate current rates).'));
+    read('India: delivery trades with a zero-brokerage broker. STT 0.1% on both sides, stamp duty 0.015% on buys, NSE fee 0.00307%, SEBI fee Rs 10 a crore, 18% GST on the exchange and SEBI fees, and a DP charge of about Rs 15.34 per stock sold. US: zero commission; the SEC fee and FINRA trading activity fee apply to sells (approximate current rates).'));
   root.append(h('div', { class: 'grid' }, p.el, q.el));
 }

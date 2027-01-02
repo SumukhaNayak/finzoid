@@ -274,6 +274,11 @@ export const GUIDES = {
     steps: [['in', 'Enter your age, spending, savings, SIP and how your money is invested.'], ['out', 'Read the corpus you need, the corpus you are on course for and the chance it lasts.'], ['go', 'Change the SIP or the retirement age and watch the chance move.']],
     read: 'The chance comes from 2,000 simulated market paths. A chance near 90% or above leaves room for bad luck; below 60% the plan depends on good years.',
   },
+  'plan/charges': {
+    q: 'What does a trade really cost, and how many shares should I buy?',
+    steps: [['in', 'Pick what you trade and your broker\'s plan, then the quantity and prices.'], ['out', 'Read every charge, the profit after charges and the breakeven price.'], ['go', 'Below, enter your capital, the share you are willing to lose, the entry and the stop to get the size.']],
+    read: 'Breakeven is the sell price at which the profit exactly pays the charges. The size is the largest quantity whose loss at the stop, charges included, stays inside your risk budget.',
+  },
   'plan/goals': {
     q: 'How much should I invest each month for each of my goals?',
     steps: [['in', 'List your goals with their cost today, how far away they are and how fast their cost rises.'], ['out', 'Read the total SIP at the expected return and for a 90% chance.'], ['tbl', 'See the SIP and the chance for each goal.']],

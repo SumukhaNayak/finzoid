@@ -204,7 +204,7 @@ export function fyTax(realised, fy) {
 
 // Costs of selling and buying back listed shares for delivery in India (brokerage taken as zero, as at discount brokers).
 export function roundTripCost(value) {
-  const side = (buy) => 0.001 * value + (buy ? 0.00015 * value : 15.34) + 0.0000297 * value * 1.18 + 0.000001 * value * 1.18;
+  const side = (buy) => 0.001 * value + (buy ? 0.00015 * value : 15.34) + 0.0000307 * value * 1.18 + 0.000001 * value * 1.18;
   return side(false) + side(true);
 }
 

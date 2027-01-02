@@ -509,7 +509,7 @@ async function rebal(root, P, c) {
   const curVal = ids.reduce((a, id) => a + (cur[id] || 0) * (last.get(id) || 0), 0);
   const total = st.src === 'cash' ? st.cash : curVal + (st.extra || 0);
   const tw = new Map(P.ids.map((id, i) => [id, P.w[i]]));
-  const fee = (side, v) => { const stt = 0.001 * v, stamp = side === 'buy' ? 0.00015 * v : 0, ex = 0.0000297 * v * 1.18; return stt + stamp + ex + (side === 'sell' ? 15.34 : 0); };
+  const fee = (side, v) => { const stt = 0.001 * v, stamp = side === 'buy' ? 0.00015 * v : 0, ex = 0.0000307 * v * 1.18; return stt + stamp + ex + (side === 'sell' ? 15.34 : 0); };
   const rows = ids.map((id) => {
     const px = last.get(id); const isMF = id.startsWith('MF:'), isUS = id.startsWith('US:');
     const have = cur[id] || 0, hv = have * (px || 0);

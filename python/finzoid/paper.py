@@ -41,7 +41,7 @@ def charges(market: str, side: str, value: float, qty: float) -> float:
         return sec + taf
     stt = 0.001 * value
     stamp = 0.00015 * value if side == "buy" else 0
-    exch = 0.0000297 * value
+    exch = 0.0000307 * value
     sebi = 0.000001 * value
     gst = 0.18 * (exch + sebi)
     dp = 15.34 if side == "sell" else 0
