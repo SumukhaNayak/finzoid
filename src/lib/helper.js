@@ -1,28 +1,15 @@
 // FinZoid help: a panel that answers plain questions from FinZoid's own guides, glossary, data and site notes.
-// It matches the words of the question against those sources; it does not generate text.
+// It matches the question against those sources, by its words and, once loaded, by its meaning (meaning.js).
+// It does not generate text: every answer is a guide, a glossary entry, a site note or a price from the data.
 import { h } from './ui.js';
 import { icon } from './icons.js';
 import { load } from './data.js';
 import { GLOSSARY } from './glossary.js';
 import { GUIDES } from './guides.js';
 import { searchIndex, rankIndex } from './search.js';
+import { FAQ } from './helpcorpus.js';
+import { loadMeaning, nearest, meaningState, onMeaning, canLoad } from './meaning.js';
 
-// Questions about the site itself. k: words that point to the answer.
-const FAQ = [
-  { k: ['sign', 'login', 'log', 'account', 'google', 'password'], q: 'How do I sign in?', a: 'Sign in with Google or an email link on the welcome page. Your watchlist, portfolio, paper accounts, alerts and profile are then saved to your account and appear on any device where you sign in.', l: [['Profile', '#/profile']] },
-  { k: ['saved', 'backup', 'export', 'import'], q: 'Where is my data saved, and can I back it up?', a: 'Everything you enter is kept in this browser and, when you are signed in, in your account. Watchlist → Settings and backup lets you export it to a file, import it again or clear it.', l: [['Settings and backup', '#/me/settings']] },
-  { k: ['delay', 'delayed', 'realtime', 'stale', 'fresh', 'updated'], q: 'How fresh are the prices?', a: 'While NSE is open, prices are delayed by up to about 15 minutes and refresh every few minutes. Outside market hours FinZoid shows the last close, and each page says which day it is from. The full evening data arrives after about 8 pm IST on weekdays.', l: [['Market Today', '#/today/brief']] },
-  { k: ['advice', 'recommend', 'recommendation', 'sebi', 'tip', 'tips'], q: 'Does FinZoid give investment advice?', a: 'No. FinZoid is a student research and learning project. Rule outputs such as Add or Exit are the mechanical result of published rules, not recommendations. The author is not registered with SEBI.', l: [['Disclaimer and privacy', '#/legal']] },
-  { k: ['app', 'android', 'apk', 'install', 'iphone', 'ios', 'phone', 'mobile'], q: 'Is there an app?', a: 'On Android, install the FinZoid app file from the About page; it updates itself. On an iPhone, open the site in Safari, tap Share and then Add to Home Screen.', l: [['About', '#/about/about']] },
-  { k: ['python', 'api', 'csv', 'json', 'excel', 'download data'], q: 'Can I download the data or use it in Python?', a: 'Yes. Data and API lets you build a CSV or JSON of prices and returns, and the FinZoid Python library reads the same files.', l: [['Prices and returns', '#/data/builder'], ['API and Python', '#/data/api']] },
-  { k: ['paper', 'virtual', 'fake'], q: 'How does paper trading work?', a: 'You get Rs 10 lakh of practice money for India and $10,000 for the US. Orders fill at the next price published after the order, with real charges, so the results are realistic. No real money is involved.', l: [['Paper Trading', '#/paper/trade'], ['Rules and charges', '#/paper/rules']] },
-  { k: ['alert', 'alerts', 'notify', 'notification'], q: 'How do price alerts work?', a: 'Add an alert for a price or a percentage move. Alerts are checked each time you open FinZoid and on every new delayed price while it is open.', l: [['Price alerts', '#/me/alerts']] },
-  { k: ['pdf', 'print'], q: 'How do I get a PDF report of my portfolio?', a: 'Enter your holdings in Portfolio, then open the Report tab. It makes a full report and a plain-language report as PDFs in your browser.', l: [['Portfolio report', '#/plab/report']] },
-  { k: ['broker', 'zerodha', 'groww', 'upstox', 'angel', 'demat'], q: 'Can I import my holdings from my broker?', a: 'Yes. Download your holdings as a CSV from Zerodha Console, Groww, Upstox or Angel One, then use "Import from my broker" in Portfolio → Enter holdings.', l: [['Enter holdings', '#/plab/build']] },
-  { k: ['author', 'contact', 'feedback', 'bug', 'made finzoid', 'who made'], q: 'Who made FinZoid, and how do I report a problem?', a: 'FinZoid is made by Sumukha K Nayak. To report a wrong number or a broken page, use "Report a problem" at the bottom of any page.', l: [['About', '#/about/about']] },
-  { k: ['cost', 'free', 'pay', 'paid', 'subscription', 'charge'], only: true, q: 'Does FinZoid cost anything?', a: 'No. FinZoid is free, has no adverts and does not sell anything.', l: [] },
-  { k: ['theme', 'dark', 'light', 'colour', 'color'], q: 'How do I switch between dark and light?', a: 'Use the sun or moon button in the top bar. Until you choose, FinZoid follows your device setting.', l: [] },
-];
 // Common requests and the tool that answers each. Each pattern that matches adds its weight.
 const INTENTS = [
   ['plab/risk', [[/\b(risk|risky|var|lose|loss|losses|bad day|crash)\b/, 2], [/\b(portfolio|holdings|my)\b/, 1]]],
@@ -41,7 +28,7 @@ const INTENTS = [
   ['stock/rotation', [[/\b(sector rotation|rotation|sectors gaining|strong sectors)\b/, 3]]],
   ['stock/season', [[/\b(season|seasonal|seasonality|best month|which month|day of the week)\b/, 3]]],
   ['stock/events', [[/\b(dividend|dividends|results|earnings|ex-date|ex date)\b/, 2.5]]],
-  ['stock/liq', [[/\b(liquid|liquidity|illiquid|spread|impact cost)\b/, 3]]],
+  ['stock/liq', [[/\b(liquid|liquidity|illiquid|bid.ask spread|impact cost)\b/, 3]]],
   ['options/builder', [[/\b(option|options|straddle|strangle|spread|iron condor|covered call|payoff)\b/, 2.5]]],
   ['options/greeks', [[/\b(greek|greeks|delta|gamma|theta|vega)\b/, 3]]],
   ['options/iv', [[/\b(implied volatility|iv rank|iv|skew|cheap options|expensive options)\b/, 3]]],
@@ -77,6 +64,11 @@ function intentFor(q) {
   }
   return best && bs >= 2 ? best : null;
 }
+function intentScore(q) {
+  let bs = 0;
+  for (const [, pats] of INTENTS) { let sc = 0, core = false; pats.forEach(([re, w], i) => { if (re.test(q)) { sc += w; if (i === 0) core = true; } }); if (core) bs = Math.max(bs, sc); }
+  return bs;
+}
 function intentAnswer(key, lead) {
   const G = GUIDES[key] || {};
   const label = toolLabel(key);
@@ -88,7 +80,8 @@ const ADVICE = /\b(should i (buy|sell|invest)|which (stock|share|fund)s? (to|sho
 const WALK = /\b(this page|walk me|show me around|guide me|how (do|to) (i )?use (this|it)|where do i start|what can i do here)\b/;
 const DEFINE = /^(what is|what's|what are|what does|meaning of|define|explain)\b/;
 const STOP = new Set(['what', 'is', 'the', 'a', 'an', 'of', 'to', 'in', 'on', 'for', 'and', 'how', 'do', 'does', 'i', 'my', 'me', 'can', 'it', 'this', 'are', 'was', 'be', 'with', 'about', 'today', 'price', 'doing', 'stock', 'share', 'show', 'tell', 'much', 'now', 'please', 'meaning', 'define', 'explain', 'whats']);
-const ALIAS = { nifty: 'NIFTY50', 'nifty 50': 'NIFTY50', 'bank nifty': 'BANKNIFTY', banknifty: 'BANKNIFTY', sensex: 'SENSEX', vix: 'INDIAVIX', 'india vix': 'INDIAVIX', gold: 'GOLDBEES', dollar: 'USDINR', rupee: 'USDINR' };
+const ALIAS = { nifty: 'NIFTY50', 'nifty 50': 'NIFTY50', 'bank nifty': 'BANKNIFTY', banknifty: 'BANKNIFTY', sensex: 'SENSEX', vix: 'INDIAVIX', 'india vix': 'INDIAVIX', gold: 'GOLDBEES', dollar: 'USDINR', rupee: 'USDINR',
+  sbi: 'SBIN', 'state bank': 'SBIN', hul: 'HINDUNILVR', 'l&t': 'LT', airtel: 'BHARTIARTL', 'sun pharma': 'SUNPHARMA', lic: 'LICI', zomato: 'ETERNAL', 'dr reddy': 'DRREDDY', reddy: 'DRREDDY', 'power grid': 'POWERGRID', 'coal india': 'COALINDIA' };
 const START = ['How is the NIFTY doing?', 'What is a Sharpe ratio?', 'What will my loan EMI be?', 'Is my portfolio risky?', 'Show me around this page', 'How fresh are the prices?'];
 
 let panel = null, uni = null;
@@ -112,19 +105,28 @@ async function lastPrice(t) {
   return { p: all[n][1], d: all[n][0], c: all[n][1] / all[n - 1][1] - 1, live, y: n > 250 ? all[n][1] / all[n - 250][1] - 1 : null };
 }
 
+// Everyday and finance words that also begin company names; alone they do not name a company.
+// Aliases that are also everyday words count only in short questions or price questions ("gold", not "per rupee").
+const GENERIC = new Set(['gold', 'dollar', 'rupee']);
+const COMMON = new Set('data capital power energy finance financial gold silver life general global first money market markets digital health care steel home housing info oil gas fund funds asset assets equity new united great best star sun state national union central indian international rate rates liquid growth value dividend income credit safe smart prime future future metal metals mining chemicals motors auto cement paints bond bonds tax price risk trade trading next high low sector small large mid quality nifty index etf balanced super total world city green life insurance travel water'.split(' '));
 function findSeries(q) {
   if (!uni) return null;
-  for (const [k, t] of Object.entries(ALIAS).sort((a, b) => b[0].length - a[0].length)) if (new RegExp('\\b' + k + '\\b').test(q)) return uni.find((u) => u.t === t) || null;
+  const shortQ = q.split(/\s+/).length <= 4 || /\b(price|doing|today|chart|trading at|quote)\b/.test(q);
+  for (const [k, t] of Object.entries(ALIAS).sort((a, b) => b[0].length - a[0].length)) if ((shortQ || !GENERIC.has(k)) && new RegExp('(^|[^a-z0-9&])' + k.replace('&', '\\&') + '($|[^a-z0-9&])').test(q)) { const x = uni.find((u) => u.t === t); if (x) return x; }
   const words = q.replace(/[^a-z0-9& ]/g, ' ').split(/\s+/).filter((w) => w && !STOP.has(w));
   for (const w of words) { const u = uni.find((x) => x.t.toLowerCase() === w); if (u) return u; }
-  // the company whose name shares the most words with the question; NIFTY 100 first, then the shorter name
+  // the company whose name shares the most words with the question; NIFTY 100 first, then the shorter name.
+  // One shared word is enough only when it is the first word of the name and not an everyday word
+  // ("reliance", "infosys"), so "data", "capital" or "overseas" alone do not pick a company.
   const long = words.filter((x) => x.length >= 3 && !['ltd', 'limited', 'india', 'bank', 'fund', 'the'].includes(x));
   let best = null, bs = 0;
   for (const x of uni) {
-    const nw = x.n.toLowerCase().split(/[^a-z0-9]+/);
-    const hit = long.filter((w) => nw.includes(w)).length + words.filter((w) => w === 'bank' && nw.includes('bank')).length * 0.5;
+    const nw = x.n.toLowerCase().split(/[^a-z0-9&]+/).filter(Boolean);
+    const shared = long.filter((w) => nw.includes(w));
+    const hit = shared.length + words.filter((w) => w === 'bank' && nw.includes('bank')).length * 0.5;
+    const ok = shared.length >= 2 || (shared.length === 1 && shared[0] === nw[0] && shared[0].length >= 4 && !COMMON.has(shared[0]));
     const sc = hit + (x.g === 'NIFTY 100' ? 0.2 : 0) - x.n.length / 1000;
-    if (hit >= 1 && sc > bs) { bs = sc; best = x; }
+    if (ok && sc > bs) { bs = sc; best = x; }
   }
   return best;
 }
@@ -150,18 +152,65 @@ function faqFor(q) {
   return bs ? best : null;
 }
 
+// What the chat remembers between questions: the last stock, the last page or term, and the question itself.
+const ctx = { u: null, key: null, q: '' };
+const STOCKPAGE = /^(stock|tech)\/|^paper\/trade$/;
+// Pages that are about one stock, used for the rest of a question that names a stock.
+const STOCKTOPIC = /^(stock|tech|options|news)\/(?!learn$|label$|analyse_text$)|^(corp\/engine|data\/capm|climate\/rank|paper\/trade|me\/alerts|me\/watch)$/;
+const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const PRONOUN = /\b(it|its|it's|this stock|that stock|this share|that share|this company|that company|the stock|the company|the share)\b/;
+const FOLLOW = /^(and|also|what about|how about|same for|now|then|ok|okay)\b[\s,]*/;
+const NOTDEF = /\b(doing|buying|selling|today|now|up|down|right now|this week)\b/;
+const SURE = 0.5, MAYBE = 0.38;
+
+function glossaryAnswer(t) { return { title: t.t, text: t.d, note: t.area, links: [['Glossary', `#/about/glossary?q=${encodeURIComponent(t.t.split(' (')[0])}`]] }; }
+function faqAnswer(f) { return { title: f.q, text: f.a, links: f.l }; }
+function withStock(href, u) { return u && STOCKPAGE.test(href.slice(2).split('?')[0]) && u.g !== 'Index' ? href + (href.includes('?') ? '&' : '?') + 's=' + u.t : href; }
+// The answer for a matched item of the meaning list ('g:page/tab', 'f:<n>' or 't:<term>').
+function itemAnswer(k, u) {
+  if (k.startsWith('f:')) return faqAnswer(FAQ[+k.slice(2)]);
+  if (k.startsWith('t:')) { const g = GLOSSARY.find((x) => x[0] === k.slice(2)); return g ? glossaryAnswer({ t: g[0], area: g[1], d: g[2] }) : null; }
+  const key = k.slice(2), r = intentAnswer(key);
+  r.links = r.links.map(([t, href]) => [t + (u && STOCKPAGE.test(key) && u.g !== 'Index' ? ` for ${u.t}` : ''), withStock(href, u)]);
+  return r;
+}
+const label = (k) => (k.startsWith('g:') ? (GUIDES[k.slice(2)]?.q || toolLabel(k.slice(2))) : k.startsWith('f:') ? FAQ[+k.slice(2)].q : 'What is ' + k.slice(2).split(' (')[0] + '?');
+const hrefOf = (k, u) => (k.startsWith('g:') ? withStock('#/' + k.slice(2), u) : k.startsWith('f:') ? (FAQ[+k.slice(2)].l[0] || [0, '#/tools'])[1] : `#/about/glossary?q=${encodeURIComponent(k.slice(2).split(' (')[0])}`);
+
 async function answer(raw) {
-  const q = raw.toLowerCase().trim().replace(/\s+/g, ' ');
+  let q = raw.toLowerCase().trim().replace(/\s+/g, ' ').replace(/\bp\s?e\b(?= ratio|$|\?)/g, 'p/e').replace(/\bp\s?b\b(?= ratio|$|\?)/g, 'p/b');
   if (!LABELS) { try { const ix = await searchIndex(); LABELS = {}; for (const x of ix) if (x.kind === 'Do') LABELS[x.href.slice(2)] = x.sub; } catch (e) { LABELS = {}; } }
   if (!q || /^(hi|hello|hey|help)\b/.test(q)) return { text: 'Ask about a stock, a term, or what you want to do. For example "How is TCS doing?", "What is VaR?" or "SIP for 10 years".', chips: START };
   if (WALK.test(q)) return { text: 'Here is a walk through this page, one step at a time.', walk: true };
   if (ADVICE.test(q)) return { text: 'FinZoid does not say what to buy or sell, because it is a learning project and not a registered adviser. These tools help you check a stock yourself: the screener finds stocks that meet your conditions, Analysis shows what stands out and past hit rates, and paper trading lets you practise with virtual money.', links: [['Screener', '#/stock/screen'], ['Analysis', '#/stock/analyse'], ['Paper Trading', '#/paper/trade']] };
-  const defining = DEFINE.test(q);
-  if (defining) { const t = findTerm(q, false); if (t) return { title: t.t, text: t.d, note: t.area, links: [['Glossary', `#/about/glossary?q=${encodeURIComponent(t.t.split(' (')[0])}`]] }; }
-  const f = faqFor(q);
-  if (f && (!f.only || q.split(/\s+/).length <= 6)) return { title: f.q, text: f.a, links: f.l };
   if (!uni) { try { uni = (await load('portal/universe')).series; } catch (e) { uni = []; } }
-  const u = findSeries(q);
+
+  // Follow-up questions: "and Infosys?", "what about over 10 years?", "is it risky?"
+  const follow = FOLLOW.test(q) && ctx.q;
+  const rest = follow ? q.replace(FOLLOW, '').replace(/[?.!]+$/, '').trim() : q;
+  let u = findSeries(rest);
+  const usesPronoun = !u && ctx.u && PRONOUN.test(rest);
+  if (usesPronoun) u = ctx.u;
+  const own = u ? rest.replace(new RegExp('\\b(' + [u.t.toLowerCase(), ...u.n.toLowerCase().split(/[^a-z0-9&]+/).filter((w) => w.length > 2)].map(esc).join('|') + ')\\b', 'g'), ' ').replace(PRONOUN, ' ') : rest;
+  const topicWords = own.replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 1 && !STOP.has(w) && !['ltd', 'limited', 'about', 'what', 'how'].includes(w));
+
+  // A follow-up with no stock and no topic of its own borrows the previous question ("over 10 years?").
+  let eff = rest;
+  if (!u && follow && ctx.q) eff = ctx.q + ' ' + rest;
+
+  const defining = DEFINE.test(eff) && !NOTDEF.test(eff);
+  if (defining && !u) { const t = findTerm(eff, false); if (t) return remember({ k: 't:' + t.t, r: glossaryAnswer(t), q: eff }); }
+  const f = faqFor(eff);
+  if (f && !u && (!f.only || eff.split(/\s+/).length <= 6)) return remember({ k: 'f:' + FAQ.indexOf(f), r: faqAnswer(f), q: eff });
+
+  // For a stock, the rest of the question (or, for "and Infosys?", the previous question about a stock) picks the page.
+  const topicQ = u ? (topicWords.length ? own : follow && ctx.u ? ctx.q : '') : eff;
+  const ready = meaningState() === 'ready';
+  let sem = ready && topicQ.trim() ? await nearest(topicQ, u ? 12 : 5) : [];
+  if (u) sem = sem.filter((x) => x.k.startsWith('g:') && STOCKTOPIC.test(x.k.slice(2)));
+  let kw = topicQ ? intentFor(topicQ) : null;
+  if (u && kw && !STOCKTOPIC.test(kw) && intentScore(topicQ) < 3) kw = null;
+
   if (u) {
     try {
       const P = await lastPrice(u.t);
@@ -171,25 +220,48 @@ async function answer(raw) {
       const text = `${u.n} ${u.g === 'Index' ? 'stood at' : 'was'} ${rs}${inr(P.p)} ${when}, ${sg(P.c)} on the day${P.y != null ? ` and ${sg(P.y)} over about a year` : ''}.`;
       const links = u.g === 'Index' ? [['Quote', `#/stock/quote?s=${u.t}`], ['Chart', `#/tech/chart?s=${u.t}`], ['Market Today', '#/today/brief']]
         : [['Quote', `#/stock/quote?s=${u.t}`], ['Analysis', `#/stock/analyse?s=${u.t}`], ['Chart', `#/tech/chart?s=${u.t}`], ['Paper trade', `#/paper/trade?m=in&s=${u.t}`]];
-      const it = intentFor(q);
-      const top = it ? [[`Open ${toolLabel(it).split(' → ').pop()}`, '#/' + it + (it.startsWith('news/') ? `?q=${encodeURIComponent(u.n.split(' ')[0])}` : '')]] : [];
-      return { title: `${u.t} · ${u.n}`, text: top.length ? text + ' The first button opens the page for the rest of your question.' : text, links: [...top, ...links] };
+      // the page for the rest of the question: a clear word match first, then a close meaning match
+      const s0 = sem.find((x) => x.k.startsWith('g:') && x.s >= SURE);
+      const key = kw && intentScore(topicQ) >= 3 ? kw : s0 ? s0.k.slice(2) : kw;
+      const top = key && key !== 'stock/quote' ? [[`Open ${toolLabel(key).split(' → ').pop()}${STOCKPAGE.test(key) && u.g !== 'Index' ? ' for ' + u.t : ''}`, key.startsWith('news/') ? '#/' + key + `?q=${encodeURIComponent(u.n.split(' ')[0])}` : withStock('#/' + key, u)]] : [];
+      ctx.u = u; ctx.key = key ? 'g:' + key : 'g:stock/quote'; ctx.q = topicQ;
+      const r = { title: `${u.t} · ${u.n}`, text: top.length ? text + ' The first button opens the page for the rest of your question.' : text, links: [...top, ...links] };
+      if (top.length && GUIDES[key]) r.steps = GUIDES[key].steps.map((x) => x[1]);
+      if (usesPronoun || (follow && !topicWords.length && key)) r.lead = usesPronoun ? `About ${u.n.replace(/\.$/, '')}:` : `Same question for ${u.n.replace(/\.$/, '')}.`;
+      return r;
     } catch (e) { /* fall through to the tools */ }
   }
-  const it = intentFor(q);
-  if (it) return intentAnswer(it);
-  const term = findTerm(q, true);
+
+  // A clear word match for a tool, then a close meaning match, then a weaker word match.
+  // a clear meaning match beats a word match it scores well above ("carbon tax" is the carbon price test, not the ranking)
+  const semOf = (k) => (sem.find((x) => x.k === 'g:' + k) || { s: 0 }).s;
+  const semWins = sem.length && sem[0].s >= 0.6 && (!kw || sem[0].s - semOf(kw) >= 0.15);
+  if (kw && intentScore(eff) >= 3 && !semWins) return remember({ k: 'g:' + kw, r: intentAnswer(kw), q: eff, also: sem });
+  if (sem.length && sem[0].s >= SURE) { const r = itemAnswer(sem[0].k, ctx.u && follow ? ctx.u : null); if (r) return remember({ k: sem[0].k, r, q: eff, also: sem.slice(1) }); }
+  if (kw) return remember({ k: 'g:' + kw, r: intentAnswer(kw), q: eff, also: sem });
+  const term = findTerm(eff, true);
   const ix = await searchIndex();
-  const tools = rankTools(ix, q);
-  const extra = term ? q.replace(/[?.!,]/g, ' ').split(/\s+/).filter((w) => w && !STOP.has(w) && !term.t.toLowerCase().includes(w)).length : 9;
-  if (term && extra <= 1 && (!tools.length || tools[0].s < 9)) return { title: term.t, text: term.d, note: term.area, links: [['Glossary', `#/about/glossary?q=${encodeURIComponent(term.t.split(' (')[0])}`]] };
-  if (tools.length) {
-    const [b, ...rest] = tools;
-    return { title: b.title, text: `This is answered in ${b.sub}.`, links: [[`Open ${b.sub.split(' → ').pop()}`, b.href]], more: rest.map((x) => [x.title, x.href]) };
+  const tools = rankTools(ix, eff);
+  const extra = term ? eff.replace(/[?.!,]/g, ' ').split(/\s+/).filter((w) => w && !STOP.has(w) && !term.t.toLowerCase().includes(w)).length : 9;
+  if (term && extra <= 1 && (!tools.length || tools[0].s < 9)) return remember({ k: 't:' + term.t, r: glossaryAnswer(term), q: eff });
+  if (sem.length && sem[0].s >= MAYBE) {
+    return { text: 'I am not sure which of these you mean. They are the closest to your question.', more: sem.filter((x) => x.s >= MAYBE - 0.06).slice(0, 4).map((x) => [label(x.k), hrefOf(x.k, null)]) };
   }
-  const any = rankIndex(ix.filter((x) => !x.hidden), q.replace(/[?.!,]/g, ' '), 4);
+  if (tools.length && !sem.length) {
+    const [b, ...more] = tools;
+    return { title: b.title, text: `This is answered in ${b.sub}.`, links: [[`Open ${b.sub.split(' → ').pop()}`, b.href]], more: more.map((x) => [x.title, x.href]) };
+  }
+  const any = sem.length ? [] : rankIndex(ix.filter((x) => !x.hidden), eff.replace(/[?.!,]/g, ' '), 4);
   if (any.length) return { text: 'I could not match that to one tool. These look closest.', more: any.map((x) => [`${x.kind === 'Do' ? '' : x.kind + ': '}${x.title}`, x.href]) };
-  return { text: 'I could not find that. Try a company name or ticker, a term such as "beta", or what you want to do, such as "EMI" or "SIP".', chips: START.slice(0, 4) };
+  return { text: 'I could not find that in FinZoid. Try a company name or ticker, a term such as "beta", or what you want to do, such as "EMI" or "SIP".', chips: START.slice(0, 4) };
+}
+// Keep the topic for follow-ups, and list other close matches under the answer.
+function remember({ k, r, q, also }) {
+  ctx.key = k; ctx.q = q;
+  if (!(k.startsWith('g:') && STOCKPAGE.test(k.slice(2)))) ctx.u = null;
+  const more = (also || []).filter((x) => x.k !== k && x.s >= SURE - 0.04).slice(0, 2);
+  if (more.length) r.more = [...(r.more || []), ...more.map((x) => [label(x.k), hrefOf(x.k, null)])];
+  return r;
 }
 
 // The guide questions, first with every word of the question, then with the words that appear anywhere.
@@ -206,11 +278,19 @@ function rankTools(ix, q) {
 export function openHelp(ask) {
   if (panel) { panel.classList.add('on'); panel.querySelector('input').focus(); if (ask) send(ask); return; }
   const log = h('div', { class: 'hp-log', 'aria-live': 'polite' });
+  const status = h('span', { class: 'hp-st' });
+  const show = (st) => {
+    status.textContent = st === 'loading' ? 'Getting the meaning matcher ready (about 34 MB, downloaded once). Until then it matches your words.'
+      : st === 'off' ? 'Data saver is on, so it matches your words only.' : st === 'failed' ? 'The meaning matcher could not load, so it matches your words only.' : '';
+    status.hidden = !status.textContent;
+  };
+  onMeaning(show); show(meaningState());
+  if (canLoad()) loadMeaning(); else show('off');
   const input = h('input', { type: 'text', placeholder: 'Ask about a stock, a term or a task', 'aria-label': 'Your question', autocomplete: 'off' });
   const form = h('form', { class: 'hp-form', onsubmit: (e) => { e.preventDefault(); const v = input.value.trim(); if (v) { input.value = ''; send(v); } } },
     input, h('button', { type: 'submit', class: 'btn primary sm' }, 'Ask'));
   panel = h('div', { class: 'hp on', role: 'dialog', 'aria-label': 'FinZoid help' },
-    h('div', { class: 'hp-h' }, h('div', {}, h('b', {}, 'FinZoid help'), h('span', {}, 'Answers come from FinZoid\'s own guides, glossary and market data. It matches the words you type, so short questions work best.')),
+    h('div', { class: 'hp-h' }, h('div', {}, h('b', {}, 'FinZoid help'), h('span', {}, 'Answers come from FinZoid\'s own guides, glossary and market data. Your question is matched on this device and is not sent anywhere.'), status),
       h('button', { type: 'button', class: 'hp-x', 'aria-label': 'Close help', onclick: closeHelp }, icon('close'))),
     log, form);
   document.body.append(panel);
@@ -224,7 +304,7 @@ export function openHelp(ask) {
     const walk = r.walk ? h('button', { type: 'button', class: 'btn primary sm', onclick: () => { closeHelp(); window.dispatchEvent(new Event('finzoid-walk')); } }, 'Start the walk-through') : null;
     const more = r.more?.length ? h('ul', { class: 'hp-more' }, ...r.more.map(([t, href]) => h('li', {}, h('a', { href }, t)))) : null;
     const chips = r.chips ? h('div', { class: 'hp-chips' }, ...r.chips.map((c) => h('button', { type: 'button', onclick: () => send(c) }, c))) : null;
-    log.append(h('div', { class: 'hp-m bot' }, r.title ? h('b', {}, r.title) : null, r.note ? h('span', { class: 'hp-note' }, r.note) : null, h('p', {}, r.text),
+    log.append(h('div', { class: 'hp-m bot' }, r.title ? h('b', {}, r.title) : null, r.note ? h('span', { class: 'hp-note' }, r.note) : null, h('p', {}, (r.lead ? r.lead + ' ' : '') + r.text),
       r.steps?.length ? h('ol', { class: 'hp-steps' }, ...r.steps.map((t) => h('li', {}, t))) : null,
       links.length || walk ? h('div', { class: 'hp-links' }, walk, ...links) : null, more, chips));
     log.scrollTop = log.scrollHeight;

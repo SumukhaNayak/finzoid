@@ -10,7 +10,9 @@ self.addEventListener('fetch', (e) => {
   const isPage = req.mode === 'navigate';
   // Only the built scripts and styles in /assets/ have hashed names, so only they can be served from the saved copy first.
   // Everything else (pages, data, icons, logo, manifest) tries the network first so changes show, and falls back offline.
-  const networkFirst = isPage || !new URL(req.url).pathname.includes('/assets/');
+  // The help panel's model files are large and change only under a new name, so they are kept once (vec.json is checked each time).
+  const path = new URL(req.url).pathname;
+  const networkFirst = isPage || !(path.includes('/assets/') || (/\/helpmodel\//.test(path) && !path.endsWith('vec.json')));
   const save = (res) => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); } return res; };
   if (networkFirst) {
     e.respondWith(fetch(req).then(save).catch(() => caches.match(req).then((r) => r || caches.match('./index.html'))));

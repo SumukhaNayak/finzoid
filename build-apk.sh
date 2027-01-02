@@ -13,6 +13,8 @@ export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
 # 1. Build the website and copy it into the Android project
 npm run build
 npx cap sync android
+# The help panel's meaning matcher (34 MB) is not packed into the app; the app loads it from the website when Help is first opened.
+rm -rf android/app/src/main/assets/public/helpmodel
 
 # 2. Build the signed release APK
 cd android

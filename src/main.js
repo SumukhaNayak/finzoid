@@ -471,12 +471,12 @@ async function extras() {
   window.addEventListener('finzoid-live', () => setTimeout(runAlerts, 1500));
   // one short note per release for people who used FinZoid before it
   try {
-    const REL = '2027-01-03b';
+    const REL = '2027-01-03c';
     const seen = localStorage.getItem('finzoid-release');
     localStorage.setItem('finzoid-release', REL);
     if (seen !== REL && WAS_HERE && !document.querySelector('.toast')) {
       const box = h('div', { class: 'toast alert-toast', role: 'status' }, h('b', {}, 'New on FinZoid'),
-        h('div', {}, 'New: the Help button in the corner answers questions such as "How is TCS doing?" or "What is VaR?" and opens the right tool, and "Walk me through" on any page points at each step on the page itself.'),
+        h('div', {}, 'Help now understands what you mean, not only the exact words: try "are foreigners selling?" or "what would 5000 a month have become?". It also follows up, so after "Is TCS overvalued?" you can ask "and Infosys?". It runs on your device and sends nothing you type anywhere.'),
         h('div', {}, h('a', { href: '#/about/new', onclick: () => box.remove() }, "See what's new"), ' · ', h('a', { href: '#', onclick: (e) => { e.preventDefault(); box.remove(); } }, 'Close')));
       document.body.append(box); setTimeout(() => box.remove(), 20000);
     }
