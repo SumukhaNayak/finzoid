@@ -279,6 +279,11 @@ export const GUIDES = {
     steps: [['out', 'Read the dividends of the last 12 months and the yield.'], ['tbl', 'See each holding\'s dividend, yield and ex-dates.'], ['go', 'Check the ex-dates coming up.']],
     read: 'Yield is the last 12 months of dividends divided by today\'s price. Yield on cost divides by what you paid.',
   },
+  'plan/rentbuy': {
+    q: 'Should I buy a home or rent and invest the difference?',
+    steps: [['in', 'Enter the price, loan, rent and the growth rates you expect.'], ['out', 'Read who ends richer and when buying draws level.'], ['tbl', 'See how the answer changes with other home price rises and returns.']],
+    read: 'Both people spend the same money each month; the one who spends less on housing invests the gap. Wealth is counted after selling costs.',
+  },
   'plan/small': {
     q: 'How much will PPF, SSY, NSC or a post office scheme give me, and is it better than an FD?',
     steps: [['in', 'Pick a scheme, the amount and your tax slab.'], ['out', 'Read the maturity value and how it compares with a bank FD after tax.'], ['tbl', 'Compare every scheme\'s rate, term, limit and tax.']],

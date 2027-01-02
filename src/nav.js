@@ -29,6 +29,7 @@ export const LOAD = {
   retire: () => import('./modules/retire.js'),
   tradecalc: () => import('./modules/tradecalc.js'),
   smallsav: () => import('./modules/smallsav.js'),
+  rentbuy: () => import('./modules/rentbuy.js'),
 };
 
 export const SECTIONS = [
@@ -70,8 +71,8 @@ export const SECTIONS = [
       sub: 'Stocks you follow and your price alerts, saved to your account.',
       tabs: [['watch', 'Watchlist'], ['alerts', 'Price alerts'], ['settings', 'Settings and backup']] },
     { id: 'plan', mod: 'invest', label: 'Calculators', icon: 'calc', key: 'k',
-      sub: 'Everyday money tools: your investor profile and asset mix, a retirement plan, the SIP for each goal, monthly withdrawals with their tax, the charges and size of a trade, PPF and other small savings, loan EMIs and prepayment, and bond prices and yields.',
-      tabs: [['planner', 'Investor profile', 'invest', 'planner'], ['retire', 'Retirement', 'retire', 'retire'], ['goals', 'Goals', 'retire', 'goals'], ['swp', 'Withdrawal plan (SWP)', 'retire', 'swp'], ['charges', 'Trade charges', 'tradecalc', 'charges'], ['small', 'PPF and small savings', 'smallsav', 'small'], ['loans', 'Loans and EMI', 'invest', 'loans'], ['bonds', 'Bond calculator', 'invest', 'bonds']] },
+      sub: 'Everyday money tools: your investor profile and asset mix, a retirement plan, the SIP for each goal, monthly withdrawals with their tax, the charges and size of a trade, PPF and other small savings, renting against buying a home, loan EMIs and prepayment, and bond prices and yields.',
+      tabs: [['planner', 'Investor profile', 'invest', 'planner'], ['retire', 'Retirement', 'retire', 'retire'], ['goals', 'Goals', 'retire', 'goals'], ['swp', 'Withdrawal plan (SWP)', 'retire', 'swp'], ['charges', 'Trade charges', 'tradecalc', 'charges'], ['small', 'PPF and small savings', 'smallsav', 'small'], ['rentbuy', 'Rent or buy', 'rentbuy', 'rentbuy'], ['loans', 'Loans and EMI', 'invest', 'loans'], ['bonds', 'Bond calculator', 'invest', 'bonds']] },
     { id: 'tax', mod: 'tax', label: 'Tax', icon: 'tax', key: 'i',
       sub: 'Old or new regime with your capital gains, the capital gains in your broker\'s tradebook, and legal ways to lower this year\'s tax on shares. Worked out on your device.',
       tabs: [['income', 'Old or new regime'], ['gains', 'Capital gains from trades'], ['harvest', 'Tax harvesting']] },
