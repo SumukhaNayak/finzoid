@@ -2,8 +2,11 @@
 import { h } from './ui.js';
 import { load } from './data.js';
 import { GLOSSARY } from './glossary.js';
+import { GUIDES } from './guides.js';
 
 let index = null, overlay = null;
+// shown before anything is typed: common things to do
+const START = ['#/stock/quote', '#/plab/build', '#/paper/trade', '#/today/brief', '#/plan/loans', '#/plab/goal', '#/options/builder', '#/news/feed'];
 
 async function buildIndex() {
   const out = [];
@@ -15,6 +18,15 @@ async function buildIndex() {
     const tabs = tabsOf(m, metas[i]);
     if (tabs.length > 1) for (const t of tabs) out.push({ kind: m.label, title: t.label, sub: t.group && t.group !== t.label ? t.group : '', href: `#/${m.id}/${t.id}` });
   });
+  // questions the tools answer, so a search for what you want to do finds the right tab
+  items.forEach((m, i) => {
+    const tabs = tabsOf(m, metas[i]);
+    for (const t of tabs) {
+      const g = GUIDES[`${m.id}/${t.id}`] || (tabs.length === 1 ? GUIDES[m.id] : null);
+      if (g && m.id) out.push({ kind: 'Do', act: true, title: g.q, sub: tabs.length > 1 ? `${m.label} → ${t.label}` : m.label, href: `#/${m.id}${tabs.length > 1 ? '/' + t.id : ''}` });
+    }
+  });
+  out.push({ kind: 'Page', title: 'All tools', sub: 'Every tool and the question it answers', href: '#/tools' });
   out.push({ kind: 'Page', title: 'Disclaimer, privacy and data terms', sub: 'Legal', href: '#/legal' });
   for (const [t, a, d] of GLOSSARY) out.push({ kind: 'Term', title: t, sub: d.slice(0, 90) + (d.length > 90 ? '…' : ''), href: `#/about/glossary?q=${encodeURIComponent(t.split(' (')[0])}` });
   try {
@@ -52,12 +64,12 @@ function score(x, words) {
     if (i < 0) return -1;
     s += i === 0 ? 3 : x.hay.includes(' ' + w) ? 2 : 1;
   }
-  return s + (x.page ? 2 : x.main ? 1.5 : 0);
+  return s + (x.page ? 2 : x.act ? 1.8 : x.main ? 1.5 : 0);
 }
 
 export function openSearch(modules) {
   if (overlay) { overlay.querySelector('input').focus(); return; }
-  const input = h('input', { type: 'search', placeholder: 'Search stocks, funds, indices, tools, terms or headlines…', 'aria-label': 'Search FinZoid', autocomplete: 'off' });
+  const input = h('input', { type: 'search', placeholder: 'A stock, a fund, a term, or what you want to do (for example EMI)', 'aria-label': 'Search FinZoid', autocomplete: 'off' });
   const list = h('div', { class: 'sx-list', role: 'listbox' });
   const hint = h('div', { class: 'sx-hint' }, '↑ ↓ to move · Enter to open · Esc to close');
   const box = h('div', { class: 'sx-box', role: 'dialog', 'aria-label': 'Search' }, input, list, hint);
@@ -74,11 +86,12 @@ export function openSearch(modules) {
     const words = q.split(/\s+/).filter(Boolean);
     shown = words.length
       ? index.map((x) => [score(x, words), x]).filter(([s]) => s >= 0).sort((a, b) => b[0] - a[0]).slice(0, 40).map(([, x]) => x)
-      : index.filter((x) => x.kind === 'Page');
+      : [...START.map((href) => index.find((x) => x.act && x.href === href)).filter(Boolean), ...index.filter((x) => x.kind === 'Page')];
     sel = Math.min(sel, Math.max(0, shown.length - 1));
     if (!shown.length) list.append(h('div', { class: 'sx-empty' }, 'Nothing found. Try a ticker such as INFY, or a word such as repo.'));
-    shown.forEach((x, i) => list.append(h('a', { class: 'sx-item' + (i === sel ? ' on' : ''), href: x.href, onclick: (e) => { e.preventDefault(); go(x); } },
-      h('span', { class: 'sx-k' }, x.kind), h('span', { class: 'sx-t' }, x.title), x.sub ? h('span', { class: 'sx-s' }, x.sub) : null)));
+    if (!words.length) list.append(h('div', { class: 'sx-g' }, 'Things you can do'));
+    shown.forEach((x, i) => list.append(!words.length && x.kind === 'Page' && shown[i - 1]?.kind !== 'Page' ? h('div', { class: 'sx-g' }, 'Pages') : '', h('a', { class: 'sx-item' + (i === sel ? ' on' : ''), href: x.href, onclick: (e) => { e.preventDefault(); go(x); } },
+      h('span', { class: 'sx-k' }, x.kind === 'Do' ? 'Question' : x.kind), h('span', { class: 'sx-t' }, x.title), x.sub ? h('span', { class: 'sx-s' }, x.sub) : null)));
     list.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
   };
   input.addEventListener('input', () => { sel = 0; paint(); });

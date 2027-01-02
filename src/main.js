@@ -2,14 +2,10 @@ import '@fontsource/inter/400.css';
 import '@fontsource/inter/500.css';
 import '@fontsource/inter/600.css';
 import '@fontsource/inter/700.css';
-import '@fontsource/bricolage-grotesque/latin-300.css';
-import '@fontsource/bricolage-grotesque/latin-400.css';
-import '@fontsource/bricolage-grotesque/latin-500.css';
-import '@fontsource/bricolage-grotesque/latin-600.css';
-import '@fontsource/bricolage-grotesque/latin-700.css';
-import '@fontsource/bricolage-grotesque/latin-800.css';
+import '@fontsource/plus-jakarta-sans/600.css';
+import '@fontsource/plus-jakarta-sans/700.css';
+import '@fontsource/plus-jakarta-sans/800.css';
 import '@fontsource/jetbrains-mono/400.css';
-import '@fontsource/jetbrains-mono/600.css';
 import './styles.css';
 import { h } from './lib/ui.js';
 import { purgeAll } from './lib/chart.js';
@@ -20,98 +16,165 @@ import { gateStart, gateCheck, gated, showGate, hideGate } from './lib/gate.js';
 import { who, avatar, refreshUser } from './lib/profile.js';
 import { openSearch } from './lib/search.js';
 import { addRecent } from './lib/store.js';
-import { SECTIONS, ITEMS, LOAD, ALIAS, findItem, tabsOf } from './nav.js';
+import { icon } from './lib/icons.js';
+import { guideFor } from './lib/guides.js';
+import { linkTerms, wireTerms, hidePop } from './lib/terms.js';
+import { SECTIONS, ITEMS, LOAD, ALIAS, ASK, findItem, tabsOf } from './nav.js';
 // read before the first page saves anything: has this browser used FinZoid before?
 const WAS_HERE = (() => { try { return !!(localStorage.getItem('finzoid-visited') || localStorage.getItem('finzoid-me')); } catch (e) { return false; } })();
 
-const ICON = {
-  home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
-  vol: 'M3 17l4-6 3 3 4-8 3 5 4-4',
-  credit: 'M3 7h18v10H3zM3 11h18M7 15h3',
-  risk: 'M12 3l8 4v5c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V7z',
-  corp: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
-  invest: 'M12 3v18M3 12h18M5.5 5.5l13 13M18.5 5.5l-13 13',
-  news: 'M4 5h13v14a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2zM17 9h3v10a2 2 0 0 1-2 2M8 9h5M8 13h5M8 17h3',
-  data: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
-  today: 'M3 12h4l3-8 4 16 3-8h4',
-  plab: 'M12 3a9 9 0 1 0 9 9h-9zM15 3.5A9 9 0 0 1 20.5 9H15z',
-  paper: 'M4 19h16M6 16V9M10 16V5M14 16v-6M18 16V7',
-  tech: 'M7 4v4M7 16v4M5 8h4v8H5zM17 3v5M17 14v7M15 8h4v6h-4zM12 6v3M12 15v3M10 9h4v6h-4z',
-  stock: 'M4 20V4M4 20h16M8 16l3-4 3 2 5-6M17 8h2v2',
-  algo: 'M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3M6 6h12v12H6zM10 10h4v4h-4z',
-  me: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
-  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm9 3-4.3-4.3',
-  menu: 'M4 6h16M4 12h16M4 18h16',
-  options: 'M3 18c4 0 5-12 9-12s5 12 9 12M3 18h18',
-  climate: 'M5 19c0-8 6-14 15-14 0 9-6 15-14 15M5 19l7-7',
-  calc: 'M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM8 7h8M8 12h2M14 12h2M8 16h2M14 16h2',
-  about: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 9a7 7 0 0 1 14 0',
-};
-const icon = (k) => {
-  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor');
-  s.setAttribute('stroke-width', '1.8'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round');
-  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', ICON[k]); s.append(p);
-  return s;
-};
-
 export const MODULES = ITEMS; // kept for code that still imports it
 
-const sidebar = document.getElementById('sidebar');
+const top = document.getElementById('top');
 const view = document.getElementById('view');
+const MENU = SECTIONS.filter((s) => s.label);
 
-// The account chip in the sidebar and the round picture in the phone bar.
+// ------------------------------------------------------------------ the top bar and its menus
+function megaItems(sec, here) {
+  return h('div', { class: 'mega-g' }, ...sec.items.map((m) => h('a', { class: 'mega-i' + (m.id === here ? ' here' : ''), href: `#/${m.id}`, 'data-id': m.id },
+    h('span', { class: 'ic' }, icon(m.icon)), h('b', {}, m.label), h('span', {}, ASK[m.id] || ''))));
+}
+function closeMenus() { document.querySelectorAll('.tb-m.open').forEach((x) => x.classList.remove('open')); }
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem('skn-theme', t); } catch (e) { /* private mode */ }
+  document.querySelectorAll('.tb-theme, .sheet-theme').forEach(paintThemeBtn);
+  route(true);
+}
+function paintThemeBtn(b) {
+  const light = document.documentElement.dataset.theme === 'light';
+  b.innerHTML = '';
+  b.append(icon(light ? 'moon' : 'sun'));
+  if (b.classList.contains('sheet-theme')) b.append(h('span', {}, light ? 'Dark theme' : 'Light theme'));
+  b.title = light ? 'Switch to the dark theme' : 'Switch to the light theme';
+}
+function themeBtn(cls) {
+  const b = h('button', { type: 'button', class: cls, onclick: () => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light') });
+  paintThemeBtn(b);
+  return b;
+}
 function paintMe() {
   const w = who();
-  const chip = document.querySelector('.side-me'), mb = document.querySelector('.mbar-me');
-  if (chip) {
-    chip.innerHTML = '';
-    chip.append(avatar(w, 30), h('span', { class: 'who' }, h('b', {}, w.name || (w.signedIn ? 'Your profile' : 'Not signed in')),
-      h('small', {}, w.nick ? '@' + w.nick : w.signedIn ? 'Profile and sign out' : 'Sign in to sync')));
-  }
-  if (mb) { mb.innerHTML = ''; mb.append(avatar(w, 28)); }
+  document.querySelectorAll('.tb-me').forEach((el) => { el.innerHTML = ''; el.append(avatar(w, 32)); el.title = w.signedIn ? (w.name || 'Your profile') : 'Sign in'; });
 }
 window.addEventListener('finzoid-me', paintMe);
 window.addEventListener('finzoid-user', paintMe);
-function closeDrawer() { document.body.classList.remove('drawer-open'); }
-function buildSidebar() {
-  const nav = h('nav', { class: 'nav', 'aria-label': 'Main' }, ...SECTIONS.map((sec) => h('div', { class: 'nav-sec' },
-    sec.label ? h('div', { class: 'nav-label' }, sec.label) : null,
-    ...sec.items.map((m) => h('a', { href: `#/${m.id}`, 'data-id': m.id, onclick: closeDrawer }, icon(m.icon), h('span', { class: 't' }, m.label))))));
-  const meChip = h('a', { class: 'side-me', href: '#/profile', onclick: closeDrawer });
-  const themeBtn = h('button', { class: 'theme-btn', type: 'button', title: 'Switch between dark and light theme' });
-  const setLabel = () => { themeBtn.textContent = document.documentElement.dataset.theme === 'light' ? 'Dark mode' : 'Light mode'; };
-  setLabel();
-  themeBtn.addEventListener('click', () => {
-    const t = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
-    document.documentElement.dataset.theme = t;
-    try { localStorage.setItem('skn-theme', t); } catch (e) { /* private mode */ }
-    setLabel();
-    route(true);
-  });
-  sidebar.append(
-    h('a', { class: 'brand', href: '#/', title: 'FinZoid by Sumukha', 'aria-label': 'FinZoid by Sumukha, home', onclick: closeDrawer },
-      h('img', { class: 'brand-logo dark', src: './brand/logo-horizontal-dark.svg', alt: 'FinZoid by Sumukha', width: 178, height: 46 }),
-      h('img', { class: 'brand-logo light', src: './brand/logo-horizontal-light.svg', alt: 'FinZoid by Sumukha', width: 178, height: 46 })),
-    h('button', { type: 'button', class: 'search-btn', onclick: () => { closeDrawer(); openSearch(); }, title: 'Search stocks, funds, pages and headlines' }, icon('search'), h('span', {}, 'Search'), h('kbd', {}, 'Ctrl K')),
-    nav,
-    h('div', { class: 'side-foot' }, meChip, h('div', { class: 'fresh', id: 'fresh' }), h('div', { class: 'side-btns' }, installButton('theme-btn install-btn'), themeBtn), h('div', { class: 'made' }, 'Made by ', h('b', {}, 'Sumukha K Nayak'))),
-  );
-  // phone layout: a top bar with the menu and search, a drawer for the full menu, and a bottom bar for the main pages
-  const main = document.getElementById('main');
-  main.prepend(h('div', { class: 'mbar' },
-    h('button', { type: 'button', class: 'mbar-btn', 'aria-label': 'Open menu', onclick: () => document.body.classList.toggle('drawer-open') }, icon('menu')),
-    h('a', { class: 'mbar-brand', href: '#/', 'aria-label': 'FinZoid home' },
-      h('img', { class: 'brand-logo dark', src: './brand/logo-horizontal-dark.svg', alt: 'FinZoid', width: 124, height: 32 }),
-      h('img', { class: 'brand-logo light', src: './brand/logo-horizontal-light.svg', alt: 'FinZoid', width: 124, height: 32 })),
-    h('div', { class: 'mbar-r' }, h('button', { type: 'button', class: 'mbar-btn', 'aria-label': 'Search', onclick: () => openSearch() }, icon('search')),
-      h('a', { class: 'mbar-me', href: '#/profile', 'aria-label': 'Your profile' }))));
-  paintMe();
-  document.body.append(h('div', { class: 'scrim', onclick: closeDrawer }),
+
+function openSheet() { document.body.classList.add('sheet-open'); }
+function closeSheet() { document.body.classList.remove('sheet-open'); }
+
+function buildTop() {
+  const menus = h('nav', { class: 'tb-menus', 'aria-label': 'Main' }, ...MENU.map((sec) => {
+    const m = h('div', { class: 'tb-m', 'data-sec': sec.id });
+    const btn = h('button', { type: 'button', class: 'tb-mb', 'aria-haspopup': 'true', 'aria-expanded': 'false' }, sec.label, icon('chev'));
+    const panel = h('div', { class: 'mega', role: 'menu' },
+      h('div', { class: 'mega-h' }, h('span', {}, `${sec.label}: ${sec.items.length} tools`), h('a', { href: '#/tools' }, 'All tools →')),
+      megaItems(sec, null));
+    btn.addEventListener('click', (e) => { e.stopPropagation(); const was = m.classList.contains('open'); closeMenus(); if (!was) { m.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); } });
+    // a mouse can open the menu by resting on it
+    let t = null;
+    m.addEventListener('mouseenter', () => { if (!matchMedia('(hover: hover)').matches) return; clearTimeout(t); t = setTimeout(() => { closeMenus(); m.classList.add('open'); }, 120); });
+    m.addEventListener('mouseleave', () => { clearTimeout(t); t = setTimeout(() => m.classList.remove('open'), 220); });
+    panel.addEventListener('click', (e) => { if (e.target.closest('a')) closeMenus(); });
+    m.append(btn, panel);
+    return m;
+  }));
+  const pill = h('a', { class: 'tb-pill', href: '#/today', id: 'mpill' }, h('span', { class: 'dot' }), h('span', {}, 'NIFTY 50'));
+  top.append(h('div', { class: 'tb' },
+    h('button', { type: 'button', class: 'tb-ic tb-menu-btn', 'aria-label': 'Open the menu', onclick: openSheet }, icon('menu')),
+    h('a', { class: 'tb-brand', href: '#/', 'aria-label': 'FinZoid by Sumukha, home' },
+      h('img', { class: 'brand-logo dark', src: './brand/logo-horizontal-dark.svg', alt: 'FinZoid by Sumukha', width: 147, height: 38 }),
+      h('img', { class: 'brand-logo light', src: './brand/logo-horizontal-light.svg', alt: 'FinZoid by Sumukha', width: 147, height: 38 })),
+    menus,
+    h('button', { type: 'button', class: 'tb-search', onclick: () => openSearch(), title: 'Search (Ctrl K)' }, icon('search'), h('span', {}, 'Search a stock, or what you want to do'), h('kbd', {}, '/')),
+    pill,
+    h('button', { type: 'button', class: 'tb-ic tb-sx', 'aria-label': 'Search', onclick: () => openSearch(), style: { display: 'none' } }, icon('search')),
+    themeBtn('tb-ic tb-theme'),
+    h('a', { class: 'tb-me', href: '#/profile', 'aria-label': 'Your profile' })));
+  document.addEventListener('click', (e) => { if (!e.target.closest('.tb-m')) closeMenus(); });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeMenus(); closeSheet(); } });
+
+  // the phone menu: every page with its question, the market status, theme and install
+  const sheet = h('div', { class: 'sheet', role: 'dialog', 'aria-label': 'Menu' },
+    h('div', { class: 'sheet-top' }, h('a', { href: '#/', onclick: closeSheet }, h('img', { class: 'brand-logo dark', src: './brand/logo-horizontal-dark.svg', alt: 'FinZoid', width: 124, height: 32 }), h('img', { class: 'brand-logo light', src: './brand/logo-horizontal-light.svg', alt: 'FinZoid', width: 124, height: 32 })),
+      h('button', { type: 'button', class: 'tb-ic', 'aria-label': 'Close the menu', onclick: closeSheet }, icon('close'))),
+    h('button', { type: 'button', class: 'tb-search sheet-search', style: { display: 'flex' }, onclick: () => { closeSheet(); openSearch(); } }, icon('search'), h('span', {}, 'Search a stock, or what you want to do')),
+    h('div', { class: 'sheet-status', id: 'sstatus' }),
+    h('a', { class: 'mega-i', href: '#/', onclick: closeSheet, style: { marginTop: '6px' } }, h('span', { class: 'ic' }, icon('home')), h('b', {}, 'Home'), h('span', {}, ASK[''])),
+    ...MENU.map((sec) => h('div', { class: 'sheet-sec' }, h('h4', {}, sec.label), megaItems(sec, null))),
+    h('div', { class: 'sheet-foot' }, themeBtn('btn sheet-theme'), installButton('btn'), h('a', { class: 'btn', href: '#/tools', onclick: closeSheet }, icon('grid'), 'All tools')));
+  sheet.addEventListener('click', (e) => { if (e.target.closest('a')) closeSheet(); });
+  document.body.append(sheet,
     h('nav', { class: 'bnav', 'aria-label': 'Main pages' }, ...[['', 'Home', 'home'], ['today', 'Market', 'today'], ['stock', 'Stocks', 'stock'], ['plab', 'Portfolio', 'plab'], ['paper', 'Trade', 'paper']].map(([id, l, ic]) =>
       h('a', { href: `#/${id}`, 'data-id': id }, icon(ic), h('span', {}, l)))));
+  paintMe();
 }
 
+// which menu and item are active
+function markHere(m) {
+  document.querySelectorAll('.tb-mb').forEach((b) => b.classList.toggle('here', b.parentElement.dataset.sec === m.section?.id));
+  document.querySelectorAll('.mega-i').forEach((a) => a.classList.toggle('here', a.dataset.id === m.id));
+  document.querySelectorAll('.bnav a').forEach((a) => a.classList.toggle('active', a.dataset.id === m.id));
+}
+
+// ------------------------------------------------------------------ the guide strip
+const GKEY = 'finzoid-guides';
+const gState = () => { try { return JSON.parse(localStorage.getItem(GKEY) || '{}'); } catch (e) { return {}; } };
+const gSave = (s) => { try { localStorage.setItem(GKEY, JSON.stringify(s)); } catch (e) { /* private mode */ } };
+const TARGET = {
+  in: '.controls, .ctl, .seg, .wl-bar, .plab-presets, .pt-ticket, input[type="search"], input[type="text"], select, textarea',
+  go: '.btn.primary, .pt-go, .lab-b .btn',
+  out: '.kpis, .sd-head, .chart, .an-stand',
+  tbl: '.tbl-wrap',
+};
+function guideEl(key, G, root) {
+  const box = h('div');
+  const paint = () => {
+    box.innerHTML = '';
+    const st = gState();
+    if (st.off || (st.closed || {})[key]) {
+      box.append(h('button', { type: 'button', class: 'guide-open', onclick: () => { const s = gState(); s.off = false; if (s.closed) delete s.closed[key]; gSave(s); paint(); } },
+        h('i', {}, '?'), 'How to use this page'));
+      return;
+    }
+    const steps = h('ol', { class: 'guide-steps' }, ...G.steps.map(([k, text]) => {
+      const li = h('li', { 'data-k': k || '' }, h('span', {}, text));
+      return li;
+    }));
+    box.append(h('section', { class: 'guide', 'aria-label': 'How to use this page' },
+      h('div', { class: 'guide-in' },
+        h('div', {}, h('div', { class: 'guide-k' }, 'How to use this page'), h('p', { class: 'guide-q' }, G.q)),
+        steps,
+        h('button', { type: 'button', class: 'guide-x', onclick: () => { const s = gState(); s.closed = { ...(s.closed || {}), [key]: 1 }; gSave(s); paint(); } }, 'Got it'),
+        G.read ? h('details', { class: 'guide-read', open: window.innerWidth > 860 }, h('summary', {}, 'What the numbers mean'), h('p', {}, G.read)) : null)));
+    markSteps(box, root);
+  };
+  box.repaint = paint;
+  paint();
+  return box;
+}
+// Steps whose part of the page exists can be clicked to scroll to it.
+function markSteps(box, root) {
+  box.querySelectorAll('.guide-steps li').forEach((li) => {
+    const sel = TARGET[li.dataset.k];
+    const el = sel && root.querySelector(sel);
+    if (!el || li.classList.contains('go')) return;
+    li.classList.add('go');
+    li.querySelector('span').append(h('span', { class: 'show' }, 'Show me'));
+    li.addEventListener('click', () => {
+      const t = root.querySelector(sel);
+      if (!t) return;
+      const y = t.getBoundingClientRect().top + window.scrollY - (window.innerHeight * 0.28);
+      window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+      t.classList.remove('spot'); void t.offsetWidth; t.classList.add('spot');
+      setTimeout(() => t.classList.remove('spot'), 1900);
+      const f = t.matches('input, select, textarea') ? t : t.querySelector('input, select');
+      if (f && li.dataset.k === 'in') setTimeout(() => f.focus({ preventScroll: true }), 500);
+    });
+  });
+}
+
+// ------------------------------------------------------------------ routing
 function parseHash() {
   const raw = location.hash.replace(/^#\/?/, '');
   const [path, query] = raw.split('?');
@@ -139,8 +202,8 @@ async function route(force = false) {
   const key = `${m.id}/${tab || ''}?${new URLSearchParams(params).toString()}`; // a new symbol in the address is a new page
   if (!force && key === current.key && !params._) return;
   current.key = key;
-  document.querySelectorAll('.nav a, .bnav a').forEach((a) => a.classList.toggle('active', a.dataset.id === m.id));
-  closeDrawer();
+  markHere(m);
+  closeMenus(); closeSheet(); hidePop();
   if (current.cleanup) { try { current.cleanup(); } catch (e) { /* ignore */ } current.cleanup = null; }
   purgeAll(view);
   view.innerHTML = '';
@@ -152,80 +215,132 @@ async function route(force = false) {
   const src = t.src === m.mod ? own : await LOAD[t.src]();
   if (seq !== routeSeq) return; // a newer navigation started while this page's code was loading
   const groups = [...new Set(tabs.map((x) => x.group).filter(Boolean))];
-  let tabBar = h('div', { style: { height: '12px' } });
+  let tabBar = null;
   if (groups.length) {
     const inG = tabs.filter((x) => x.group === t.group);
-    tabBar = h('div', { class: 'tabwrap' },
-      h('nav', { class: 'tabs' }, ...groups.map((g) => h('a', { href: `#/${m.id}/${tabs.find((x) => x.group === g).id}`, class: g === t.group ? 'active' : '' }, g))),
-      inG.length > 1 ? h('nav', { class: 'subtabs' }, ...inG.map((x) => h('a', { href: `#/${m.id}/${x.id}`, class: x.id === t.id ? 'active' : '' }, x.label))) : null);
+    tabBar = h('div', { class: 'tabbar' }, h('div', { class: 'wrap' },
+      h('nav', { class: 'tabs', 'aria-label': 'Sections of this page' }, ...groups.map((g) => h('a', { href: `#/${m.id}/${tabs.find((x) => x.group === g).id}`, class: g === t.group ? 'active' : '' }, g))),
+      inG.length > 1 ? h('nav', { class: 'subtabs' }, ...inG.map((x) => h('a', { href: `#/${m.id}/${x.id}`, class: x.id === t.id ? 'active' : '' }, x.label))) : null));
   } else if (tabs.length > 1) {
-    tabBar = h('nav', { class: 'tabs' }, ...tabs.map((x) => h('a', { href: `#/${m.id}/${x.id}`, class: x.id === t.id ? 'active' : '' }, x.label)));
+    tabBar = h('div', { class: 'tabbar' }, h('div', { class: 'wrap' }, h('nav', { class: 'tabs', 'aria-label': 'Sections of this page' }, ...tabs.map((x) => h('a', { href: `#/${m.id}/${x.id}`, class: x.id === t.id ? 'active' : '' }, x.label)))));
   }
   const isHome = m.id === '';
-  const head = isHome ? null : h('header', { class: 'page-head' },
-    h('div', { class: 'crumbs' }, m.section?.label ? h('span', {}, m.section.label) : null, m.section?.label ? h('span', { class: 'sep' }, '/') : null, h('a', { href: `#/${m.id}` }, m.label),
-      tabs.length > 1 ? h('span', { class: 'sep' }, '/') : null, tabs.length > 1 ? h('span', { class: 'here' }, t.label) : null),
-    h('div', { class: 'page-title' }, h('h1', {}, m.label), m.sub ? h('p', {}, m.sub) : null),
-    tabBar);
-  const content = h('div', { class: 'content' + (isHome ? ' home' : '') });
-  const foot = h('footer', { class: 'site-foot' },
+  const head = isHome ? null : h('header', { class: 'ph wrap' },
+    h('div', { class: 'crumbs' }, h('a', { href: '#/' }, 'Home'), h('span', { class: 'sep' }, '›'), m.section?.label ? h('span', {}, m.section.label) : h('span', {}, 'More'),
+      tabs.length > 1 ? h('span', { class: 'sep' }, '›') : null, tabs.length > 1 ? h('a', { href: `#/${m.id}` }, m.label) : null),
+    h('div', { class: 'ph-title' }, h('h1', {}, m.label)),
+    m.sub ? h('p', { class: 'ph-sub' }, m.sub) : null);
+  const content = h('div', { class: 'content wrap' + (isHome ? ' home' : '') });
+  const root = h('div', { class: 'mod' });
+  const G = isHome ? null : guideFor(m.id, t.id);
+  const gbox = G ? guideEl(`${m.id}/${t.id}`, G, root) : null;
+  content.append(...(gbox ? [gbox] : []), root);
+  const foot = h('footer', { class: 'site-foot' }, h('div', { class: 'wrap' },
     h('div', {}, h('b', {}, 'FinZoid'), ' · Made by ', h('b', {}, 'Sumukha K Nayak')),
-    h('div', {}, 'Prices are delayed or end-of-day. Everything here is for learning and research, not investment advice.'),
+    h('div', {}, 'Prices are delayed or end-of-day. For learning and research, not investment advice.'),
     h('div', { class: 'foot-links' },
+      h('a', { href: '#/tools' }, 'All tools'),
       h('a', { href: '#/about' }, 'About'),
+      h('a', { href: '#/about/glossary' }, 'Glossary'),
       h('a', { href: '#/legal' }, 'Disclaimer and privacy'),
       h('a', { href: 'https://github.com/SumukhaNayak/finzoid/issues', target: '_blank', rel: 'noopener' }, 'Report a problem'),
-      h('a', { href: '#', onclick: (e) => { e.preventDefault(); sharePage(m.label); } }, 'Share this page')));
-  view.append(...(head ? [head] : []), content, foot);
-  if (!found && mod) content.append(h('div', { class: 'read' }, h('p', {}, `There is no page called "${mod}". Showing the home page instead. Press Ctrl+K to search.`)));
+      h('button', { type: 'button', onclick: () => sharePage(m.label) }, 'Share this page'),
+      h('button', { type: 'button', onclick: () => help() }, 'Keyboard shortcuts'),
+      isHome ? null : h('button', { type: 'button', onclick: () => { const s = gState(); s.off = false; s.closed = {}; gSave(s); if (gbox) gbox.repaint(); window.scrollTo({ top: 0, behavior: 'smooth' }); } }, 'Show all page guides again'))));
+  view.append(...(head ? [head] : []), ...(tabBar ? [tabBar] : []), content, foot);
+  if (!found && mod) root.append(h('div', { class: 'read' }, h('p', {}, `There is no page called "${mod}". Showing the home page instead. Press Ctrl+K to search.`)));
   if (!isHome) addRecent({ href: `#/${m.id}${tabs.length > 1 ? '/' + t.id : ''}`, title: m.label + (tabs.length > 1 ? ' · ' + t.label : '') });
   document.title = isHome ? 'FinZoid by Sumukha | Indian markets, portfolio and paper trading' : `${tabs.length > 1 ? t.label + ' · ' : ''}${m.label} | FinZoid`;
   window.scrollTo({ top: 0 });
   try {
-    current.cleanup = await src.render(content, t.srcTab, params) || null;
+    current.cleanup = await src.render(root, t.srcTab, params) || null;
   } catch (err) {
     console.error(err);
-    content.append(h('div', { class: 'read' }, h('p', {}, 'Something went wrong while building this view: ' + err.message)));
+    root.append(h('div', { class: 'read' }, h('p', {}, 'Something went wrong while building this view: ' + err.message)));
   }
+  if (seq !== routeSeq) return;
+  // after the page has drawn: point the guide at real controls, and underline glossary terms
+  const finish = () => { if (seq !== routeSeq) return; if (gbox) markSteps(gbox, root); const used = linkTerms(gbox || h('div')); linkTerms(root, used); };
+  finish();
+  setTimeout(finish, 1500);
 }
 
-async function buildTape() {
-  const tape = h('div', { class: 'tape', 'aria-label': 'Market tape' });
-  const mb = document.querySelector('#main .mbar');
-  if (mb) mb.after(tape); else document.getElementById('main').prepend(tape);
+// ------------------------------------------------------------------ market status in the top bar
+async function marketPill() {
+  const pill = document.getElementById('mpill');
   try {
     const { load } = await import('./lib/data.js');
-    const mk = await load('market');
-    const short = { 'NIFTY 50': 'NIFTY', 'NIFTY BANK': 'BANKNIFTY', 'NIFTY IT': 'IT', 'NIFTY PHARMA': 'PHARMA', 'NIFTY FMCG': 'FMCG', 'NIFTY METAL': 'METAL', 'NIFTY AUTO': 'AUTO', 'NIFTY ENERGY': 'ENERGY', 'NIFTY REALTY': 'REALTY', 'NIFTY PSU BANK': 'PSUBANK', 'NIFTY FIN SERVICE': 'FINSERV', 'NIFTY MIDCAP 100': 'MIDCAP100', 'NIFTY SMLCAP 100': 'SMLCAP100', 'NIFTY INFRA': 'INFRA', 'NIFTY MEDIA': 'MEDIA', 'NIFTY GS 10YR': 'GSEC10Y', 'INDIA VIX': 'INDIAVIX', 'GOLD (GOLDBEES)': 'GOLDBEES', 'S&P 500 (INR)': 'SPX(INR)' };
-    const lastDate = mk.date[mk.date.length - 1];
-    const items = Object.entries(mk.series).filter(([n]) => !mk.last || mk.last[n] === lastDate).map(([n, v]) => {
-      let i = v.length - 1; while (i > 0 && v[i] === v[i - 1]) i--;
-      const ch = v[i] / v[i - 1] - 1;
-      return h('span', { class: 'tape-item' }, h('span', { class: 'n' }, short[n] || n), h('span', { class: 'p' }, v[i].toLocaleString('en-IN', { maximumFractionDigits: 2 })),
-        h('span', { class: ch >= 0 ? 'pos' : 'neg' }, (ch >= 0 ? '▲ ' : '▼ ') + (ch * 100).toFixed(2) + '%'));
-    });
-    // delayed intraday prices replace the closes for the series that have them, when they are newer
-    let tag = 'CLOSE ' + lastDate;
-    try {
-      const L = await import('./lib/live.js');
-      await L.ready();
-      const ids = { 'NIFTY 50': 'NIFTY50', 'NIFTY BANK': 'BANKNIFTY', 'NIFTY IT': 'NIFTYIT', 'INDIA VIX': 'INDIAVIX', 'GOLD (GOLDBEES)': 'GOLDBEES' };
-      const names = Object.keys(mk.series).filter((n) => !mk.last || mk.last[n] === lastDate);
-      let lab = null;
-      names.forEach((n, j) => {
-        const q = ids[n] && L.quote(ids[n]);
-        if (!q || !(q.date > lastDate)) return;
-        const ch = q.p / q.prev - 1;
-        items[j] = h('span', { class: 'tape-item live' }, h('span', { class: 'n' }, short[n] || n), h('span', { class: 'p' }, q.p.toLocaleString('en-IN', { maximumFractionDigits: 2 })),
-          h('span', { class: ch >= 0 ? 'pos' : 'neg' }, (ch >= 0 ? '▲ ' : '▼ ') + (ch * 100).toFixed(2) + '%'));
-        lab = (q.open ? 'LIVE ' : '') + L.timeLabel(q.ts, 'in').replace(' IST', '') + ' IST (DELAYED)';
-      });
-      if (lab) tag = lab;
-    } catch (e) { /* live prices are optional */ }
-    const track = h('div', { class: 'tape-track' }, ...items, ...items.map((x) => x.cloneNode(true)));
-    tape.append(track, h('div', { class: 'tape-tag', title: 'Index, VIX and gold prices from Yahoo Finance, delayed by up to about 15 minutes; others are closing values' }, tag));
-  } catch (e) { tape.remove(); }
+    const [cal, news, px] = await Promise.all([load('portal/cal').catch(() => null), load('news').catch(() => null), load('portal/px/NIFTY50').catch(() => null)]);
+    const nb = news?.built ? new Date(news.built) : null;
+    const nt = nb && !isNaN(nb) ? nb.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' }) : null;
+    const L = await import('./lib/live.js');
+    await L.ready();
+    const paint = () => {
+      const q = L.quote('NIFTY50'), n = L.nseNote(cal ? cal[cal.length - 1] : null);
+      const open = n.state === 'open';
+      let p = q?.p, c = q && q.prev ? q.p / q.prev - 1 : null;
+      // the same rule as the home page: daily closes, with today's delayed price added while it is newer
+      if (px && cal) {
+        const all = px.c.map((v, i) => [cal[px.s + i], v]).filter((x) => x[0] && x[1] != null);
+        if (q && q.date && q.date > all[all.length - 1][0]) all.push([q.date, q.p]);
+        const n1 = all.length - 1;
+        if (p == null || (q && q.date === all[n1][0] && !open) || !(q && q.date >= all[n1][0])) { p = all[n1][1]; c = all[n1][1] / all[n1 - 1][1] - 1; }
+      }
+      const when = open && q ? `delayed, ${L.timeLabel(q.ts, 'in')}` : n.lastText === 'today' ? 'today\'s close' : n.lastText ? `${n.lastText} close` : '';
+      pill.innerHTML = '';
+      pill.append(h('span', { class: 'dot' + (open ? ' on' : '') }), h('span', {}, 'NIFTY 50 '),
+        p != null ? h('b', { class: 'num' }, p.toLocaleString('en-IN', { maximumFractionDigits: 0 })) : null,
+        c != null ? h('span', { class: 'num ' + (c >= 0 ? 'pos' : 'neg') }, (c >= 0 ? '+' : '') + (c * 100).toFixed(2) + '%') : null,
+        h('span', { class: 'wide muted' }, open ? 'NSE open' : 'NSE closed'));
+      pill.title = [n.text, n.shutText].filter(Boolean).join(' · ') + `. Prices: ${when || '–'}. News: ${nt ? nt + ' IST' : '–'}. Prices come in every 5 minutes while NSE is open, about 15 minutes behind. Full closes, futures and options every weekday evening.`;
+      const ss = document.getElementById('sstatus');
+      if (ss) { ss.innerHTML = ''; ss.append(h('span', { class: 'dot' + (open ? ' on' : '') }), h('span', {}, [n.text, p != null ? `NIFTY 50 ${p.toLocaleString('en-IN', { maximumFractionDigits: 0 })}${c != null ? ` (${c >= 0 ? '+' : ''}${(c * 100).toFixed(2)}%)` : ''}` : ''].filter(Boolean).join(' · '))); }
+    };
+    paint();
+    window.addEventListener('finzoid-live', paint);
+    setInterval(paint, 60000);
+    watchForNewData(news?.built, cal ? cal[cal.length - 1] : null);
+  } catch (e) { if (pill) pill.remove(); }
 }
+
+// ------------------------------------------------------------------ first-visit tour of the shell
+export function tour() {
+  const wide = window.innerWidth > 980;
+  const steps = [
+    [wide ? '.tb-menus' : '.tb-menu-btn', 'The menu', wide ? 'Tools are grouped in four menus. Each item says which question it answers.' : 'The menu lists every tool with the question it answers.'],
+    [wide ? '.tb-search' : '.bnav', wide ? 'Search' : 'The main pages', wide ? 'Type a company, a fund, a term or what you want to do, for example "EMI" or "SIP".' : 'Home, the market, stocks, your portfolio and paper trading are always one tap away.'],
+    ['.h-ask', 'Start with a question', 'Pick the question closest to yours. Each opens the right tool.'],
+    [null, 'Every page explains itself', 'Each tool opens with "How to use this page": the question it answers and three steps. Words with a dotted underline open a short definition when you tap them.'],
+  ];
+  let i = 0;
+  const hole = h('div', { class: 'tour-hole' }), card = h('div', { class: 'tour-card', role: 'dialog', 'aria-label': 'A short tour' });
+  const end = () => { hole.remove(); card.remove(); window.removeEventListener('resize', show); try { localStorage.setItem('finzoid-toured', '1'); } catch (e) { /* private */ } };
+  const show = () => {
+    const [sel, title, text] = steps[i];
+    const el = sel && document.querySelector(sel);
+    card.innerHTML = '';
+    card.append(h('div', { class: 'n' }, `${i + 1} of ${steps.length}`), h('h4', {}, title), h('p', {}, text),
+      h('div', { class: 'row-flex' }, h('button', { type: 'button', class: 'btn ghost sm', onclick: end }, 'Skip'),
+        h('button', { type: 'button', class: 'btn primary sm', onclick: () => { i++; if (i >= steps.length) end(); else show(); } }, i === steps.length - 1 ? 'Start using FinZoid' : 'Next')));
+    if (el) {
+      if (el.getBoundingClientRect().top > window.innerHeight - 100 || el.getBoundingClientRect().bottom < 60) el.scrollIntoView({ block: 'center' });
+      const r = el.getBoundingClientRect();
+      Object.assign(hole.style, { display: 'block', left: r.left - 6 + 'px', top: r.top - 6 + 'px', width: r.width + 12 + 'px', height: r.height + 12 + 'px' });
+      const cw = Math.min(360, window.innerWidth - 24);
+      const below = r.bottom + 16 + 190 < window.innerHeight;
+      card.style.left = Math.min(Math.max(12, r.left), window.innerWidth - cw - 12) + 'px';
+      card.style.top = (below ? r.bottom + 16 : Math.max(12, r.top - 16 - card.offsetHeight - 170)) + 'px';
+    } else {
+      Object.assign(hole.style, { display: 'block', left: '50%', top: '40%', width: '0px', height: '0px' });
+      card.style.left = Math.max(12, (window.innerWidth - Math.min(360, window.innerWidth - 24)) / 2) + 'px';
+      card.style.top = Math.round(window.innerHeight * 0.3) + 'px';
+    }
+  };
+  document.body.append(hole, card);
+  window.addEventListener('resize', show);
+  show();
+}
+window.addEventListener('finzoid-tour', () => tour());
 
 function toast(text) {
   const t = h('div', { class: 'toast', role: 'status' }, text);
@@ -248,30 +363,6 @@ function help() {
   const esc = (e) => { if (e.key === 'Escape') { ov.remove(); window.removeEventListener('keydown', esc); } };
   window.addEventListener('keydown', esc);
 }
-async function freshness() {
-  const el = document.getElementById('fresh');
-  try {
-    const { load } = await import('./lib/data.js');
-    const [cal, news] = await Promise.all([load('portal/cal').catch(() => null), load('news').catch(() => null)]);
-    const nb = news?.built ? new Date(news.built) : null;
-    const nt = nb && !isNaN(nb) ? nb.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' }) : null;
-    const L = await import('./lib/live.js');
-    await L.ready();
-    const paint = () => {
-      const q = L.quote('NIFTY50'), n = L.nseNote(cal ? cal[cal.length - 1] : null);
-      const px = n.state === 'open' && q ? `delayed, ${L.timeLabel(q.ts, 'in')}` : n.lastText === 'today' ? 'today\'s close' : n.lastText ? `${n.lastText} close` : '–';
-      el.innerHTML = '';
-      el.append(h('span', { class: 'dot' + (n.state === 'open' ? ' on' : '') }), h('span', {}, 'Prices: ', h('b', {}, px)), h('br'),
-        h('span', { style: { paddingLeft: '14px' } }, 'News: ', h('b', {}, nt ? nt + ' IST' : '–')));
-      el.title = [n.text, n.shutText].filter(Boolean).join(' · ') + '. Prices come in every 5 minutes while NSE is open, about 15 minutes behind; futures, options and full closes every weekday evening; news every 3 hours.';
-    };
-    paint();
-    window.addEventListener('finzoid-live', paint);
-    setInterval(paint, 60000);
-    watchForNewData(news?.built, cal ? cal[cal.length - 1] : null);
-  } catch (e) { el.remove(); }
-}
-
 // While a page stays open, look for fresh data every 10 minutes and offer a refresh when it arrives.
 function watchForNewData(newsBuilt, lastDay) {
   setInterval(async () => {
@@ -303,9 +394,6 @@ async function extras() {
   import('./lib/live.js').then((L) => {
     L.startLive();
     window.addEventListener('finzoid-live', () => {
-      // the market tape at the top
-      document.querySelectorAll('#main .tape').forEach((t) => t.remove());
-      buildTape();
       const hash = location.hash.replace(/^#\/?/, '');
       const page = (hash.match(/^(\w+)/) || [])[1] || 'home';
       // pages that only show prices are redrawn at once, unless someone is typing on them
@@ -336,12 +424,12 @@ async function extras() {
   window.addEventListener('finzoid-live', () => setTimeout(runAlerts, 1500));
   // one short note per release for people who used FinZoid before it
   try {
-    const REL = '2027-01-02a';
+    const REL = '2027-01-03a';
     const seen = localStorage.getItem('finzoid-release');
     localStorage.setItem('finzoid-release', REL);
     if (seen !== REL && WAS_HERE && !document.querySelector('.toast')) {
       const box = h('div', { class: 'toast alert-toast', role: 'status' }, h('b', {}, 'New on FinZoid'),
-        h('div', {}, 'New: Climate. See how much each NIFTY 500 company emits from its own SEBI filing, how it compares with its sector, and what a carbon price would do to its profit. Portfolio has a Climate tab too.'),
+        h('div', {}, 'FinZoid has a new look. The menus at the top say what each tool answers, every page opens with a short "How to use this page", and words with a dotted underline explain themselves when you tap them.'),
         h('div', {}, h('a', { href: '#/about/new', onclick: () => box.remove() }, "See what's new"), ' · ', h('a', { href: '#', onclick: (e) => { e.preventDefault(); box.remove(); } }, 'Close')));
       document.body.append(box); setTimeout(() => box.remove(), 20000);
     }
@@ -349,11 +437,11 @@ async function extras() {
   } catch (e) { /* storage blocked */ }
 }
 
-buildSidebar();
-buildTape();
+buildTop();
+wireTerms();
 extras();
 checkUpdate();
-freshness();
+marketPill();
 wireExternalLinks();
 window.addEventListener('hashchange', () => route());
 // a module asks to redraw itself in place (keeps the scroll position)
@@ -364,7 +452,7 @@ window.addEventListener('keydown', (e) => {
   if (e.target.matches('input, select, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === '/') { e.preventDefault(); openSearch(); return; }
   if (e.key === '?') { help(); return; }
-  if (e.key === 'Escape') closeDrawer();
+  if (e.key === 'Escape') closeSheet();
   const m = ITEMS.find((x) => x.key && x.key === e.key.toLowerCase());
   if (m) location.hash = `#/${m.id}`;
 });

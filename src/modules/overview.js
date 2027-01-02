@@ -6,7 +6,7 @@ import { draw, colors, line, withAlpha } from '../lib/chart.js';
 import { load } from '../lib/data.js';
 import { getMe } from '../lib/store.js';
 import { openSearch } from '../lib/search.js';
-import { SECTIONS } from '../nav.js';
+import { icon } from '../lib/icons.js';
 
 export const meta = { title: 'Home', sub: '', tabs: [['home', 'Home'], ['research', 'Research findings']] };
 
@@ -34,30 +34,6 @@ function spark(values, up) {
   s.append(p);
   return s;
 }
-
-const card = (title, opts = {}, ...kids) => h('section', { class: 'hcard ' + (opts.cls || '') },
-  h('div', { class: 'hcard-h' }, h('h3', {}, title), opts.link ? h('a', { href: opts.link[1], class: 'hlink' }, opts.link[0] + ' →') : null),
-  ...kids);
-
-const DESC = {
-  today: 'Evening summary, risk forecast, FII and DII',
-  stock: 'Quotes, screener, market map, sectors',
-  tech: 'Indicators, setup scanner, rule tester',
-  options: 'Strategy builder, IV rank, Greeks',
-  news: 'Headlines with tone, daily mood index',
-  plab: 'Returns, risk, signals and a PDF report',
-  paper: 'Virtual money, real prices and charges',
-  me: 'Stocks you follow and price alerts',
-  plan: 'Investor profile, EMI, bond calculator',
-  algo: 'Machine-learning system with a live record',
-  vol: 'Rough volatility and forecast tests',
-  credit: 'Default risk of NSE companies, ECL rules',
-  risk: 'VaR backtests, correlations, stress tests',
-  corp: 'DCF, reverse DCF, mergers, real options',
-  invest: 'Optimisers tested on Indian assets',
-  data: 'Downloads and the Python library',
-  about: 'Who made it, the research, a glossary',
-};
 
 const INDICES = [['NIFTY50', 'NIFTY 50', 'NIFTY 50'], ['BANKNIFTY', 'Bank Nifty', 'NIFTY BANK'], ['NIFTYIT', 'Nifty IT', 'NIFTY IT'], ['INDIAVIX', 'India VIX', 'INDIA VIX'], ['GOLDBEES', 'Gold (GOLDBEES)', 'GOLD (GOLDBEES)'], ['USDINR', 'USD / INR', null]];
 
@@ -129,14 +105,11 @@ async function home(root) {
   const bq = Q('BANKNIFTY'), vq = Q('INDIAVIX');
   const vix = vq?.p ?? brief?.vol?.vix;
 
-  // masthead
+  // the date line
   const today = new Date(Date.now() + 19800e3).toISOString().slice(0, 10);
   const note = L && L.nseNote ? L.nseNote(D6.length ? D6[D6.length - 1] : lastDay) : null;
-  const mast = h('header', { class: 'fp-mast' },
-    h('div', { class: 'fp-date' }, h('b', {}, longDay(today)), h('span', { class: 'mstatus' + (open ? ' open' : '') }, h('span', { class: 'dot' }),
-      open ? `NSE open · prices delayed about 15 minutes, last at ${L.timeLabel(qN.ts, 'in')}`
-        : note ? [note.text, note.lastText && note.lastText !== 'today' ? `last session ${note.lastText}` : '', note.shutText].filter(Boolean).join(' · ') : `prices of the ${short(lastDay)} close`)),
-    h('button', { type: 'button', class: 'fp-search', onclick: () => openSearch() }, h('span', {}, 'Search a stock, fund, index or tool'), h('kbd', {}, '/')));
+  const status = open ? `NSE is open. Prices are delayed about 15 minutes, last at ${L.timeLabel(qN.ts, 'in')}.`
+    : note ? [note.text, note.lastText && note.lastText !== 'today' ? `The prices below are from the last session, ${note.lastText}` : '', note.shutText].filter(Boolean).join('. ') + '.' : `Prices of the ${short(lastDay)} close.`;
 
   // the lead: a headline written from the day's numbers
   const verb = nChg == null ? 'is at' : nChg > 0.0005 ? 'rose' : nChg < -0.0005 ? 'fell' : 'was flat at';
@@ -147,20 +120,23 @@ async function home(root) {
   const deck = [
     tot ? `${adv} of ${tot} NIFTY 500 stocks ${open ? 'are' : 'closed'} higher.` : '',
     bq && bq.prev ? `Bank Nifty ${chg(bq.p / bq.prev - 1)}.` : '',
-    vix != null ? `India VIX at ${inr(vix)}.` : '',
-    brief?.regime ? `The risk model calls the market ${String(brief.regime).toLowerCase()}.` : '',
+    vix != null ? `India VIX, the market's fear gauge, is at ${inr(vix)}.` : '',
+    brief?.regime ? `FinZoid's risk model calls the market ${String(brief.regime).toLowerCase()}.` : '',
   ].filter(Boolean).join(' ');
-  const JOBS = [['Check my portfolio', '#/plab/build'], ['Analyse a stock', '#/stock/analyse'], ['Practise a trade', '#/paper/trade'], ['Plan a SIP', '#/plab/sip']];
-  const lead = h('section', { class: 'fp-lead corners' },
-    h('div', { class: 'fp-lead-t' },
-      h('div', { class: 'fp-kick' }, open ? `The market, live · ${L.timeLabel(qN.ts, 'in')}` : note && note.lastText ? (note.lastText === 'today' ? 'The market today, at the close' : `The last session · ${note.lastText}`) : `The market · ${short(lastDay)}`),
+  const when = open ? `Live · ${L.timeLabel(qN.ts, 'in')}` : note && note.lastText ? (note.lastText === 'today' ? 'Today, at the close' : `Last session · ${note.lastText}`) : short(lastDay);
+  const lead = h('section', { class: 'h-lead' },
+    h('div', { class: 'h-lead-t' },
+      h('div', { class: 'h-date' }, h('span', { class: 'dot' + (open ? ' on' : '') }), h('span', {}, longDay(today)), h('span', { class: 'sep' }, '·'), h('span', {}, when)),
       h('h1', {}, headline + '.'),
-      deck ? h('p', { class: 'fp-deck' }, deck) : null,
-      h('div', { class: 'fp-jobs' }, ...JOBS.map(([t, href], i) => h('a', { class: 'btn' + (i === 0 ? ' primary' : ''), href }, t)))),
-    C6.length > 20 ? h('figure', { class: 'fp-lead-c' }, leadChart(D6, C6), h('figcaption', {}, 'NIFTY 50, last six months, daily close')) : null);
+      deck ? h('p', { class: 'h-deck' }, deck) : null,
+      h('p', { class: 'h-status' }, status),
+      h('div', { class: 'h-cta' },
+        h('a', { class: 'btn primary', href: '#/today' }, 'See the full day'),
+        h('button', { type: 'button', class: 'btn', onclick: () => openSearch() }, icon('search'), 'Look up a stock'))),
+    C6.length > 20 ? h('figure', { class: 'h-chart' }, leadChart(D6, C6), h('figcaption', {}, 'NIFTY 50, last six months, daily close')) : null);
 
   // the board of indices
-  const board = h('div', { class: 'fp-board' }, ...INDICES.map(([id, label, mkName]) => {
+  const board = h('div', { class: 'h-board' }, ...INDICES.map(([id, label, mkName]) => {
     const q = Q(id);
     let p = null, c = null, path = [];
     if (q) { p = q.p; c = q.prev ? q.p / q.prev - 1 : null; path = q.c || []; }
@@ -168,74 +144,93 @@ async function home(root) {
     if (id === 'NIFTY50' && nLvl != null) { p = nLvl; c = nChg; }
     if (p == null) return null;
     const href = id === 'USDINR' ? '#/data/builder?t=USDINR' : `#/stock/quote?s=${id}`;
-    return h('a', { class: 'fp-q', href }, h('span', { class: 'n' }, label), h('span', { class: 'p num' }, inr(p, id === 'USDINR' || id === 'INDIAVIX' || id === 'GOLDBEES' ? 2 : 1)),
+    return h('a', { class: 'h-q', href }, h('span', { class: 'n' }, label), h('span', { class: 'p num' }, inr(p, id === 'USDINR' || id === 'INDIAVIX' || id === 'GOLDBEES' ? 2 : 1)),
       h('span', { class: 'c num ' + tone(c) }, chg(c)), spark(path, (c ?? 0) >= 0));
   }).filter(Boolean));
 
-  // column one: movers
-  const mrow = (x, k) => h('a', { class: 'fp-row', href: `#/stock/quote?s=${encodeURIComponent(x.t)}` },
+  // what would you like to do: questions that open the right tool
+  const ask = h('section', { class: 'h-ask' },
+    h('div', { class: 'h-sec' }, h('h2', {}, 'What would you like to do?'), h('a', { href: '#/tools' }, 'All tools →')),
+    h('div', { class: 'h-ask-g' }, ...ASKS.map(([q, line, href, ic, tag]) => h('a', { class: 'h-a', href },
+      h('span', { class: 'ic' }, icon(ic)), h('b', {}, q), h('span', { class: 'l' }, line), h('span', { class: 'go' }, tag, ' ', icon('arrow'))))));
+
+  // movers
+  const mrow = (x, k) => h('a', { class: 'h-row', href: `#/stock/quote?s=${encodeURIComponent(x.t)}` },
     h('span', { class: 'i num' }, String(k + 1)), h('span', { class: 't' }, x.t, h('small', {}, x.n || names.get(x.t)?.n || '')),
     h('span', { class: 'num' }, x.p != null ? inr(x.p) : ''), h('span', { class: 'num ' + tone(x.c) }, chg(x.c)));
-  const colMovers = movers ? h('section', { class: 'fp-col' },
-    h('div', { class: 'fp-h' }, h('h2', {}, 'Movers'), h('span', {}, `NIFTY 100 · ${short(moversDay)}`), h('a', { href: '#/stock/map' }, 'Market map →')),
-    h('div', { class: 'fp-sub pos' }, 'Up most'), ...movers.up.map(mrow),
-    h('div', { class: 'fp-sub neg' }, 'Down most'), ...movers.dn.map(mrow),
-    tot ? h('div', { class: 'fp-breadth' },
+  const colMovers = movers ? h('section', { class: 'h-card' },
+    h('div', { class: 'h-card-h' }, h('h3', {}, 'Biggest moves'), h('span', {}, `NIFTY 100 · ${short(moversDay)}`), h('a', { href: '#/stock/map' }, 'Market map →')),
+    tot ? h('div', { class: 'h-breadth' },
       h('div', { class: 'bar' }, h('i', { class: 'u', style: { width: `${(100 * adv) / tot}%` } }), h('i', { class: 'd', style: { width: `${(100 * dec) / tot}%` } })),
-      h('div', { class: 'bl' }, h('span', { class: 'pos' }, `${adv} up`), h('span', {}, 'NIFTY 500'), h('span', { class: 'neg' }, `${dec} down`))) : null) : null;
+      h('div', { class: 'bl' }, h('span', { class: 'pos' }, `${adv} rose`), h('span', {}, 'NIFTY 500'), h('span', { class: 'neg' }, `${dec} fell`))) : null,
+    h('div', { class: 'h-sub pos' }, 'Up most'), ...movers.up.slice(0, 5).map(mrow),
+    h('div', { class: 'h-sub neg' }, 'Down most'), ...movers.dn.slice(0, 5).map(mrow)) : null;
 
-  // column two: the wire
+  // the news
   const items = (news?.items || []).slice().sort((a, b) => (b.time > a.time ? 1 : -1)).slice(0, 6);
   const nd = news?.daily?.length ? news.daily[news.daily.length - 1] : null;
   const toneWord = (x) => (x > 0.1 ? 'positive' : x < -0.1 ? 'negative' : 'mixed');
-  const colWire = h('section', { class: 'fp-col' },
-    h('div', { class: 'fp-h' }, h('h2', {}, 'The wire'), h('span', {}, nd ? `tone of ${short(nd[0])}: ${toneWord(nd[1])}` : 'latest headlines'), h('a', { href: '#/news/feed' }, 'All news →')),
+  const colWire = h('section', { class: 'h-card' },
+    h('div', { class: 'h-card-h' }, h('h3', {}, 'In the news'), h('span', {}, nd ? `Tone of ${short(nd[0])}: ${toneWord(nd[1])}` : 'Latest headlines'), h('a', { href: '#/news/feed' }, 'All news →')),
     ...items.map((it, k) => h('a', { class: 'fp-story' + (k === 0 ? ' top' : ''), href: it.link, target: '_blank', rel: 'noopener' },
       h('span', { class: 'src' }, h('i', { class: 'td ' + (it.s > 0.2 ? 'pos' : it.s < -0.2 ? 'neg' : 'mid'), title: `Tone ${it.s > 0 ? '+' : ''}${(+it.s).toFixed(2)}` }), `${it.source} · ${String(it.time).slice(11, 16)}`),
       h('span', { class: 'tt' }, it.title))),
-    brief?.highlights?.length ? h('div', { class: 'fp-note' }, h('b', {}, 'From the evening summary'), h('p', {}, brief.highlights[0])) : null);
+    h('p', { class: 'h-key' }, h('i', { class: 'td pos' }), 'good news', h('i', { class: 'td neg' }), 'bad news', h('i', { class: 'td mid' }), 'neutral, as scored by a language model'));
 
-  // column three: the visitor's desk
+  // the visitor's own things
   const wl = (me.watch || []).slice(0, 6);
-  const wlRows = wl.map((t) => { const q = Q(t); let p = q ? q.p : null, c = q && q.prev ? q.p / q.prev - 1 : null; if (t === 'NIFTY50' && nLvl != null) { p = nLvl; c = nChg; } return h('a', { class: 'fp-row w', href: `#/stock/quote?s=${encodeURIComponent(t)}` },
+  const wlRows = wl.map((t) => { const q = Q(t); let p = q ? q.p : null, c = q && q.prev ? q.p / q.prev - 1 : null; if (t === 'NIFTY50' && nLvl != null) { p = nLvl; c = nChg; } return h('a', { class: 'h-row w', href: `#/stock/quote?s=${encodeURIComponent(t)}` },
     h('span', { class: 't' }, t), h('span', { class: 'num' }, p != null ? inr(p) : '–'), h('span', { class: 'num ' + tone(c) }, chg(c))); });
   const lab = me.lab && Array.isArray(me.lab.h) && me.lab.h.length ? me.lab : null;
   let labBox;
   if (lab) {
     let day = 0, covered = 0;
     for (const x of lab.h) { const q = x.q > 0 ? Q(x.id) : null; if (q && q.prev && !x.id.startsWith('US:')) { day += x.q * (q.p - q.prev); covered++; } }
-    labBox = h('a', { class: 'fp-stat', href: '#/plab/track' }, h('span', { class: 'l' }, `Portfolio · ${lab.h.length} holding${lab.h.length > 1 ? 's' : ''}`),
+    labBox = h('a', { class: 'h-stat', href: '#/plab/track' }, h('span', { class: 'l' }, `Your portfolio · ${lab.h.length} holding${lab.h.length > 1 ? 's' : ''}`),
       h('b', { class: 'num' }, lab.value ? 'Rs ' + Math.round(lab.value).toLocaleString('en-IN') : 'Weights only'),
       covered && (lab.mode || 'q') === 'q' ? h('span', { class: 'num ' + tone(day) }, `${day >= 0 ? '+' : '−'}Rs ${Math.abs(Math.round(day)).toLocaleString('en-IN')} on the day`) : null);
-  } else labBox = h('a', { class: 'fp-stat cta', href: '#/plab/build' }, h('span', { class: 'l' }, 'Portfolio'), h('b', {}, 'Add what you own'), h('span', {}, 'See its return, risk and signals →'));
+  } else labBox = h('a', { class: 'h-stat cta', href: '#/plab/build' }, h('span', { class: 'l' }, 'Your portfolio'), h('b', {}, 'Add what you own'), h('span', {}, 'Type each stock and quantity, and see its return and risk →'));
   const A = me.paper?.in;
   let paperBox;
   if (A) {
     let val = A.cash;
     for (const [t, p] of Object.entries(A.pos || {})) { const q = Q(t); val += p.q * (q ? q.p : p.avg); }
     const r = val / A.cash0 - 1;
-    paperBox = h('a', { class: 'fp-stat', href: '#/paper/trade' }, h('span', { class: 'l' }, `Paper account · ${Object.keys(A.pos || {}).length} positions`),
+    paperBox = h('a', { class: 'h-stat', href: '#/paper/trade' }, h('span', { class: 'l' }, `Practice account · ${Object.keys(A.pos || {}).length} positions`),
       h('b', { class: 'num' }, 'Rs ' + Math.round(val).toLocaleString('en-IN')), h('span', { class: 'num ' + tone(r) }, chg(r) + ' since you started'));
-  } else paperBox = h('a', { class: 'fp-stat cta', href: '#/paper/trade' }, h('span', { class: 'l' }, 'Paper trading'), h('b', {}, 'Rs 10,00,000'), h('span', {}, 'of practice money is waiting →'));
-  const colDesk = h('section', { class: 'fp-col desk' },
-    h('div', { class: 'fp-h' }, h('h2', {}, 'Your desk'), h('a', { href: '#/me/watch' }, 'Edit →')),
+  } else paperBox = h('a', { class: 'h-stat cta', href: '#/paper/trade' }, h('span', { class: 'l' }, 'Practice account'), h('b', {}, 'Rs 10,00,000 to practise with'), h('span', {}, 'Buy and sell at real prices with virtual money →'));
+  const colDesk = h('section', { class: 'h-card' },
+    h('div', { class: 'h-card-h' }, h('h3', {}, 'Yours'), h('span', {}, 'saved to your account'), h('a', { href: '#/me/watch' }, 'Watchlist →')),
     labBox, paperBox,
-    h('div', { class: 'fp-sub' }, 'Watchlist'),
-    wlRows.length ? h('div', {}, ...wlRows) : h('p', { class: 'faint' }, 'Nothing here yet. Use ☆ on any stock page.'));
+    h('div', { class: 'h-sub' }, 'Watchlist'),
+    wlRows.length ? h('div', {}, ...wlRows) : h('p', { class: 'faint small' }, 'Nothing here yet. Press ☆ on any stock page to follow it.'));
 
-  // contents: every tool, grouped as in the menu
-  const toc = h('section', { class: 'fp-toc' }, h('div', { class: 'fp-h' }, h('h2', {}, 'Contents'), h('span', {}, 'everything in FinZoid')),
-    h('div', { class: 'fp-toc-g' }, ...SECTIONS.filter((s) => s.label).map((s, k) => h('div', { class: 'fp-toc-s' },
-      h('h4', {}, h('span', { class: 'num' }, String(k + 1).padStart(2, '0')), s.label),
-      ...s.items.map((it) => h('a', { href: `#/${it.id}` }, h('b', {}, it.label), h('i', {}), h('span', {}, DESC[it.id] || '')))))));
+  // first visit: a short tour of how the site works
+  let toured = false; try { toured = !!localStorage.getItem('finzoid-toured'); } catch (e) { /* private */ }
+  const newHere = toured ? null : h('section', { class: 'h-new' },
+    h('div', {}, h('b', {}, 'New to FinZoid?'), h('span', {}, ' A 20-second tour shows where things are and how each page explains itself.')),
+    h('div', { class: 'row-flex' }, h('button', { type: 'button', class: 'btn primary', onclick: () => window.dispatchEvent(new CustomEvent('finzoid-tour')) }, 'Show me around'),
+      h('button', { type: 'button', class: 'btn ghost', onclick: (e) => { try { localStorage.setItem('finzoid-toured', '1'); } catch (x) { /* private */ } e.target.closest('.h-new').remove(); } }, 'No thanks')));
 
-  const colophon = h('section', { class: 'fp-colo' },
-    h('p', {}, h('b', {}, 'Made by Sumukha K Nayak.'), ' FinZoid grew out of four research projects at BITS Pilani: rough volatility in Indian index options, a default model for Indian companies, and two corporate finance cases. ',
+  const colophon = h('section', { class: 'h-colo' },
+    h('p', {}, h('b', {}, 'Made by Sumukha K Nayak.'), ' FinZoid grew out of research projects at BITS Pilani on rough volatility in Indian index options, a default model for Indian companies and two corporate finance cases. ',
       h('a', { href: '#/about/research' }, 'Read the findings'), ' · ', h('a', { href: '#/about' }, 'About FinZoid')),
     installed() ? null : installButton('btn', 'Install FinZoid'));
 
-  root.append(h('div', { class: 'fp' }, mast, lead, board, h('div', { class: 'fp-cols' }, colMovers, colWire, colDesk), toc, colophon));
+  root.append(h('div', { class: 'hm' }, newHere, lead, board, ask, h('div', { class: 'h-cols' }, colMovers, colWire, colDesk), colophon));
 }
+
+// The questions on the home page: [question, what it opens, address, icon, tool name]
+const ASKS = [
+  ['How is the market doing today?', 'Index moves, gainers and losers, and tomorrow\'s risk.', '#/today', 'today', 'Market Today'],
+  ['What is this stock doing?', 'Price, ratios, risk, news and peers of any NIFTY 500 share.', '#/stock/quote', 'stock', 'Stocks'],
+  ['How is my portfolio doing?', 'Type what you hold and see its return, risk and a score out of 10.', '#/plab/build', 'plab', 'Portfolio'],
+  ['Can I practise without real money?', 'Rs 10 lakh of virtual money, real prices and real charges.', '#/paper/trade', 'paper', 'Paper Trading'],
+  ['Will my SIP reach my goal?', 'The chance of reaching a target amount, and the SIP you need.', '#/plab/goal', 'sip', 'Goal planner'],
+  ['What will my loan EMI be?', 'EMI, total interest and what a prepayment saves.', '#/plan/loans', 'calc', 'Loans and EMI'],
+  ['What is the news saying?', 'Headlines scored as good or bad, and the market mood.', '#/news/feed', 'news', 'News'],
+  ['What would an option strategy pay?', 'Profit or loss at expiry on real NSE option prices.', '#/options/builder', 'options', 'Options'],
+];
 
 // ------------------------------------------------------------------ research findings (under About)
 const FINDINGS = [

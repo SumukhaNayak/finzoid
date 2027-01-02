@@ -49,8 +49,8 @@ export function kpis(items) {
   const set = (list) => {
     el.innerHTML = '';
     for (const it of list) {
-      el.append(h('div', { class: 'kpi', title: it.tip || '' },
-        h('div', { class: 'l' }, it.l),
+      el.append(h('div', { class: 'kpi' },
+        h('div', { class: 'l' }, h('span', {}, it.l), it.tip ? h('button', { type: 'button', class: 'info', 'aria-label': 'What this means', 'data-t': typeof it.l === 'string' ? it.l : '', 'data-d': it.tip }, '?') : null),
         h('div', { class: `v ${it.tone || ''}` }, it.v),
         it.d ? h('div', { class: 'd' }, it.d) : null));
     }

@@ -22,14 +22,14 @@ export function colors() {
     text: cssVar('--text'), text2: cssVar('--text-2'), muted: cssVar('--muted'), faint: cssVar('--faint'),
     grid: cssVar('--grid'), line: cssVar('--line'), line2: cssVar('--line-2'), panel: cssVar('--panel'), panel2: cssVar('--panel-2'),
     accent: cssVar('--accent'), pos: cssVar('--pos'), neg: cssVar('--neg'), warn: cssVar('--warn'),
-    c: palette(),
+    c: palette(), ff: cssVar('--ff-body') || 'Inter, system-ui, sans-serif',
   };
 }
 
 function axis(c, extra = {}) {
   return {
     gridcolor: c.grid, zerolinecolor: c.line2, linecolor: c.line2, tickcolor: c.line2,
-    tickfont: { color: c.muted, size: 11 }, title: { font: { color: c.muted, size: 11.5 } },
+    tickfont: { color: c.muted, size: 11.5 }, title: { font: { color: c.muted, size: 12 } },
     automargin: true, showspikes: false,
     // plain numbers with thousands separators instead of 5M or 1.000001M
     exponentformat: 'none', separatethousands: true, ...extra,
@@ -48,12 +48,12 @@ export function baseLayout(extra = {}) {
   const c = colors();
   const base = {
     paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)',
-    font: { family: 'Inter, system-ui, sans-serif', color: c.text2, size: 11.5 },
+    font: { family: c.ff, color: c.text2, size: 12 },
     margin: { l: 52, r: 16, t: 10, b: 40 },
     xaxis: axis(c), yaxis: axis(c),
     hovermode: 'closest',
-    hoverlabel: { bgcolor: c.panel2, bordercolor: c.line2, font: { family: 'JetBrains Mono, monospace', size: 11, color: c.text } },
-    legend: { orientation: 'h', x: 0, y: 1.1, font: { color: c.muted, size: 11 }, bgcolor: 'rgba(0,0,0,0)' },
+    hoverlabel: { bgcolor: c.panel, bordercolor: c.line2, font: { family: c.ff, size: 12.5, color: c.text } },
+    legend: { orientation: 'h', x: 0, y: 1.1, font: { color: c.muted, size: 12 }, bgcolor: 'rgba(0,0,0,0)' },
     colorway: c.c,
     dragmode: 'zoom',
   };

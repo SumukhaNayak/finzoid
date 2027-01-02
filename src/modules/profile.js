@@ -19,7 +19,7 @@ export async function render(root) {
   const view = () => who({ name: draft.name, profile: draft }, u);
 
   // the card on the left
-  const card = h('section', { class: 'pf-card corners' });
+  const card = h('section', { class: 'pf-card' });
   function paintCard() {
     const w = view(), me = getMe();
     const nHold = (me.lab && Array.isArray(me.lab.h) ? me.lab.h.length : 0);

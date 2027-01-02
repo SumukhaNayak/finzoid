@@ -106,7 +106,7 @@ async function drawMosaic(box, read, onData) {
     const g = cv.getContext('2d');
     g.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
     g.clearRect(0, 0, G.W, G.H);
-    g.font = '600 10.5px "JetBrains Mono", monospace'; g.fillStyle = LAB; g.textBaseline = 'middle';
+    g.font = '600 11px Inter, system-ui, sans-serif'; g.fillStyle = LAB; g.textBaseline = 'middle';
     years.forEach((y, k) => {
       const bx = k % G.per, by = Math.floor(k / G.per);
       g.fillText(y, bx * (G.blockW + G.gapX), by * G.blockH + 2.5 * G.step);
@@ -213,7 +213,7 @@ export function showGate(error) {
         kick,
         h('h1', { class: 'gx-h' }, hN, ' days of the NIFTY 50.', h('em', {}, 'Which one would you have bought?')),
         h('p', { class: 'gx-p' }, 'One square for every day the market has opened since January 2015: green when the NIFTY 50 closed up, red when it closed down. A new square is added after every close. Point at any day to see what Rs 10,000 put in then is worth now.')),
-      h('section', { class: 'gx-card' }, h('i', { class: 'c1' }), h('i', { class: 'c2' }), h('i', { class: 'c3' }), h('i', { class: 'c4' }),
+      h('section', { class: 'gx-card' },
         h('h2', { id: 'gate-h' }, 'Sign in to FinZoid'),
         h('p', { class: 'gx-cp' }, 'Free, with no ads. One account keeps your watchlist, holdings and paper trades on every device you use.'),
         gbtn,
